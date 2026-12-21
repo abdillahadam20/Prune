@@ -1,0 +1,15 @@
+Design a macOS app icon for an app called "Prune".
+
+What the app does: it is a Mac maintenance utility. It finds finished git branches and worktrees, old caches and unused apps, and removes them safely to free disk space and memory. The name means cutting away dead branches so the healthy ones grow.
+
+Concept: one simple mark that reads as both a tree branch and a git branch diagram. A single main stem with two or three side branches ending in round dots (like commit nodes). One side branch is cut short, ending in a clean flat stub with no dot. That cut is the whole idea of the logo. No scissors, no shears, no leaves, no tree silhouette.
+
+Style:
+- Flat vector, geometric, built from lines of one consistent thickness with rounded ends and solid circles.
+- Two colors only: near-black #17181C for the mark on an off-white #FAFAF8 background. One optional accent: a single dot in green #2E8B57 on the healthiest branch.
+- The mark sits centered inside a macOS rounded-square (squircle) icon shape with generous padding, about 60% of the icon width.
+- It must stay recognizable at 16 x 16 pixels, so keep it to very few shapes.
+
+Do not include: any text or letters, gradients, glow, drop shadows, 3D or glossy effects, glass, metallic texture, neon colors, purple-to-blue gradients, sparkles, mascots, or background patterns.
+
+Output: one icon, front-facing, 1024 x 1024 pixels, plain white canvas around the icon, no mockup, no device, no extra variations in the same image.

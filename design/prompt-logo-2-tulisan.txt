@@ -1,0 +1,11 @@
+Using the attached icon exactly as it is, create a horizontal logo lockup for the app "Prune".
+
+Layout: the icon mark on the left without its rounded-square background, then the word "Prune" to its right, vertically centered with the mark. The gap between them equals the width of one letter.
+
+Typography: the word "Prune" with a capital P and lowercase "rune", in a geometric sans-serif similar to Gilroy Bold, with slightly tight letter spacing. Spell it exactly: P-r-u-n-e. No tagline, no other text.
+
+Colors: mark and text in near-black #17181C on an off-white #FAFAF8 background. Keep the single green #2E8B57 dot from the icon if it has one.
+
+Do not add: gradients, shadows, glow, outlines, 3D effects, decorative shapes, or a second version in the same image.
+
+Output: one lockup, centered, on a 2400 x 1200 pixel canvas with wide empty margins.

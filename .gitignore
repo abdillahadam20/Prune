@@ -1,0 +1,17 @@
+.build/
+.swiftpm/
+*.xcodeproj
+xcuserdata/
+.DS_Store
+dist/
+
+# Design: old preview and brief with work-specific names, build intermediates,
+# and third-party app icons extracted locally from /Applications
+design/preview.html
+design/prompt-desain.md
+design/figcraft/icons/
+design/figcraft/*.svg
+design/figcraft/import.json
+
+# Claude Code: personal settings stay local
+.claude/settings.local.json
