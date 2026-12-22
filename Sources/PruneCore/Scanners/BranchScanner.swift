@@ -8,7 +8,7 @@ public enum BranchScanner {
         let format = "--format=%(refname)%1f%(worktreepath)%1f%(committerdate:unix)%1f%(symref)"
         let list = ["for-each-ref", "--sort=-committerdate", format, "refs/heads", "refs/remotes"]
         guard let refs = try? Shell.git(list, in: folder), let remotes = try? Shell.git(["remote"], in: folder) else { return nil }
-        return parse(refs: refs, remotes: remotes.split(separator: "\n").map(String.init).map { $0.trimmed }.filter { !$0.isEmpty })
+        return parse(refs: refs, remotes: remotes.split(separator: "\n").map(String.init))
     }
 
     static func parse(refs: String, remotes: [String]) -> [Branch] {
