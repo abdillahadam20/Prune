@@ -63,6 +63,26 @@ public enum GitWriter {
         return run(["merge", "--ff-only", "refs/remotes/\(remote)/\(branch)"], in: copy.folder)
     }
 
+    /// Moves the folder to another branch. Open work comes along; when it is in the way, git's refusal is the answer.
+    public static func switchTo(_ branch: Branch, in copy: WorkingCopy) -> GitOutcome {
+        // A detached folder is allowed here: switching is the way out of it.
+        guard let now = WorkingCopyScanner.read(copy.folder), now.branch == copy.branch, now.head == copy.head,
+              !now.isUnfinished else { return .changedMeanwhile }
+        guard let remote = branch.remote else { return run(["switch", "--no-guess", branch.name], in: copy.folder) }
+        // What lives only on the server needs a local twin that keeps following it.
+        return run(["switch", "--no-guess", "--create", branch.name, "--track", "refs/remotes/\(remote)/\(branch.name)"], in: copy.folder)
+    }
+
+    /// Starts a new branch where the folder is now, with the open work kept.
+    public static func create(_ name: String, in copy: WorkingCopy) -> GitOutcome {
+        guard let now = WorkingCopyScanner.read(copy.folder), now.branch == copy.branch, now.head == copy.head,
+              !now.isUnfinished else { return .changedMeanwhile }
+        // Git knows its own rules best, and its words are the ones to show.
+        if case .failed(let words) = run(["check-ref-format", "--branch", name], in: copy.folder) { return .failed(words) }
+        // Without --no-track the new branch would aim for wherever the old one is pushed.
+        return run(["switch", "--no-track", "--create", name], in: copy.folder)
+    }
+
     private static func run(_ arguments: [String], in folder: URL, timeout: Double = 900) -> GitOutcome {
         // Hooks and sign-in helpers need the tools from the user's own shell. Nobody is there to answer an editor or a prompt.
         var environment = ["GIT_TERMINAL_PROMPT": "0", "GIT_EDITOR": "true"]
