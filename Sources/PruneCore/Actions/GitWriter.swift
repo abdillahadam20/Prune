@@ -60,7 +60,7 @@ public enum GitWriter {
         if now.behind == 0 { return .done }
         if now.ahead > 0 { return .diverged }
         // Git refuses when this would overwrite a file that is not committed.
-        return run(["merge", "--ff-only", "refs/remotes/\(remote)/\(branch)"], in: copy.folder)
+        return run(["merge", "--ff-only", "--no-overwrite-ignore", "refs/remotes/\(remote)/\(branch)"], in: copy.folder)
     }
 
     /// Moves the folder to another branch. Open work comes along; when it is in the way, git's refusal is the answer.
@@ -68,9 +68,10 @@ public enum GitWriter {
         // A detached folder is allowed here: switching is the way out of it.
         guard let now = WorkingCopyScanner.read(copy.folder), now.branch == copy.branch, now.head == copy.head,
               !now.isUnfinished else { return .changedMeanwhile }
-        guard let remote = branch.remote else { return run(["switch", "--no-guess", branch.name], in: copy.folder) }
+        // A file ignored here may be tracked on the other side, such as the user's own .env: git must refuse, not replace it.
+        guard let remote = branch.remote else { return run(["switch", "--no-guess", "--no-overwrite-ignore", branch.name], in: copy.folder) }
         // What lives only on the server needs a local twin that keeps following it.
-        return run(["switch", "--no-guess", "--create", branch.name, "--track", "refs/remotes/\(remote)/\(branch.name)"], in: copy.folder)
+        return run(["switch", "--no-guess", "--no-overwrite-ignore", "--create", branch.name, "--track", "refs/remotes/\(remote)/\(branch.name)"], in: copy.folder)
     }
 
     /// Starts a new branch where the folder is now, with the open work kept.

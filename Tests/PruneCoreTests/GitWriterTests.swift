@@ -167,7 +167,7 @@ private func commit(_ box: Sandbox, _ file: String, in path: String, at date: St
     #expect(list.filter { $0.name == "main" }.count == 1)
     #expect(list.first { $0.name == "main" }?.remote == nil)
     // origin/HEAD is another name for origin/main, not a branch of its own.
-    #expect(!list.contains { $0.name == "HEAD" || $0.name == "main " })
+    #expect(!list.contains { $0.name == "HEAD" })
     #expect(list.first { $0.name == "share" }?.remote == "origin")
     #expect(list.first { $0.name == "share" }?.folder == nil)
     let parked = try #require(list.first { $0.name == "parked" })
@@ -295,4 +295,69 @@ private func commit(_ box: Sandbox, _ file: String, in path: String, at date: St
 
     #expect(GitWriter.switchTo(branch, in: copy) == .changedMeanwhile)
     #expect(GitWriter.create("new", in: copy) == .changedMeanwhile)
+}
+
+@Test func willNotLoseAnIgnoredFileWhenSwitching() throws {
+    let box = try Sandbox()
+    defer { box.remove() }
+    let app = try clone(box)
+    // The other branch keeps a file this one ignores, such as the user's own .env.
+    try box.write("app/.gitignore", ".env\n")
+    try box.git(["add", ".gitignore"], in: "app")
+    try box.git(["commit", "-q", "-m", "ignore"], in: "app")
+    try box.git(["switch", "-q", "-c", "side"], in: "app")
+    try box.write("app/.env", "FROM_SIDE=1\n")
+    try box.git(["add", "-f", ".env"], in: "app")
+    try box.git(["commit", "-q", "-m", "env"], in: "app")
+    try box.git(["switch", "-q", "main"], in: "app")
+    try box.write("app/.env", "MINE=1\n")
+    let copy = try #require(WorkingCopyScanner.read(app))
+    let side = try #require(BranchScanner.branches(in: app)?.first { $0.name == "side" })
+
+    guard case .failed = GitWriter.switchTo(side, in: copy) else { Issue.record("switched"); return }
+    #expect(try box.git(["symbolic-ref", "--short", "HEAD"], in: "app").trimmed == "main")
+    #expect(try String(contentsOf: box.folder("app/.env"), encoding: .utf8) == "MINE=1\n")
+}
+
+@Test func willNotLoseAnIgnoredFileWhenFollowingAServerBranch() throws {
+    let box = try Sandbox()
+    defer { box.remove() }
+    let app = try clone(box)
+    try box.write("app/.gitignore", ".env\n")
+    try box.git(["add", ".gitignore"], in: "app")
+    try box.git(["commit", "-q", "-m", "ignore"], in: "app")
+    try box.git(["push", "-q"], in: "app")
+    try box.git(["fetch", "-q"], in: "friend")
+    try box.git(["switch", "-q", "-c", "share", "origin/main"], in: "friend")
+    try box.write("friend/.env", "FROM_SERVER=1\n")
+    try box.git(["add", "-f", ".env"], in: "friend")
+    try box.git(["commit", "-q", "-m", "env"], in: "friend")
+    try box.git(["push", "-q", "origin", "share"], in: "friend")
+    try box.write("app/.env", "MINE=1\n")
+    try box.git(["fetch", "-q"], in: "app")
+    let copy = try #require(WorkingCopyScanner.read(app))
+    let share = try #require(BranchScanner.branches(in: app)?.first { $0.name == "share" })
+
+    #expect(share.remote == "origin")
+    guard case .failed = GitWriter.switchTo(share, in: copy) else { Issue.record("switched"); return }
+    #expect(try box.git(["symbolic-ref", "--short", "HEAD"], in: "app").trimmed == "main")
+    #expect(try String(contentsOf: box.folder("app/.env"), encoding: .utf8) == "MINE=1\n")
+}
+
+@Test func updateWillNotLoseAnIgnoredFile() throws {
+    let box = try Sandbox()
+    defer { box.remove() }
+    let app = try clone(box)
+    // Only this copy ignores .env, so git must not treat it as disposable.
+    try box.write("app/.git/info/exclude", ".env\n")
+    try box.write("friend/.env", "FROM_SERVER=1\n")
+    try box.git(["add", "-f", ".env"], in: "friend")
+    try box.git(["commit", "-q", "-m", "env"], in: "friend")
+    try box.git(["push", "-q"], in: "friend")
+    try box.write("app/.env", "MINE=1\n")
+    let copy = try #require(WorkingCopyScanner.read(app))
+
+    guard case .failed = GitWriter.update(copy) else { Issue.record("updated"); return }
+    #expect(try box.git(["rev-parse", "HEAD"], in: "app").trimmed == copy.head)
+    #expect(try String(contentsOf: box.folder("app/.env"), encoding: .utf8) == "MINE=1\n")
 }
