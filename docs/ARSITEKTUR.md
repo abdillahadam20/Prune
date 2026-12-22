@@ -94,7 +94,7 @@ Kerjakan satu fitur dari bawah ke atas, dan jangan lanjut ke langkah berikutnya 
 | 3 | Kerangka tampilan: sidebar, Ringkasan, Pekerjaan | Data dari langkah 1 dan 2 mulai terlihat |
 | 4 | Ukuran folder dan file sementara, layar Bersihkan | Butuh pemindaian di latar |
 | 5 | Rencana dan aksi hapus worktree dan cache | Bagian berisiko, dikerjakan setelah semua bacaan terbukti benar |
-| 6 | Optimalkan: app menganggur dan app saat login | |
+| 6 | Optimalkan: app menganggur | Daftar app saat login tidak bisa dibaca app lain, jadi Prune hanya membuka Pengaturan Sistem |
 | 7 | Uninstall | Paling berisiko, paling akhir |
 | 8 | Jelajah disk dan layar izin | |
 | 9 | Bundle `.app`, `.dmg`, Homebrew | |
@@ -105,6 +105,7 @@ Kerjakan satu fitur dari bawah ke atas, dan jangan lanjut ke langkah berikutnya 
 |---|---|
 | `swift build` | Mengompilasi semuanya |
 | `./scripts/test.sh` | Menjalankan tes. Pakai ini, bukan `swift test`, selama Xcode belum terpasang |
+| `swift run prune apps` | Menampilkan app yang terbuka dan memorinya, sama dengan kolom Memory di Activity Monitor |
 | `swift run prune storage` | Mengukur proyek, aplikasi, file sementara, dan tiap worktree |
 | `swift run prune worktrees [folder]` | Memindai semua repo di folder (bawaan: home) dan mengelompokkan worktree-nya |
 | `swift run PruneApp` | Membuka app |

@@ -122,6 +122,7 @@ private struct FindingsSection: View {
 
     private var cleanDetail: String {
         guard let storage = state.storage else { return "Menghitung ukuran…" }
+        if state.cleanItems.isEmpty { return "Tidak ada yang perlu dibersihkan" }
         let done = state.doneWork.count
         let caches = "\(storage.caches.count) jenis file sementara"
         return done == 0 ? caches : "\(done) pekerjaan selesai dan \(caches)"

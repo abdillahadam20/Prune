@@ -7,15 +7,23 @@ struct PlanItem: Identifiable, Equatable {
     enum Target: Equatable {
         case worktree(WorkItem)
         case cache(CacheKind)
+        case app(OpenApp)
     }
 
     let target: Target
+    /// Disk space, or memory for an app.
     let bytes: Int64
+
+    var isApp: Bool { if case .app = target { true } else { false } }
+    var isWorktree: Bool { if case .worktree = target { true } else { false } }
+    var isCache: Bool { if case .cache = target { true } else { false } }
+    var size: String { isApp ? ByteFormat.appMemory(bytes) : ByteFormat.gigabytes(bytes) }
 
     var id: String {
         switch target {
         case .worktree(let item): "worktree:" + item.worktree.path
         case .cache(let kind): "cache:" + kind.rawValue
+        case .app(let app): "app:\(app.pid)"
         }
     }
 
@@ -23,18 +31,21 @@ struct PlanItem: Identifiable, Equatable {
         switch target {
         case .worktree(let item): item.displayName
         case .cache(let kind): kind.name
+        case .app(let app): app.name
         }
     }
 }
 
 struct PlanResult: Identifiable {
     let item: PlanItem
-    let outcome: CleanOutcome
+    let outcome: ActionOutcome
     var id: String { item.id }
 
     var freed: Int64 {
         if case .done(let freed, _) = outcome { freed } else { 0 }
     }
+
+    var freedSize: String { item.isApp ? ByteFormat.appMemory(freed) : ByteFormat.gigabytes(freed) }
 
     /// Set only when something needs saying.
     var remark: String? {
@@ -59,4 +70,8 @@ enum OpenApps {
         }
         return names
     }
+}
+
+extension [PlanItem] {
+    var total: Int64 { reduce(0) { $0 + $1.bytes } }
 }

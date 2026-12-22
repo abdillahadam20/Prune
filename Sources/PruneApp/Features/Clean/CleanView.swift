@@ -34,21 +34,12 @@ struct CleanView: View {
         return bytes == 0 ? "Sudah bersih" : "\(ByteFormat.gigabytes(bytes)) bisa dibebaskan"
     }
 
-    private var worktrees: [PlanItem] { state.cleanItems.filter { if case .worktree = $0.target { true } else { false } } }
-    private var caches: [PlanItem] { state.cleanItems.filter { if case .cache = $0.target { true } else { false } } }
+    private var worktrees: [PlanItem] { state.cleanItems.filter(\.isWorktree) }
+    private var caches: [PlanItem] { state.cleanItems.filter(\.isCache) }
 
     private func group(_ title: String, unit: String, items: [PlanItem], empty: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Text(title).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
-                Spacer()
-                if !items.isEmpty {
-                    Text("\(items.count) \(unit), \(ByteFormat.gigabytes(items.reduce(0) { $0 + $1.bytes }))")
-                        .font(.system(size: 13)).foregroundStyle(Theme.dim)
-                }
-            }
-            .padding(.bottom, 10)
-            Rectangle().fill(Theme.ink.opacity(0.85)).frame(height: 1.5)
+            GroupHeader(title: title, remark: items.isEmpty ? nil : "\(items.count) \(unit), \(ByteFormat.gigabytes(items.total))")
             if items.isEmpty {
                 Text(empty).font(.system(size: 14)).foregroundStyle(Theme.dim).padding(.vertical, 16)
                 Rectangle().fill(Theme.line).frame(height: 1)
@@ -104,6 +95,8 @@ private struct CleanRow: View {
                             .overlay(alignment: .leading) { Capsule().fill(Theme.green).frame(width: max(70 * share, 2)) }
                             .frame(width: 70, height: 6)
                     }
+                case .app:
+                    EmptyView()
                 }
                 Text(ByteFormat.gigabytes(item.bytes)).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.ink)
                     .frame(width: 72, alignment: .trailing)

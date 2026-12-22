@@ -58,6 +58,8 @@ final class AppState {
 
     /// Rows the user unticked. Everything on the Bersihkan screen is safe, so it starts ticked.
     private var unticked: Set<String> = []
+    /// Open apps start unticked: only the user knows which ones still matter.
+    private var tickedApps: Set<String> = []
     private(set) var isRunningPlan = false
     /// Shown in the plan panel until dismissed.
     private(set) var planResults: [PlanResult]?
@@ -68,43 +70,100 @@ final class AppState {
             + storage.caches.map { PlanItem(target: .cache($0.kind), bytes: $0.bytes) }
     }
 
-    var planItems: [PlanItem] { cleanItems.filter(isPlanned) }
+    var appItems: [PlanItem] {
+        (apps ?? []).filter { $0.program == nil }.map { PlanItem(target: .app($0), bytes: $0.memory) }
+    }
 
-    func isPlanned(_ item: PlanItem) -> Bool { !unticked.contains(item.id) }
+    var planItems: [PlanItem] { (cleanItems + appItems).filter(isPlanned) }
+
+    func isPlanned(_ item: PlanItem) -> Bool {
+        if case .app(let app) = item.target { return app.program == nil && tickedApps.contains(item.id) }
+        return !unticked.contains(item.id)
+    }
 
     func toggle(_ item: PlanItem) {
-        if unticked.remove(item.id) == nil { unticked.insert(item.id) }
+        if item.isApp {
+            if tickedApps.remove(item.id) == nil { tickedApps.insert(item.id) }
+        } else if unticked.remove(item.id) == nil { unticked.insert(item.id) }
     }
 
     func dismissResults() { planResults = nil }
 
-    /// Deletes for good. Only the confirmation in PlanPanel calls this.
+    /// Quits apps and deletes for good. Only the confirmation in PlanPanel calls this.
     func runPlan() async {
         guard !isRunningPlan, !isScanningWork else { return }
         isRunningPlan = true
         let items = planItems
         let openApps = OpenApps.names()
-        var results: [PlanResult] = []
-        for item in items {
-            let outcome = await Task.detached(priority: .userInitiated) {
+        // Together, because one app may sit waiting for an answer from the user.
+        var outcomes: [String: ActionOutcome] = [:]
+        await withTaskGroup(of: (String, ActionOutcome).self) { group in
+            for item in items {
+                guard case .app(let app) = item.target else { continue }
+                group.addTask { (item.id, await AppQuitter.quit(app)) }
+            }
+            for await (id, outcome) in group { outcomes[id] = outcome }
+        }
+        for item in items where !item.isApp {
+            outcomes[item.id] = await Task.detached(priority: .userInitiated) {
                 switch item.target {
                 case .worktree(let work): Cleaner.removeWorktree(work)
                 case .cache(let kind): Cleaner.clean(kind, openApps: openApps)
+                case .app: .skipped("bukan file")
                 }
             }.value
-            results.append(PlanResult(item: item, outcome: outcome))
         }
-        planResults = results
+        planResults = items.compactMap { item in outcomes[item.id].map { PlanResult(item: item, outcome: $0) } }
+        tickedApps = []
         isRunningPlan = false
+        await refreshApps()
         await scanWork()
     }
 
+    // MARK: Memory
+
     private(set) var usage: SystemUsage?
+    private(set) var memoryHistory: [MemorySample] = []
+
+    /// Apps with a Dock icon, biggest first; nil until the first reading.
+    private(set) var apps: [OpenApp]?
+    private let activity = AppActivity()
+
+    var idleApps: [OpenApp] { (apps ?? []).filter(isIdle) }
+
+    func isIdle(_ app: OpenApp) -> Bool {
+        app.program == nil && activity.idleTime(of: app.pid, launchedAt: app.launchedAt) >= AppActivity.idleAfter
+    }
+
+    func useDescription(of app: OpenApp) -> String {
+        if let program = app.program { return "menjalankan " + ProgramName.friendly(program) }
+        if activity.isInFront(app.pid) { return "sedang dipakai" }
+        let minutes = Int(activity.idleTime(of: app.pid, launchedAt: app.launchedAt) / 60)
+        let length = minutes >= 60 ? "\(minutes / 60) jam" : "\(minutes) menit"
+        if activity.lastUse(of: app.pid) != nil { return minutes < 1 ? "baru saja dipakai" : "tidak dipakai \(length)" }
+        return minutes < 1 ? "baru mulai dicatat" : "belum dipakai \(length) ini"
+    }
+
+    private func refreshApps() async {
+        apps = await Task.detached(priority: .utility) { AppScanner.openApps() }.value
+    }
+
+    func watchApps() async {
+        while !Task.isCancelled {
+            await refreshApps()
+            try? await Task.sleep(for: .seconds(6))
+        }
+    }
 
     /// Runs until the window closes; the owning view's task cancels it.
     func watchUsage() async {
         while !Task.isCancelled {
             usage = SystemScanner.usage()
+            if let usage {
+                let now = Date()
+                memoryHistory.append(MemorySample(date: now, used: usage.memoryUsed))
+                memoryHistory.removeAll { now.timeIntervalSince($0.date) > MemoryChart.window }
+            }
             try? await Task.sleep(for: .seconds(2))
         }
     }

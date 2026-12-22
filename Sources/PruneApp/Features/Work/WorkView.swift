@@ -194,21 +194,13 @@ extension WorkItem {
         return text
     }
 
-    private static func friendlyName(_ program: String) -> String {
-        switch program {
-        case "claude": "Claude"
-        case "zsh", "bash", "fish", "sh", "login": "terminal"
-        default: program
-        }
-    }
-
     var reason: String {
         let unsaved: String? = switch uncommittedFiles {
         case nil: "perubahan tidak bisa dibaca"
         case 0?: nil
         case let count?: "\(count) file belum disimpan"
         }
-        if let program = runningProgram { return "Sedang dipakai " + Self.friendlyName(program) }
+        if let program = runningProgram { return "Sedang dipakai " + ProgramName.friendly(program) }
         switch state {
         case .missing: return "Foldernya sudah tidak ada"
         case .main: return "Folder utama proyek"

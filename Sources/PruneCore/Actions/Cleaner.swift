@@ -1,17 +1,9 @@
 import Foundation
 
-public enum CleanOutcome: Equatable, Sendable {
-    /// `note` tells what was kept on purpose, if anything.
-    case done(freed: Int64, note: String?)
-    /// The situation changed since the scan, so nothing was touched.
-    case skipped(String)
-    case failed(String)
-}
-
 /// Everything here deletes for good. Call it only from the Plan, after the user confirmed.
 public enum Cleaner {
     /// Looks at the worktree again first: the scan the user saw may be minutes old.
-    public static func removeWorktree(_ item: WorkItem) -> CleanOutcome {
+    public static func removeWorktree(_ item: WorkItem) -> ActionOutcome {
         let path = item.worktree.path
         guard let now = WorkScanner.inspect(repo: item.repo).first(where: { $0.worktree.path == path }) else {
             return .skipped("sudah tidak ada")
@@ -34,7 +26,7 @@ public enum Cleaner {
     }
 
     public static func clean(_ kind: CacheKind, home: URL = FileManager.default.homeDirectoryForCurrentUser,
-                             openApps: Set<String>) -> CleanOutcome {
+                             openApps: Set<String>) -> ActionOutcome {
         let contents = kind.contents(home: home, openApps: openApps, processes: ProcessScanner.all())
         guard !contents.isEmpty else { return .skipped("sedang dipakai atau sudah kosong") }
         var freed: Int64 = 0

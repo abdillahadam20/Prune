@@ -20,6 +20,7 @@ struct RootView: View {
         .preferredColorScheme(.light)
         .task { await state.scanWork() }
         .task { await state.watchUsage() }
+        .task { await state.watchApps() }
     }
 
     @ViewBuilder private var content: some View {

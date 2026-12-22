@@ -62,6 +62,12 @@ func printWorktrees(_ rest: [String]) async {
     }
 }
 
+func printApps() {
+    for app in AppScanner.openApps() {
+        print("\(ByteFormat.appMemory(app.memory))  \(app.name)" + (app.program.map { "  (menjalankan \($0))" } ?? ""))
+    }
+}
+
 func printStorage() async {
     let work = await WorkScanner.scan(roots: [FileManager.default.homeDirectoryForCurrentUser])
     let started = Date()
@@ -80,6 +86,8 @@ func printStorage() async {
 }
 
 switch args.first {
+case "apps":
+    printApps()
 case "storage":
     await printStorage()
 case "worktrees":
@@ -91,6 +99,7 @@ default:
       prune worktrees [folder] [--all]
           Cari semua repo git di folder (bawaan: home), lalu tampilkan worktree-nya
           dalam tiga kelompok. --all ikut menampilkan folder utama tiap repo.
+      prune apps
       prune storage
           Ukur proyek, aplikasi, file sementara, dan tiap worktree. Hanya membaca.
     """)

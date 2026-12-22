@@ -23,13 +23,13 @@ Everything runs on your Mac. No account, no server, no telemetry.
   <img src="design/figcraft/png/01%20Ringkasan.png" width="880" alt="Prune overview screen">
 </p>
 
-> **Status: early.** Overview, Work and Clean are usable; Optimize, Uninstall and Disk map are not built yet. Clean deletes for good, so read the confirmation before you accept it.
+> **Status: early.** Overview, Work, Clean and Optimize are usable; Uninstall and Disk map are not built yet. Clean deletes for good, so read the confirmation before you accept it.
 
 ## What it will do
 
 - **Work:** every git worktree on your Mac, grouped into in progress, merged and safe to remove, and needs a look.
 - **Clean:** merged worktrees and regenerable caches (`~/Library/Caches`, Gradle, npm, pnpm and others).
-- **Optimize:** memory and swap over time, apps open but unused, apps that start at login.
+- **Optimize:** memory over the last five minutes, swap, and apps that are open but unused. Apps are asked to quit like Cmd-Q, never forced, and a terminal that is running something is left alone.
 - **Uninstall:** rarely opened apps, together with the files they leave behind.
 - **Disk map:** where your disk space went, hidden folders included.
 - **Plan:** everything you tick collects in one place and runs only after you confirm.
