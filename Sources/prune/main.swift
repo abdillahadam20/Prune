@@ -20,7 +20,11 @@ func describe(_ item: WorkItem) -> String {
     case .detached: parts.append("tidak di branch mana pun")
     case .missing: parts.append("foldernya sudah tidak ada")
     }
-    if item.uncommittedFiles > 0 { parts.append("\(item.uncommittedFiles) file belum di-commit") }
+    switch item.uncommittedFiles {
+    case nil: parts.append("perubahan tidak bisa dibaca")
+    case let count? where count > 0: parts.append("\(count) file belum di-commit")
+    default: break
+    }
     if let last = item.lastCommit { parts.append("commit terakhir \(ago.localizedString(for: last, relativeTo: Date()))") }
     return parts.joined(separator: ", ")
 }
@@ -53,7 +57,26 @@ func printWorktrees(_ rest: [String]) async {
     }
 }
 
+func printStorage() async {
+    let work = await WorkScanner.scan(roots: [FileManager.default.homeDirectoryForCurrentUser])
+    let started = Date()
+    let storage = await StorageScanner.scan(work)
+    print("Diukur dalam \(String(format: "%.1f", Date().timeIntervalSince(started))) dtk\n")
+    print("Proyek         \(ByteFormat.gigabytes(storage.projects))")
+    print("Aplikasi       \(ByteFormat.gigabytes(storage.applications))")
+    print("File sementara \(ByteFormat.gigabytes(storage.cacheTotal))")
+    for cache in storage.caches { print("  \(ByteFormat.gigabytes(cache.bytes))  \(cache.name)  \(cache.folder.path)") }
+    print("\nWorktree")
+    for item in work.items where !item.worktree.isMain {
+        guard let bytes = storage.worktrees[item.worktree.path] else { continue }
+        print("  \(ByteFormat.gigabytes(bytes))  \(item.worktree.path)")
+    }
+    if let usage = SystemScanner.usage() { print("\nSkor \(HealthScore(usage).value)") }
+}
+
 switch args.first {
+case "storage":
+    await printStorage()
 case "worktrees":
     await printWorktrees(Array(args.dropFirst()))
 default:
@@ -63,5 +86,7 @@ default:
       prune worktrees [folder] [--all]
           Cari semua repo git di folder (bawaan: home), lalu tampilkan worktree-nya
           dalam tiga kelompok. --all ikut menampilkan folder utama tiap repo.
+      prune storage
+          Ukur proyek, aplikasi, file sementara, dan tiap worktree. Hanya membaca.
     """)
 }

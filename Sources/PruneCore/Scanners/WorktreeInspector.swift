@@ -55,8 +55,8 @@ public enum WorktreeInspector {
         return entries.contains { entry in ownWork.contains { entry.hasPrefix($0) } }
     }
 
-    static func uncommittedFiles(in folder: URL) -> Int {
-        guard let status = try? Shell.git(["status", "--porcelain"], in: folder) else { return 0 }
+    static func uncommittedFiles(in folder: URL) -> Int? {
+        guard let status = try? Shell.git(["status", "--porcelain"], in: folder) else { return nil }
         return status.split(separator: "\n").count
     }
 

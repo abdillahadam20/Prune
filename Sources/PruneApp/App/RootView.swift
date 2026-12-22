@@ -4,21 +4,22 @@ struct RootView: View {
     @Environment(AppState.self) private var state
 
     var body: some View {
-        @Bindable var state = state
-        NavigationSplitView {
-            List(Section.allCases, selection: $state.section) { section in
-                Label(section.title, systemImage: section.symbol).tag(section)
-            }
-            .navigationSplitViewColumnWidth(232)
-        } detail: {
+        GeometryReader { window in
+            let layout = Layout(width: window.size.width)
             HStack(spacing: 0) {
-                content
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                Divider()
-                PlanPanel()
-                    .frame(width: 360)
+                Sidebar().frame(width: Layout.sidebar)
+                Rectangle().fill(Theme.line).frame(width: 1)
+                content.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                Rectangle().fill(Theme.line).frame(width: 1)
+                PlanPanel().frame(width: layout.plan)
             }
+            .environment(\.layout, layout)
         }
+        .background(.white)
+        .ignoresSafeArea()
+        .preferredColorScheme(.light)
+        .task { await state.scanWork() }
+        .task { await state.watchUsage() }
     }
 
     @ViewBuilder private var content: some View {

@@ -105,6 +105,7 @@ Kerjakan satu fitur dari bawah ke atas, dan jangan lanjut ke langkah berikutnya 
 |---|---|
 | `swift build` | Mengompilasi semuanya |
 | `./scripts/test.sh` | Menjalankan tes. Pakai ini, bukan `swift test`, selama Xcode belum terpasang |
+| `swift run prune storage` | Mengukur proyek, aplikasi, file sementara, dan tiap worktree |
 | `swift run prune worktrees [folder]` | Memindai semua repo di folder (bawaan: home) dan mengelompokkan worktree-nya |
 | `swift run PruneApp` | Membuka app |
 

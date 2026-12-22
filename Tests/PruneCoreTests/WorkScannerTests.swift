@@ -92,13 +92,14 @@ struct Sandbox {
 @Test func groupsByStateAndAge() {
     let now = Date(timeIntervalSince1970: 100 * 24 * 3600)
     let old = now.addingTimeInterval(-40 * 24 * 3600)
-    func item(_ state: WorkState, unsaved: Int = 0, last: Date? = nil) -> WorkItem {
+    func item(_ state: WorkState, unsaved: Int? = 0, last: Date? = nil) -> WorkItem {
         WorkItem(repo: URL(fileURLWithPath: "/r"), worktree: Worktree(path: "/r/w", head: "", branch: "b", isMain: false),
                  state: state, uncommittedFiles: unsaved, lastCommit: last ?? now)
     }
 
     #expect(item(.merged(into: "main")).category(now: now) == .done)
     #expect(item(.merged(into: "main"), unsaved: 2).category(now: now) == .needsCheck)
+    #expect(item(.merged(into: "main"), unsaved: nil).category(now: now) == .needsCheck)
     #expect(item(.unmerged(ahead: 3), unsaved: 5).category(now: now) == .active)
     #expect(item(.unmerged(ahead: 3), last: old).category(now: now) == .needsCheck)
     #expect(item(.missing).category(now: now) == .done)

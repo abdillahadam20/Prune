@@ -23,10 +23,11 @@ public struct WorkItem: Equatable, Sendable {
     public var repo: URL
     public var worktree: Worktree
     public var state: WorkState
-    public var uncommittedFiles: Int
+    /// Nil when git could not tell, which must never read as "nothing to lose".
+    public var uncommittedFiles: Int?
     public var lastCommit: Date?
 
-    public init(repo: URL, worktree: Worktree, state: WorkState, uncommittedFiles: Int, lastCommit: Date?) {
+    public init(repo: URL, worktree: Worktree, state: WorkState, uncommittedFiles: Int?, lastCommit: Date?) {
         self.repo = repo
         self.worktree = worktree
         self.state = state
