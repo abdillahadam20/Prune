@@ -1,12 +1,29 @@
-# Prune
+<p align="center">
+  <img src="design/logo/prune-icon.svg" width="140" alt="Prune app icon: a branch with one green bud">
+</p>
 
-Prune keeps a Mac tidy when you work with AI coding agents. It finds git worktrees and branches that are already merged, caches that rebuild themselves, apps sitting idle in memory, and apps you never open, then cleans them up after you confirm.
+<h1 align="center">Prune</h1>
+
+<p align="center">
+  <em>Tidy up the Mac your AI coding agents leave behind.</em>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/macOS-14%2B-267A4C?style=flat-square" alt="macOS 14 or later">
+  <img src="https://img.shields.io/badge/Swift-6-267A4C?style=flat-square" alt="Swift 6">
+  <img src="https://img.shields.io/badge/license-MIT-267A4C?style=flat-square" alt="MIT license">
+  <img src="https://img.shields.io/badge/status-early-B9770E?style=flat-square" alt="Status: early">
+</p>
+
+Prune finds git worktrees and branches that are already merged, caches that rebuild themselves, apps sitting idle in memory, and apps you never open, then cleans them up after you confirm.
 
 Everything runs on your Mac. No account, no server, no telemetry.
 
-![Prune overview screen](design/figcraft/png/01%20Ringkasan.png)
+<p align="center">
+  <img src="design/figcraft/png/01%20Ringkasan.png" width="880" alt="Prune overview screen">
+</p>
 
-> **Status: early.** The project skeleton and the design are in place. The features are being built, starting with the worktree scanner. Nothing in this repo deletes anything yet.
+> **Status: early.** The worktree scanner works from the command line (`prune worktrees`). The app screens are being built. Nothing in this repo deletes anything yet.
 
 ## What it will do
 
