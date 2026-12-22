@@ -1,0 +1,42 @@
+name: Bug report
+description: Something in Prune shows the wrong thing or does the wrong thing
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you saw, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open Prune
+        2. Go to Pekerjaan
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Prune version or commit
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version and chip
+      placeholder: macOS 26.1, Apple M2
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots or output
+      description: For worktree problems, the output of `git worktree list --porcelain` in that repo helps. Remove anything private first.
+  - type: markdown
+    attributes:
+      value: Security problem? Do not file it here. See SECURITY.md.

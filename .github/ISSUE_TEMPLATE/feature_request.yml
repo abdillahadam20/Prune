@@ -1,0 +1,21 @@
+name: Feature request
+description: Suggest something Prune should do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What is hard or annoying today? Describe the situation, not the solution yet.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: How could Prune help with it?
+  - type: textarea
+    id: safety
+    attributes:
+      label: Could this delete or change anything?
+      description: If yes, how should the user confirm it?
