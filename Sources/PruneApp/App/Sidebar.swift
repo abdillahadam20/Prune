@@ -37,6 +37,7 @@ private struct SidebarRow: View {
         case .work: state.work == nil ? nil : "\(state.openWork.count)"
         case .clean: state.cleanable.map(ByteFormat.gigabytes)
         case .optimize: state.idleApps.isEmpty ? nil : "\(state.idleApps.count)"
+        case .uninstall: state.rareApps.isEmpty ? nil : "\(state.rareApps.count)"
         default: nil
         }
     }

@@ -8,6 +8,7 @@ struct PlanItem: Identifiable, Equatable {
         case worktree(WorkItem)
         case cache(CacheKind)
         case app(OpenApp)
+        case uninstall(InstalledApp)
     }
 
     let target: Target
@@ -17,6 +18,9 @@ struct PlanItem: Identifiable, Equatable {
     var isApp: Bool { if case .app = target { true } else { false } }
     var isWorktree: Bool { if case .worktree = target { true } else { false } }
     var isCache: Bool { if case .cache = target { true } else { false } }
+    var isUninstall: Bool { if case .uninstall = target { true } else { false } }
+    /// Cleaning is safe and starts ticked; everything else is the user's own choice.
+    var startsTicked: Bool { isWorktree || isCache }
     var size: String { isApp ? ByteFormat.appMemory(bytes) : ByteFormat.gigabytes(bytes) }
 
     var id: String {
@@ -24,6 +28,7 @@ struct PlanItem: Identifiable, Equatable {
         case .worktree(let item): "worktree:" + item.worktree.path
         case .cache(let kind): "cache:" + kind.rawValue
         case .app(let app): "app:\(app.pid)"
+        case .uninstall(let app): "uninstall:" + app.url.path
         }
     }
 
@@ -32,6 +37,7 @@ struct PlanItem: Identifiable, Equatable {
         case .worktree(let item): item.displayName
         case .cache(let kind): kind.name
         case .app(let app): app.name
+        case .uninstall(let app): app.name
         }
     }
 }

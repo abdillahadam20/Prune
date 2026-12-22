@@ -62,6 +62,15 @@ func printWorktrees(_ rest: [String]) async {
     }
 }
 
+func printInstalled() async {
+    for app in await InstalledAppScanner.scan() {
+        let sign = app.lastSign.map { "\($0.formatted(.iso8601.year().month().day())) \(app.evidence!)" } ?? "tanpa catatan"
+        print("\(app.isRare() ? "jarang " : "       ")\(ByteFormat.gigabytes(app.appBytes)) + \(ByteFormat.gigabytes(app.leftoverBytes))  \(app.name)  [\(sign)]"
+            + (app.blocker.map { "  \($0)" } ?? ""))
+        for file in app.leftovers { print("         \(file.path)") }
+    }
+}
+
 func printApps() {
     for app in AppScanner.openApps() {
         print("\(ByteFormat.appMemory(app.memory))  \(app.name)" + (app.program.map { "  (menjalankan \($0))" } ?? ""))
@@ -88,6 +97,8 @@ func printStorage() async {
 switch args.first {
 case "apps":
     printApps()
+case "installed":
+    await printInstalled()
 case "storage":
     await printStorage()
 case "worktrees":
@@ -100,6 +111,7 @@ default:
           Cari semua repo git di folder (bawaan: home), lalu tampilkan worktree-nya
           dalam tiga kelompok. --all ikut menampilkan folder utama tiap repo.
       prune apps
+      prune installed
       prune storage
           Ukur proyek, aplikasi, file sementara, dan tiap worktree. Hanya membaca.
     """)

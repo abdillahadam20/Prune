@@ -116,7 +116,8 @@ private struct FindingsSection: View {
             FindingRow(section: .clean, tint: Theme.green, detail: cleanDetail,
                        value: state.cleanable.map(ByteFormat.gigabytes), shares: cleanShares)
             FindingRow(section: .optimize, tint: Theme.amber, detail: memoryDetail)
-            FindingRow(section: .uninstall, tint: Theme.violet, detail: "Pencarian app yang jarang dibuka belum tersedia")
+            FindingRow(section: .uninstall, tint: Theme.violet, detail: uninstallDetail,
+                       value: state.rareApps.isEmpty ? nil : ByteFormat.gigabytes(state.rareApps.reduce(0) { $0 + $1.bytes }))
         }
     }
 
@@ -131,6 +132,12 @@ private struct FindingsSection: View {
     private var cleanShares: [Int64] {
         guard let storage = state.storage else { return [] }
         return ([state.doneWorkSize] + storage.caches.map(\.bytes)).filter { $0 > 0 }.sorted(by: >)
+    }
+
+    private var uninstallDetail: String {
+        guard let installed = state.installed else { return "Memeriksa app…" }
+        let rare = state.rareApps.count
+        return rare == 0 ? "\(installed.count) app terpasang, tidak ada yang jarang dipakai" : "\(rare) app jarang dipakai"
     }
 
     private var memoryDetail: String {

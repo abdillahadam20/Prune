@@ -95,7 +95,7 @@ private struct CleanRow: View {
                             .overlay(alignment: .leading) { Capsule().fill(Theme.green).frame(width: max(70 * share, 2)) }
                             .frame(width: 70, height: 6)
                     }
-                case .app:
+                case .app, .uninstall:
                     EmptyView()
                 }
                 Text(ByteFormat.gigabytes(item.bytes)).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.ink)

@@ -26,7 +26,7 @@ struct PlanPanel: View {
         .frame(maxHeight: .infinity, alignment: .topLeading)
         .background(Theme.paper)
         .alert(question, isPresented: $isConfirming) {
-            Button(disk.isEmpty ? "Tutup app" : "Hapus sekarang", role: .destructive) { Task { await state.runPlan() } }
+            Button(confirmLabel, role: .destructive) { Task { await state.runPlan() } }
             Button("Batal", role: .cancel) {}
         } message: {
             Text(summary)
@@ -36,12 +36,22 @@ struct PlanPanel: View {
     private var items: [PlanItem] { state.planItems }
     private var worktrees: [PlanItem] { items.filter(\.isWorktree) }
     private var caches: [PlanItem] { items.filter(\.isCache) }
-    private var disk: [PlanItem] { items.filter { !$0.isApp } }
+    private var disk: [PlanItem] { items.filter(\.startsTicked) }
+    private var uninstalls: [PlanItem] { items.filter(\.isUninstall) }
     private var apps: [PlanItem] { items.filter(\.isApp) }
 
     private var question: String {
-        if disk.isEmpty { return "Tutup \(apps.count) app?" }
-        return "Hapus \(ByteFormat.gigabytes(disk.total))" + (apps.isEmpty ? "?" : " dan tutup \(apps.count) app?")
+        var steps: [String] = []
+        if !disk.isEmpty { steps.append("hapus \(ByteFormat.gigabytes(disk.total))") }
+        if !apps.isEmpty { steps.append("tutup \(apps.count) app") }
+        if !uninstalls.isEmpty { steps.append("uninstall \(uninstalls.count) app") }
+        let text = steps.count > 1 ? steps.dropLast().joined(separator: ", ") + " dan " + steps.last! : steps.first ?? ""
+        return text.prefix(1).uppercased() + text.dropFirst() + "?"
+    }
+
+    private var confirmLabel: String {
+        if !disk.isEmpty { return "Hapus sekarang" }
+        return uninstalls.isEmpty ? "Tutup app" : "Uninstall sekarang"
     }
 
     private var summary: String {
@@ -49,23 +59,36 @@ struct PlanPanel: View {
         if !apps.isEmpty { parts.append("App yang ditutup: " + apps.map(\.name).joined(separator: ", ") + ".") }
         if !worktrees.isEmpty { parts.append("\(worktrees.count) pekerjaan selesai: " + worktrees.map(\.name).joined(separator: ", ") + ".") }
         if !caches.isEmpty { parts.append("File sementara: " + caches.map(\.name).joined(separator: ", ") + ".") }
-        if !disk.isEmpty { parts.append("Yang dihapus tidak masuk ke Trash dan tidak bisa dikembalikan.") }
+        if !disk.isEmpty { parts.append("Pekerjaan dan file sementara tidak masuk ke Trash dan tidak bisa dikembalikan.") }
+        if !uninstalls.isEmpty {
+            parts.append("Uninstall: " + uninstalls.map(\.name).joined(separator: ", ")
+                + ". App, pengaturan, dan data tersimpannya dipindah ke Trash, jadi masih bisa dikembalikan.")
+        }
         return parts.joined(separator: "\n\n")
     }
 
     private var caption: String {
         if items.isEmpty { return "Belum ada yang dipilih" }
-        if disk.isEmpty { return "memori dibebaskan, paling banyak" }
-        return "disk dibebaskan" + (apps.isEmpty ? ", paling banyak" : ", plus \(ByteFormat.appMemory(apps.total)) memori")
+        var extras: [String] = []
+        if !apps.isEmpty, !disk.isEmpty || !uninstalls.isEmpty { extras.append("\(ByteFormat.appMemory(apps.total)) memori") }
+        if !uninstalls.isEmpty, !disk.isEmpty { extras.append("\(ByteFormat.gigabytes(uninstalls.total)) ke Trash") }
+        let main = !disk.isEmpty ? "disk dibebaskan" : uninstalls.isEmpty ? "memori dibebaskan" : "dipindah ke Trash"
+        return main + (extras.isEmpty ? (uninstalls.isEmpty ? ", paling banyak" : "") : ", plus " + extras.joined(separator: " dan "))
+    }
+
+    private var headline: String {
+        if !disk.isEmpty { return ByteFormat.gigabytes(disk.total) }
+        if !uninstalls.isEmpty { return ByteFormat.gigabytes(uninstalls.total) }
+        return apps.isEmpty ? "0 GB" : ByteFormat.appMemory(apps.total)
     }
 
     @ViewBuilder private var planned: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Rencana").font(.system(size: 14)).foregroundStyle(Theme.dim)
-            Text(items.isEmpty ? "0 GB" : disk.isEmpty ? ByteFormat.appMemory(apps.total) : ByteFormat.gigabytes(disk.total))
+            Text(headline)
                 .font(.system(size: 44, weight: .bold)).foregroundStyle(Theme.ink)
                 .lineLimit(1).minimumScaleFactor(0.7)
-            Text(caption).font(.system(size: 14)).foregroundStyle(Theme.dim).lineLimit(1).minimumScaleFactor(0.85)
+            Text(caption).font(.system(size: 14)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
         }
         ScrollView {
             VStack(spacing: 22) {
@@ -78,6 +101,14 @@ struct PlanPanel: View {
                 if !apps.isEmpty {
                     group(.optimize, ByteFormat.appMemory(apps.total)) {
                         ForEach(apps) { row("Tutup \($0.name)", $0.size) }
+                    }
+                }
+                if !uninstalls.isEmpty {
+                    group(.uninstall, ByteFormat.gigabytes(uninstalls.total)) {
+                        ForEach(uninstalls) { row($0.name, $0.size) }
+                        Text("Ruang disk baru kembali setelah Trash dikosongkan.")
+                            .font(.system(size: 12.5)).foregroundStyle(Theme.dim)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
             }
@@ -133,18 +164,29 @@ struct PlanPanel: View {
 private struct ResultList: View {
     let results: [PlanResult]
 
-    private var onlyApps: Bool { results.allSatisfy(\.item.isApp) }
-    private var disk: Int64 { results.reduce(0) { $1.item.isApp ? $0 : $0 + $1.freed } }
-    private var memory: Int64 { results.reduce(0) { $1.item.isApp ? $0 + $1.freed : $0 } }
+    private func freed(_ belongs: (PlanItem) -> Bool) -> Int64 {
+        results.filter { belongs($0.item) }.reduce(0) { $0 + $1.freed }
+    }
+
+    /// What happened, most important first. The first one is the big number.
+    private var totals: [(size: String, label: String)] {
+        let disk = freed(\.startsTicked), trash = freed(\.isUninstall), memory = freed(\.isApp)
+        var totals: [(String, String)] = []
+        if disk > 0 { totals.append((ByteFormat.gigabytes(disk), "dihapus")) }
+        if trash > 0 { totals.append((ByteFormat.gigabytes(trash), "ke Trash")) }
+        if memory > 0 { totals.append((ByteFormat.appMemory(memory), "memori")) }
+        return totals.isEmpty ? [("0 GB", "tidak ada yang berubah")] : totals
+    }
+
     private var caption: String {
-        if onlyApps { return "memori dari app yang ditutup" }
-        return memory > 0 ? "dihapus, plus \(ByteFormat.appMemory(memory)) memori" : "dihapus"
+        let extras = totals.dropFirst().map { "\($0.size) \($0.label)" }
+        return totals[0].label + (extras.isEmpty ? "" : ", plus " + extras.joined(separator: " dan "))
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Hasil").font(.system(size: 14)).foregroundStyle(Theme.dim)
-            Text(onlyApps ? ByteFormat.appMemory(memory) : ByteFormat.gigabytes(disk))
+            Text(totals[0].size)
                 .font(.system(size: 44, weight: .bold)).foregroundStyle(Theme.ink)
                 .lineLimit(1).minimumScaleFactor(0.7)
             Text(caption).font(.system(size: 14)).foregroundStyle(Theme.dim)

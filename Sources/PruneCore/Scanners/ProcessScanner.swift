@@ -33,13 +33,17 @@ public enum ProcessScanner {
         return inside.first { $0 == "claude" } ?? inside.first { !isShell($0) } ?? inside.first
     }
 
-    static func name(of pid: pid_t) -> String {
+    static func path(of pid: pid_t) -> String? {
         var path = [UInt8](repeating: 0, count: 4 * Int(MAXPATHLEN))
         let length = proc_pidpath(pid, &path, UInt32(path.count))
-        let full = String(decoding: path.prefix(Int(max(length, 0))), as: UTF8.self)
+        return length > 0 ? String(decoding: path.prefix(Int(length)), as: UTF8.self) : nil
+    }
+
+    static func name(of pid: pid_t) -> String {
+        guard let full = path(of: pid) else { return "proses" }
         // Claude Code's binary is named after its version, so go by where it is installed.
         if full.contains("/claude/") || full.hasSuffix("/claude") { return "claude" }
-        return full.isEmpty ? "proses" : URL(fileURLWithPath: full).lastPathComponent
+        return URL(fileURLWithPath: full).lastPathComponent
     }
 
     private static func text(_ bytes: UnsafeRawBufferPointer) -> String {

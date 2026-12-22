@@ -1,0 +1,153 @@
+import CoreServices
+import Darwin
+import Foundation
+
+public enum InstalledAppScanner {
+    public static func folders(home: URL = FileManager.default.homeDirectoryForCurrentUser) -> [URL] {
+        [URL(fileURLWithPath: "/Applications"), home.appendingPathComponent("Applications")]
+    }
+
+    public static func scan(home: URL = FileManager.default.homeDirectoryForCurrentUser, folders: [URL]? = nil) async -> [InstalledApp] {
+        let found = find(home: home, folders: folders ?? Self.folders(home: home))
+        return await withTaskGroup(of: InstalledApp.self) { group in
+            var waiting = found.makeIterator()
+            for _ in 0..<4 { if let app = waiting.next() { group.addTask { measured(app) } } }
+            var result: [InstalledApp] = []
+            for await app in group {
+                result.append(app)
+                if let next = waiting.next() { group.addTask { measured(next) } }
+            }
+            return result.sorted { $0.bytes > $1.bytes }
+        }
+    }
+
+    /// Everything except the sizes, so an app can be checked again quickly before it is removed.
+    static func find(home: URL, folders: [URL]) -> [InstalledApp] {
+        let programs = ProcessScanner.pids().compactMap(ProcessScanner.path(of:))
+        let bundles = folders.flatMap(appBundles(in:)).compactMap(identity(of:))
+        let casks = homebrewCasks()
+        return bundles.map { app in
+            // Two copies share their files, so neither may take them along.
+            let isShared = bundles.contains { $0.url != app.url && ($0.id == app.id || $0.name == app.name) }
+            let leftovers = isShared ? [] : leftovers(bundleID: app.id, name: app.name, home: home)
+            let sign = lastSign(of: app.url, leftovers: leftovers)
+            return InstalledApp(url: app.url, bundleID: app.id, name: app.name, lastSign: sign?.date, evidence: sign?.evidence,
+                                leftovers: leftovers, appBytes: 0, leftoverBytes: 0,
+                                blocker: blocker(of: app.url, programs: programs, casks: casks))
+        }
+    }
+
+    private static func measured(_ app: InstalledApp) -> InstalledApp {
+        var app = app
+        app.appBytes = FolderSize.measure(app.url).freeable
+        app.leftoverBytes = app.leftovers.reduce(FolderSize.zero) { $0 + FolderSize.measure($1) }.freeable
+        return app
+    }
+
+    // MARK: Finding apps
+
+    private static func appBundles(in folder: URL) -> [URL] {
+        children(of: folder).flatMap { url -> [URL] in
+            guard !isLink(url) else { return [] }
+            if url.pathExtension == "app" { return [url] }
+            return url.hasDirectoryPath ? children(of: url).filter { $0.pathExtension == "app" && !isLink($0) } : []
+        }
+    }
+
+    /// Nil for macOS's own apps, Prune, and bundles whose ID could point outside its own files.
+    private static func identity(of url: URL) -> (url: URL, id: String, name: String)? {
+        let plist = url.appendingPathComponent("Contents/Info.plist")
+        guard let data = try? Data(contentsOf: plist),
+              let info = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
+              let id = info["CFBundleIdentifier"] as? String, isSafeID(id),
+              !id.lowercased().hasPrefix("com.apple."), url != Bundle.main.bundleURL
+        else { return nil }
+        return (url, id, url.deletingPathExtension().lastPathComponent)
+    }
+
+    // MARK: Leftovers
+
+    static func isSafeID(_ id: String) -> Bool {
+        id.wholeMatch(of: /[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)+/) != nil
+    }
+
+    /// Folders in Library that belong to macOS or hold things like iPhone backups, whatever an app is called.
+    private static let reservedNames: Set<String> = [
+        "apple", "addressbook", "callhistorydb", "clouddocs", "crashreporter", "diagnosticreports", "dock", "facetime",
+        "fileprovider", "google", "icloud", "knowledge", "microsoft", "mobilesync", "mozilla", "adobe", "jetbrains", "synccenter",
+    ]
+
+    /// Only exact names, never "starts with", so another app's files cannot match.
+    /// Sandbox containers are left out: macOS guards them and would ask for permission during a scan.
+    static func leftovers(bundleID: String, name: String, home: URL) -> [URL] {
+        guard isSafeID(bundleID) else { return [] }
+        let library = home.appendingPathComponent("Library")
+        var paths = [
+            "Application Support/\(bundleID)", "Caches/\(bundleID)", "Caches/\(bundleID).ShipIt", "HTTPStorages/\(bundleID)",
+            "HTTPStorages/\(bundleID).binarycookies", "Logs/\(bundleID)", "Preferences/\(bundleID).plist",
+            "Saved Application State/\(bundleID).savedState", "WebKit/\(bundleID)",
+        ]
+        let isPlainName = name.count > 2 && !name.contains("/") && !name.hasPrefix(".") && !reservedNames.contains(name.lowercased())
+        if isPlainName { paths += ["Application Support/\(name)", "Caches/\(name)", "Logs/\(name)"] }
+        return paths.map { library.appendingPathComponent($0) }.filter { exists($0) && !isLink($0) }
+    }
+
+    // MARK: Last use
+
+    private static func lastSign(of app: URL, leftovers: [URL]) -> (date: Date, evidence: InstalledApp.Evidence)? {
+        var signs: [(Date, InstalledApp.Evidence)] = []
+        if let item = MDItemCreateWithURL(nil, app as CFURL), let date = MDItemCopyAttribute(item, kMDItemLastUsedDate) as? Date {
+            signs.append((date, .opened))
+        }
+        // One level deep is enough: apps rewrite something near the top every time they run.
+        let files = leftovers + leftovers.flatMap(children(of:))
+        signs += files.compactMap { try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate }
+            .map { ($0, .dataChanged) }
+        if let added = try? app.resourceValues(forKeys: [.addedToDirectoryDateKey]).addedToDirectoryDate {
+            signs.append((added, .installed))
+        }
+        return signs.filter { $0.0 <= Date() }.max { $0.0 < $1.0 }.map { (date: $0.0, evidence: $0.1) }
+    }
+
+    // MARK: Blockers
+
+    private static func blocker(of app: URL, programs: [String], casks: [String: String]) -> InstalledApp.Blocker? {
+        let path = app.resolvingSymlinksInPath().path + "/"
+        if programs.contains(where: { $0.hasPrefix(path) || $0.hasPrefix(app.path + "/") }) { return .running }
+        if let cask = casks[app.resolvingSymlinksInPath().path] { return .homebrew(cask: cask) }
+        if exists(app.appendingPathComponent("Contents/Library/SystemExtensions")) { return .systemExtension }
+        // Moving a folder needs write access to the folder itself, not just to where it lies.
+        if access(app.path, W_OK) == 0 { return nil }
+        var info = stat()
+        return errno == EPERM && lstat(app.path, &info) == 0 && info.st_uid == getuid() ? .needsPermission : .needsAdmin
+    }
+
+    /// App path to cask name. Homebrew leaves a link to each app it installed at Caskroom/name/version/.
+    static func homebrewCasks(prefixes: [String] = ["/opt/homebrew", "/usr/local"]) -> [String: String] {
+        var casks: [String: String] = [:]
+        for prefix in prefixes {
+            for cask in children(of: URL(fileURLWithPath: prefix + "/Caskroom")) {
+                for link in children(of: cask).flatMap(children(of:)) where link.pathExtension == "app" && isLink(link) {
+                    casks[link.resolvingSymlinksInPath().path] = cask.lastPathComponent
+                }
+            }
+        }
+        return casks
+    }
+
+    // MARK: Files
+
+    private static func children(of folder: URL) -> [URL] {
+        (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.isDirectoryKey])) ?? []
+    }
+
+    static func exists(_ url: URL) -> Bool {
+        var info = stat()
+        return lstat(url.path, &info) == 0
+    }
+
+    static func isLink(_ url: URL) -> Bool {
+        var info = stat()
+        return lstat(url.path, &info) == 0 && info.st_mode & S_IFMT == S_IFLNK
+    }
+}

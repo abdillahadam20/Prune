@@ -58,7 +58,7 @@ final class AppState {
 
     /// Rows the user unticked. Everything on the Bersihkan screen is safe, so it starts ticked.
     private var unticked: Set<String> = []
-    /// Open apps start unticked: only the user knows which ones still matter.
+    /// Apps to quit or uninstall start unticked: only the user knows which ones still matter.
     private var tickedApps: Set<String> = []
     private(set) var isRunningPlan = false
     /// Shown in the plan panel until dismissed.
@@ -74,15 +74,24 @@ final class AppState {
         (apps ?? []).filter { $0.program == nil }.map { PlanItem(target: .app($0), bytes: $0.memory) }
     }
 
-    var planItems: [PlanItem] { (cleanItems + appItems).filter(isPlanned) }
+    /// Apps in the Applications folders, biggest first; nil until the first scan completes.
+    private(set) var installed: [InstalledApp]?
+
+    var rareApps: [InstalledApp] { (installed ?? []).filter { $0.isRare() } }
+
+    var uninstallItems: [PlanItem] {
+        (installed ?? []).filter { $0.blocker == nil }.map { PlanItem(target: .uninstall($0), bytes: $0.bytes) }
+    }
+
+    var planItems: [PlanItem] { (cleanItems + appItems + uninstallItems).filter(isPlanned) }
 
     func isPlanned(_ item: PlanItem) -> Bool {
         if case .app(let app) = item.target { return app.program == nil && tickedApps.contains(item.id) }
-        return !unticked.contains(item.id)
+        return item.startsTicked ? !unticked.contains(item.id) : tickedApps.contains(item.id)
     }
 
     func toggle(_ item: PlanItem) {
-        if item.isApp {
+        if !item.startsTicked {
             if tickedApps.remove(item.id) == nil { tickedApps.insert(item.id) }
         } else if unticked.remove(item.id) == nil { unticked.insert(item.id) }
     }
@@ -104,11 +113,13 @@ final class AppState {
             }
             for await (id, outcome) in group { outcomes[id] = outcome }
         }
-        for item in items where !item.isApp {
+        // Before the caches, so an app's cache goes to the Trash with it.
+        for item in items.filter(\.isUninstall) + items.filter(\.startsTicked) {
             outcomes[item.id] = await Task.detached(priority: .userInitiated) {
                 switch item.target {
                 case .worktree(let work): Cleaner.removeWorktree(work)
                 case .cache(let kind): Cleaner.clean(kind, openApps: openApps)
+                case .uninstall(let app): Uninstaller.uninstall(app)
                 case .app: .skipped("bukan file")
                 }
             }.value
@@ -177,5 +188,6 @@ final class AppState {
         workScannedAt = Date()
         // Sizes take longer, so the list is already on screen while they are measured.
         storage = await StorageScanner.scan(scan, openApps: OpenApps.names())
+        installed = await InstalledAppScanner.scan()
     }
 }
