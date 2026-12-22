@@ -30,6 +30,7 @@
   <a href="#clean">Clean</a>
   <a href="#optimize">Optimize</a>
   <a href="#uninstall">Uninstall</a>
+  <a href="#map">Disk map</a>
   <strong>More</strong>
   <a href="#undo">What can be undone</a>
   <a href="#questions">Questions</a>
@@ -84,6 +85,10 @@ brew install --cask abdillahadam20/prune/prune</code></pre><button type="button"
   <tr><td>Finished, safe to delete</td><td>Everything is in the main version and nothing exists only here.</td></tr>
   <tr><td>Needs a look</td><td>It is merged but still holds local files, or nobody touched it for 30 days.</td></tr>
 </table>
+<h3>Choose which folders to check</h3>
+<p>Click <b>Choose folder</b> and pick any folder, on an external disk too. Prune works out by itself what is inside. A git project gets one row with its branch and uncommitted files. Any other folder gets one row with its last change, latest file and size.</p>
+<p>Your folders then replace the usual three places. To go back, click <b>Remove from list</b> next to each one. The folder itself stays where it is.</p>
+<p>Done with a folder? Open it and click <b>Mark as finished</b>. It moves to its own group, and comes back when a file in it changes.</p>
 <h3>See what is in a task</h3>
 <p>Click a task to see its branch, folder, size, running programs, uncommitted files and commits. From there you can open the folder in Finder or in your terminal.</p>
 <img class="shot" src="img/kept.png" width="782" height="640" loading="lazy" alt="A task that is merged but kept, because its .env file exists only there.">
@@ -118,6 +123,15 @@ brew install --cask abdillahadam20/prune/prune</code></pre><button type="button"
   <tr><td>Remove in Finder</td><td>It needs an administrator. Move it to the Trash in Finder, which asks for your password.</td></tr>
 </table>
 
+<h2 id="map">Disk map</h2>
+<p>Finder hides folders such as <code>.cache</code> and <code>Library</code>. Click <b>Measure hidden folders</b> to see how large they are. Bigger tiles take more space, and a click shows what is inside. Folders in that list open too, as deep as you like.</p>
+<table>
+  <tr><th>Colour</th><th>What it means</th></tr>
+  <tr><td>Green, can be cleaned</td><td>The same caches as on the Clean screen. Tick one to add it to the plan.</td></tr>
+  <tr><td>Brown, clean in its tool</td><td>Downloads of a developer tool, such as Android emulators or Node versions. Remove old ones from within that tool.</td></tr>
+  <tr><td>Blue, view only</td><td>Settings and data. Prune only shows them.</td></tr>
+</table>
+
 <h2 id="undo">What can be undone</h2>
 <table>
   <tr><th>Action</th><th>Can you undo it?</th></tr>
@@ -130,6 +144,8 @@ brew install --cask abdillahadam20/prune/prune</code></pre><button type="button"
 <h2 id="questions">Questions</h2>
 <h3>Why was less freed than the plan said?</h3>
 <p>The plan shows the most you can get. Some files are shared between folders, and anything that changed since the scan is skipped.</p>
+<h3>Does scanning delete anything?</h3>
+<p>No. Prune scans when you open it and when you click <b>Scan system</b> on the Overview. A scan only reads. Deleting starts with the button in the plan, after you confirm.</p>
 <h3>Does Prune run in the background?</h3>
 <p>No. It works only while its window is open, and it never cleans on its own.</p>
 <h3>Can I change the language?</h3>

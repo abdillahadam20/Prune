@@ -21,7 +21,7 @@ struct Sidebar: View {
             if let usage = state.usage {
                 Meters(usage: usage).padding(.horizontal, 12)
             }
-            LanguageSwitch().padding(.horizontal, 12).padding(.top, 22).padding(.bottom, 24)
+            LanguageSwitch().padding(.horizontal, 12).padding(.top, 24).padding(.bottom, 20)
         }
         .padding(.horizontal, 12)
         .frame(maxHeight: .infinity)
@@ -35,7 +35,7 @@ private struct SidebarRow: View {
 
     private var detail: String? {
         switch section {
-        case .work: state.work == nil ? nil : "\(state.openWork.count + state.folders.count)"
+        case .work: state.work == nil ? nil : "\(state.openWork.count + state.activeFolders.count)"
         case .clean: state.cleanable.map(ByteFormat.gigabytes)
         case .optimize: state.idleApps.isEmpty ? nil : "\(state.idleApps.count)"
         case .uninstall: state.rareApps.isEmpty ? nil : "\(state.rareApps.count)"
@@ -47,6 +47,7 @@ private struct SidebarRow: View {
         let selected = state.section == section
         Button {
             state.openedWork = nil
+            state.openedDiskFolder = nil
             state.section = section
         } label: {
             HStack(spacing: 10) {
@@ -98,21 +99,32 @@ private struct Meters: View {
     }
 }
 
+/// Two halves of one control, so it is clear that one of them is always on.
 private struct LanguageSwitch: View {
     @Environment(AppState.self) private var state
 
     var body: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 2) {
             option(.english, "English")
             option(.indonesian, "Indonesia")
         }
-        .font(.system(size: 12))
+        .padding(3)
+        .background(Theme.selected, in: RoundedRectangle(cornerRadius: 9))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(tr("Language", "Bahasa"))
     }
 
     private func option(_ language: Language, _ name: String) -> some View {
         let selected = state.language == language
         return Button { state.language = language } label: {
-            Text(name).fontWeight(selected ? .semibold : .regular).foregroundStyle(selected ? Theme.ink : Theme.dim)
+            Text(name).font(.system(size: 12.5, weight: selected ? .semibold : .regular))
+                .foregroundStyle(selected ? Theme.ink : Theme.dim)
+                .frame(maxWidth: .infinity).frame(height: 26)
+                .background {
+                    if selected {
+                        RoundedRectangle(cornerRadius: 6.5).fill(.white).shadow(color: .black.opacity(0.1), radius: 1.5, y: 1)
+                    }
+                }
                 .contentShape(Rectangle())
         }
         .buttonStyle(RowStyle())

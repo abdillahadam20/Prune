@@ -11,8 +11,10 @@ struct WorkView: View {
     var body: some View {
         if let opened = state.openWork.first(where: { $0.worktree.path == state.openedWork }) {
             WorkDetailView(item: opened)
-        } else if let opened = state.folders.first(where: { $0.url.path == state.openedWork }) {
+        } else if let opened = state.allFolders.first(where: { $0.url.path == state.openedWork }) {
             FolderDetailView(folder: opened)
+        } else if let opened = state.chosenRepos.first(where: { $0.worktree.path == state.openedWork }) {
+            WorkDetailView(item: opened)
         } else {
             list
         }
@@ -21,19 +23,23 @@ struct WorkView: View {
     private var list: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 32) {
-                HStack(alignment: .top, spacing: 0) {
-                    ScreenHeader(title: title, subtitle: subtitle)
-                    Spacer(minLength: 0)
-                    Button {
-                        Task { await state.scanWork() }
-                    } label: {
-                        Label(tr("Scan again", "Pindai ulang"), systemImage: "arrow.clockwise")
+                ScreenHeader(title: title, subtitle: subtitle) {
+                    HStack(spacing: 8) {
+                        ChooseFolderButton()
+                        Button {
+                            Task { await state.scanWork() }
+                        } label: {
+                            if layout.isCompact {
+                                Image(systemName: "arrow.clockwise")
+                            } else {
+                                Label(tr("Scan again", "Pindai ulang"), systemImage: "arrow.clockwise")
+                            }
+                        }
+                        .help(tr("Scan again", "Pindai ulang"))
+                        .accessibilityLabel(tr("Scan again", "Pindai ulang"))
+                        .buttonStyle(QuietButtonStyle())
+                        .disabled(state.isScanningWork)
                     }
-                    .fixedSize()
-                    .disabled(state.isScanningWork)
-                    .pointingHand(!state.isScanningWork)
-                    .padding(.top, layout.isCompact ? 66 : 69)
-                    .padding(.trailing, layout.gutter)
                 }
                 content.padding(.horizontal, layout.gutter)
             }
@@ -44,6 +50,7 @@ struct WorkView: View {
     private var title: String {
         guard state.work != nil else { return tr("Work", "Pekerjaan") }
         if state.openWork.isEmpty {
+            if !state.chosenRoots.isEmpty { return tr("Your folders", "Folder pilihanmu") }
             return state.folders.isEmpty ? tr("No open work", "Tidak ada pekerjaan terbuka")
                 : tr("What you worked on lately", "Yang baru kamu kerjakan")
         }
@@ -52,7 +59,10 @@ struct WorkView: View {
     }
 
     private var subtitle: String {
-        state.openWork.isEmpty
+        if state.openWork.isEmpty, !state.chosenRoots.isEmpty {
+            return tr("Projects and folders in the places you chose.", "Proyek dan folder di tempat yang kamu pilih.")
+        }
+        return state.openWork.isEmpty
             ? tr("Folders and files you changed in the last 30 days.", "Folder dan file yang kamu ubah dalam 30 hari terakhir.")
             : tr("Each task is a copy of a project (a git worktree) opened for one job.", "Tiap pekerjaan adalah salinan proyek yang dibuka untuk satu tugas.")
     }
@@ -63,9 +73,9 @@ struct WorkView: View {
                 ProgressView().controlSize(.small)
                 Text(tr("Looking for your projects…", "Mencari pekerjaan kamu…")).foregroundStyle(Theme.dim)
             }
-        } else if state.openWork.isEmpty, state.folders.isEmpty {
-            Text(tr("Nothing changed in Desktop, Documents or Downloads in the last 30 days, and no git project has an open worktree.",
-                    "Tidak ada yang berubah di Desktop, Documents, atau Downloads dalam 30 hari terakhir, dan tidak ada proyek git yang punya worktree terbuka."))
+        } else if state.openWork.isEmpty, state.folders.isEmpty, state.chosenRoots.isEmpty {
+            Text(tr("Nothing changed in Desktop, Documents or Downloads in the last 30 days, and no git project has an open worktree. Do you keep work somewhere else? Choose the folder above.",
+                    "Tidak ada yang berubah di Desktop, Documents, atau Downloads dalam 30 hari terakhir, dan tidak ada proyek git yang punya worktree terbuka. Simpan kerjaan di tempat lain? Pilih foldernya di atas."))
                 .foregroundStyle(Theme.dim)
                 .frame(maxWidth: 520, alignment: .leading)
         } else {
@@ -75,7 +85,11 @@ struct WorkView: View {
                     WorkGroupView(category: category, items: rows)
                 }
             }
-            if !state.folders.isEmpty { FolderGroupView(folders: state.folders) }
+            if state.chosenRoots.isEmpty {
+                RecentFoldersView(folders: state.folders)
+            } else {
+                ForEach(state.chosenRoots, id: \.self) { ChosenFolderView(root: $0) }
+            }
         }
     }
 }
@@ -219,6 +233,7 @@ extension WorkCategory {
 extension WorkItem {
     /// "fix/invoice-total" reads as "Invoice total".
     var displayName: String {
+        if worktree.isMain { return repo.lastPathComponent }
         guard let branch = worktree.branch else { return URL(fileURLWithPath: worktree.path).lastPathComponent }
         let words = (branch.split(separator: "/").last.map(String.init) ?? branch)
             .replacingOccurrences(of: "-", with: " ")
@@ -227,7 +242,7 @@ extension WorkItem {
     }
 
     func subtitle(short: Bool) -> String {
-        var text = repo.lastPathComponent
+        var text = worktree.isMain ? worktree.branch ?? tr("no branch", "tanpa branch") : repo.lastPathComponent
         if let lastCommit {
             text += (short ? ", " : tr(", last commit ", ", commit terakhir ")) + ago(lastCommit)
         }
@@ -243,7 +258,7 @@ extension WorkItem {
         if let program = runningProgram { return tr("In use by ", "Sedang dipakai ") + ProgramName.friendly(program) }
         switch state {
         case .missing: return tr("The folder is gone", "Foldernya sudah tidak ada")
-        case .main: return tr("The project's main folder", "Folder utama proyek")
+        case .main: return unsaved ?? tr("Everything is committed", "Semua sudah di-commit")
         case .merged:
             if let unsaved { return tr("Merged, \(unsaved)", "Sudah digabung, \(unsaved)") }
             if worktree.isLocked { return tr("Merged, but locked", "Sudah digabung, tapi dikunci") }

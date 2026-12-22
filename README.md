@@ -25,15 +25,15 @@ Everything runs on your Mac. No account, no server, no telemetry.
   <img src="design/figcraft/png/01%20Ringkasan.png" width="880" alt="Prune overview screen">
 </p>
 
-> **Status: early.** Overview, Work, Clean, Optimize and Uninstall are usable; Disk map is not built yet. Clean deletes for good, so read the confirmation before you accept it.
+> **Status: early.** Every screen works, but few people have tried it yet. Clean deletes for good, so read the confirmation before you accept it.
 
 ## What it will do
 
-- **Work:** every git worktree on your Mac, grouped into in progress, merged and safe to remove, and needs a look. Folders without git that you changed in the last 30 days are listed too, to look at only.
+- **Work:** every git worktree on your Mac, grouped into in progress, merged and safe to remove, and needs a look. Folders without git that you changed in the last 30 days are listed too, to look at only. You can also choose which folders to check.
 - **Clean:** merged worktrees and regenerable caches (`~/Library/Caches`, Gradle, npm, pnpm and others).
 - **Optimize:** memory over the last five minutes, swap, and apps that are open but unused. Apps are asked to quit like Cmd-Q, never forced, and a terminal that is running something is left alone.
 - **Uninstall:** apps with no sign of use for three months, together with the files they leave behind. Apps installed by Homebrew are recognised and left to `brew uninstall`; command line formulae are not listed.
-- **Disk map:** where your disk space went, hidden folders included.
+- **Disk map:** the hidden folders in your home folder by size, and which of them can be cleaned.
 - **Plan:** everything you tick collects in one place and runs only after you confirm.
 
 The interface is in English and Indonesian. It follows your macOS language, and you can switch at the bottom of the sidebar.
@@ -57,6 +57,7 @@ swift build
 ./scripts/test.sh                       # tests; works without Xcode
 swift run prune worktrees [folder]     # scan for worktrees (default: home)
 swift run prune folders                # folders without git changed in the last 30 days
+swift run prune map                    # sizes of hidden folders
 swift run PruneApp                      # open the app
 ./scripts/bundle.sh                     # make dist/Prune.app
 ./scripts/release.sh                    # make dist/Prune.dmg for Apple silicon and Intel

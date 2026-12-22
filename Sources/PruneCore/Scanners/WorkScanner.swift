@@ -8,7 +8,9 @@ public struct WorkScan: Sendable {
 /// Finds every repo under the given folders and inspects each of their worktrees.
 public enum WorkScanner {
     public static func scan(roots: [URL]) async -> WorkScan {
-        let repos = roots.flatMap { RepoFinder.repos(under: $0) }
+        // A chosen folder can sit inside another root.
+        let found = roots.flatMap { RepoFinder.repos(under: $0) }
+        let repos = Dictionary(found.map { ($0.path, $0) }) { first, _ in first }.values.sorted { $0.path < $1.path }
         let processes = ProcessScanner.all()
         let items = await withTaskGroup(of: [WorkItem].self) { group in
             for repo in repos {

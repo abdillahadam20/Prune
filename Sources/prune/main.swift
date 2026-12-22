@@ -73,7 +73,14 @@ func printInstalled() async {
     }
 }
 
-func printFolders() async {
+func printFolders(_ rest: [String]) async {
+    if let path = rest.first {
+        let chosen = await FolderScanner.scan(chosen: URL(fileURLWithPath: (path as NSString).expandingTildeInPath))
+        guard chosen.isReachable else { fail("Folder tidak ditemukan: \(path)") }
+        for item in chosen.repos { print("git     \(item.worktree.path)  \(describe(item))") }
+        for folder in chosen.folders { print("folder  \(folder.url.path)\(folder.isLoose ? " (file lepas)" : "")  \(ByteFormat.gigabytes(folder.bytes)), terakhir \(ago(folder.latest.changedAt))") }
+        return
+    }
     let repos = RepoFinder.repos(under: FileManager.default.homeDirectoryForCurrentUser)
     let started = Date()
     let folders = await FolderScanner.scan(repos: repos)
@@ -81,6 +88,13 @@ func printFolders() async {
     for folder in folders {
         print("\(ByteFormat.gigabytes(folder.bytes))  \(folder.url.path)\(folder.isLoose ? " (file lepas)" : "")  \(folder.files.count) file, terakhir \(ago(folder.latest.changedAt))")
     }
+}
+
+func printMap() async {
+    let started = Date()
+    let folders = await DiskMapScanner.scan()
+    print("\(ByteFormat.gigabytes(folders.reduce(0) { $0 + $1.bytes })) di \(folders.count) folder tersembunyi (\(String(format: "%.1f", Date().timeIntervalSince(started))) dtk)\n")
+    for folder in folders { print("\(ByteFormat.gigabytes(folder.bytes))  ~/\(folder.path)  \(folder.kind)") }
 }
 
 func printApps() {
@@ -108,7 +122,9 @@ func printStorage() async {
 
 switch args.first {
 case "folders":
-    await printFolders()
+    await printFolders(Array(args.dropFirst()))
+case "map":
+    await printMap()
 case "apps":
     printApps()
 case "installed":
@@ -124,8 +140,11 @@ default:
       prune worktrees [folder] [--all]
           Cari semua repo git di folder (bawaan: home), lalu tampilkan worktree-nya
           dalam tiga kelompok. --all ikut menampilkan folder utama tiap repo.
-      prune folders
-          Folder tanpa git yang isinya berubah dalam 30 hari terakhir.
+      prune folders [folder]
+          Folder tanpa git yang isinya berubah dalam 30 hari terakhir,
+          atau semua proyek dan folder di dalam folder yang disebut.
+      prune map
+          Ukuran folder tersembunyi di home.
       prune apps
       prune installed
       prune storage

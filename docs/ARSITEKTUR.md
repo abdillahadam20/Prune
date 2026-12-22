@@ -109,7 +109,8 @@ Kerjakan satu fitur dari bawah ke atas, dan jangan lanjut ke langkah berikutnya 
 | `swift run prune installed` | Menampilkan app terpasang, sisa filenya, dan tanda terakhir dipakai |
 | `swift run prune storage` | Mengukur proyek, aplikasi, file sementara, dan tiap worktree |
 | `swift run prune worktrees [folder]` | Memindai semua repo di folder (bawaan: home) dan mengelompokkan worktree-nya |
-| `swift run prune folders` | Folder tanpa git di Desktop, Documents, dan Downloads yang berubah dalam 30 hari. Hanya ditampilkan, tidak pernah dihapus |
+| `swift run prune folders [folder]` | Folder tanpa git di Desktop, Documents, dan Downloads yang berubah dalam 30 hari, atau semua proyek dan folder di dalam folder yang disebut. Hanya ditampilkan, tidak pernah dihapus |
+| `swift run prune map` | Ukuran folder tersembunyi di home, beserta jenisnya |
 | `swift run PruneApp` | Membuka app dari terminal |
 | `./scripts/bundle.sh` | Membuat `dist/Prune.app` |
 | `./scripts/release.sh` | Membuat `dist/Prune.dmg` untuk Apple silicon dan Intel, lalu mengisi versi dan sha256 di `Casks/prune.rb` |

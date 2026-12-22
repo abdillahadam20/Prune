@@ -17,7 +17,8 @@ public enum WorkDetailsScanner {
         guard !head.isEmpty else { return [] }
         let format = "--format=%H%x1f%ct%x1f%s"
         switch item.state {
-        case .main, .noCommits: return []
+        case .noCommits: return []
+        case .main: return parse(log: (try? Shell.git(["log", format, "--max-count=10", head], in: item.repo)) ?? "")
         case .unmerged, .detached:
             guard let base = WorktreeInspector.baseRefs(ofRepo: item.repo).first else { return [] }
             return parse(log: (try? Shell.git(["log", format, "--max-count=200", "\(base)..\(head)"], in: item.repo)) ?? "")

@@ -29,6 +29,29 @@ enum Section: String, CaseIterable, Identifiable {
     }
 }
 
+/// What a scan is busy with, in order.
+enum ScanStep: Int, CaseIterable {
+    case projects, sizes, apps, hiddenFolders
+
+    var name: String {
+        switch self {
+        case .projects: tr("Projects", "Proyek")
+        case .sizes: tr("Sizes", "Ukuran")
+        case .apps: tr("Apps", "App")
+        case .hiddenFolders: tr("Hidden folders", "Folder tersembunyi")
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .projects: tr("Looking for projects and folders…", "Mencari proyek dan folder…")
+        case .sizes: tr("Measuring sizes…", "Menghitung ukuran…")
+        case .apps: tr("Checking apps…", "Memeriksa app…")
+        case .hiddenFolders: tr("Measuring hidden folders…", "Mengukur folder tersembunyi…")
+        }
+    }
+}
+
 @MainActor
 @Observable
 final class AppState {
@@ -48,6 +71,8 @@ final class AppState {
             Language.current = saved
             language = saved
         }
+        chosenRoots = (UserDefaults.standard.stringArray(forKey: "workFolders") ?? []).map { URL(fileURLWithPath: $0) }
+        finished = (UserDefaults.standard.dictionary(forKey: "finishedFolders") as? [String: Date]) ?? [:]
     }
 
     /// Path of the task whose page is open on the Work screen.
@@ -66,10 +91,98 @@ final class AppState {
     /// Recently used folders that are not under git.
     private(set) var folders: [FolderWork] = []
 
+    // MARK: Folders the user chose
+
+    /// Folders to check on the Work screen. Empty means Desktop, Documents and Downloads.
+    private(set) var chosenRoots: [URL] = [] {
+        didSet { UserDefaults.standard.set(chosenRoots.map(\.path), forKey: "workFolders") }
+    }
+    /// What was found in them; a root is missing while it is being read.
+    private(set) var chosen: [URL: ChosenFolder] = [:]
+
+    /// When the user called a folder finished. A change after that puts it back in progress.
+    private var finished: [String: Date] = [:] {
+        didSet { UserDefaults.standard.set(finished, forKey: "finishedFolders") }
+    }
+
+    func choose(_ urls: [URL]) async {
+        let new = urls.map(\.standardizedFileURL).filter { !chosenRoots.contains($0) }
+        guard !new.isEmpty else { return }
+        chosenRoots += new
+        await refreshChosen(new)
+        // A disk outside the home folder brings projects the last scan has not seen.
+        let known = Set((work?.items ?? []).map(\.worktree.path))
+        guard chosenRepos.contains(where: { !known.contains($0.worktree.path) }) else { return }
+        while isScanningWork { try? await Task.sleep(for: .milliseconds(300)) }
+        await scanWork()
+    }
+
+    func stopChecking(_ root: URL) {
+        chosenRoots.removeAll { $0 == root }
+        chosen[root] = nil
+    }
+
+    private func refreshChosen(_ roots: [URL]) async {
+        for root in roots {
+            let found = await FolderScanner.scan(chosen: root)
+            // It may have been taken off the list in the meantime.
+            if chosenRoots.contains(root) { chosen[root] = found }
+        }
+    }
+
+    /// Plain folders on the Work screen, wherever they come from.
+    var allFolders: [FolderWork] { chosenRoots.isEmpty ? folders : chosenRoots.flatMap { chosen[$0]?.folders ?? [] } }
+    var activeFolders: [FolderWork] { allFolders.filter { progress(of: $0) == .active } }
+    var chosenRepos: [WorkItem] { chosenRoots.flatMap { chosen[$0]?.repos ?? [] } }
+
+    func progress(of folder: FolderWork) -> FolderProgress {
+        if let date = finished[folder.url.path], folder.latest.changedAt <= date { return .finished }
+        return folder.files.isEmpty ? .untouched : .active
+    }
+
+    func setFinished(_ folder: FolderWork, _ isFinished: Bool) {
+        finished[folder.url.path] = isFinished ? Date() : nil
+    }
+
+    // MARK: Disk map
+
+    /// Nil until the user asks for it: measuring takes a while and nothing else needs it.
+    private(set) var diskMap: [DiskFolder]?
+    private(set) var isMappingDisk = false
+    /// Path of the folder whose page is open on the Disk map screen.
+    var openedDiskFolder: String?
+
+    func mapDisk() async {
+        guard !isMappingDisk else { return }
+        isMappingDisk = true
+        if scanStep == nil { scanStep = .hiddenFolders }
+        diskMap = await DiskMapScanner.scan()
+        isMappingDisk = false
+        if scanStep == .hiddenFolders { scanStep = nil }
+    }
+
+    // MARK: Git tasks
+
     /// Last finished worktree scan; nil until the first one completes.
     private(set) var work: WorkScan?
     private(set) var isScanningWork = false
-    private(set) var workScannedAt: Date?
+    /// When the last scan was complete, sizes and apps included.
+    private(set) var scannedAt: Date?
+    private(set) var scanStep: ScanStep?
+
+    /// The user asked for a full scan; the Overview shows it step by step.
+    private(set) var isScanningSystem = false
+
+    /// Everything Prune can look at, in one go. Only reads.
+    func scanSystem() async {
+        guard scanStep == nil, !isScanningSystem, !isRunningPlan else { return }
+        isScanningSystem = true
+        await scanWork()
+        await mapDisk()
+        // Long enough to read the results before the score comes back.
+        try? await Task.sleep(for: .seconds(2))
+        isScanningSystem = false
+    }
 
     /// Worktrees made for a task, without each repo's own folder.
     var openWork: [WorkItem] { work?.items.filter { !$0.worktree.isMain } ?? [] }
@@ -158,6 +271,8 @@ final class AppState {
         planResults = items.compactMap { item in outcomes[item.id].map { PlanResult(item: item, outcome: $0) } }
         tickedApps = []
         isRunningPlan = false
+        // Sizes on the map are old now.
+        if diskMap != nil { Task { await mapDisk() } }
         await refreshApps()
         await scanWork()
     }
@@ -213,13 +328,17 @@ final class AppState {
     func scanWork() async {
         guard !isScanningWork else { return }
         isScanningWork = true
-        defer { isScanningWork = false }
-        let scan = await WorkScanner.scan(roots: [FileManager.default.homeDirectoryForCurrentUser])
+        scanStep = .projects
+        defer { isScanningWork = false; scanStep = nil }
+        let scan = await WorkScanner.scan(roots: [FileManager.default.homeDirectoryForCurrentUser] + chosenRoots)
         folders = await FolderScanner.scan(repos: scan.repos)
         work = scan
-        workScannedAt = Date()
+        await refreshChosen(chosenRoots)
         // Sizes take longer, so the list is already on screen while they are measured.
+        scanStep = .sizes
         storage = await StorageScanner.scan(scan, openApps: OpenApps.names())
+        scanStep = .apps
         installed = await InstalledAppScanner.scan()
+        scannedAt = Date()
     }
 }

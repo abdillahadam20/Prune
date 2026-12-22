@@ -8,10 +8,17 @@ struct OverviewView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Text(Date().formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Language.current.locale)))
-                    .font(.system(size: 14)).foregroundStyle(Theme.dim)
-                if let usage = state.usage {
-                    ScoreSection(score: HealthScore(usage), usage: usage)
+                HStack(spacing: 14) {
+                    Text(Date().formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Language.current.locale)))
+                    Spacer(minLength: 0)
+                    ScanStatus()
+                }
+                .font(.system(size: 14)).foregroundStyle(Theme.dim).lineLimit(1)
+                .frame(height: 32)
+                if state.isScanningSystem {
+                    ScanSection().padding(.top, 8).transition(.opacity)
+                } else if let usage = state.usage {
+                    ScoreSection(score: HealthScore(usage), usage: usage).transition(.opacity)
                 }
                 FindingsSection().padding(.top, 36)
                 if let usage = state.usage {
@@ -22,6 +29,32 @@ struct OverviewView: View {
             .padding(.horizontal, layout.gutter)
             .padding(.top, 60)
             .padding(.bottom, 40)
+            .animation(.easeInOut(duration: 0.35), value: state.isScanningSystem)
+        }
+    }
+}
+
+/// Scans everything again. Scanning only reads; deleting happens in the plan.
+private struct ScanStatus: View {
+    @Environment(AppState.self) private var state
+
+    var body: some View {
+        if state.isScanningSystem {
+            EmptyView()
+        } else if let step = state.scanStep {
+            ProgressView().controlSize(.small)
+            Text(step.title)
+        } else {
+            if let date = state.scannedAt {
+                Text(Date().timeIntervalSince(date) < 60 ? tr("Scanned just now", "Baru saja dipindai") : tr("Scanned ", "Dipindai ") + ago(date))
+            }
+            Button { Task { await state.scanSystem() } } label: {
+                Label(tr("Scan system", "Pindai sistem"), systemImage: "arrow.clockwise")
+            }
+            .buttonStyle(QuietButtonStyle(isTinted: true))
+            .fixedSize()
+            .help(tr("Looks at everything again. Nothing is deleted.", "Memeriksa semuanya lagi. Tidak ada yang dihapus."))
+            .disabled(state.isRunningPlan)
         }
     }
 }
@@ -286,7 +319,7 @@ private struct ActiveWorkSection: View {
         let active = state.openWork.filter { $0.category() == .active }
             .sorted { ($0.lastCommit ?? .distantPast) > ($1.lastCommit ?? .distantPast) }
         let cards = active.isEmpty
-            ? state.folders.map { folder in
+            ? state.activeFolders.map { folder in
                 Card(id: folder.url.path, symbol: folder.symbol, title: folder.name, detail: folder.changed) { state.open(folder) }
             }
             : active.map { item in

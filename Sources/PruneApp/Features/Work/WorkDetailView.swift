@@ -19,7 +19,8 @@ struct WorkDetailView: View {
             VStack(alignment: .leading, spacing: 28) {
                 VStack(alignment: .leading, spacing: 18) {
                     BackLink(title: tr("All work", "Semua pekerjaan")) { state.openedWork = nil }
-                    DetailHeader(pill: category.title, symbol: category.symbol, tint: category.tint,
+                    DetailHeader(pill: item.worktree.isMain ? tr("Git project", "Proyek git") : category.title, symbol: category.symbol,
+                                 tint: item.worktree.isMain ? Theme.violet : category.tint,
                                  title: item.displayName, subtitle: item.subtitle(short: false),
                                  statement: item.statement, advice: item.advice(bytes: bytes))
                 }
@@ -33,7 +34,7 @@ struct WorkDetailView: View {
                         DetailList(title: tr("Not committed yet", "Belum di-commit"), lines: files.map { .init(text: $0.path, note: $0.kind.title) })
                     }
                     if !details.commits.isEmpty {
-                        DetailList(title: tr("Commits in this task", "Commit di pekerjaan ini"), lines: details.commits.map { .init(text: $0.subject, note: ago($0.date)) })
+                        DetailList(title: item.worktree.isMain ? tr("Latest commits", "Commit terakhir") : tr("Commits in this task", "Commit di pekerjaan ini"), lines: details.commits.map { .init(text: $0.subject, note: ago($0.date)) })
                     }
                 } else {
                     ProgressView().controlSize(.small)
@@ -116,7 +117,10 @@ private extension WorkDetails.ChangedFile.Kind {
 private extension WorkItem {
     var statement: String {
         if let program = runningProgram {
-            return tr("\(ProgramName.friendly(program)) is working in this task right now.", "\(ProgramName.friendly(program)) sedang bekerja di pekerjaan ini.")
+            return tr("\(ProgramName.friendly(program)) is working here right now.", "\(ProgramName.friendly(program)) sedang bekerja di sini.")
+        }
+        if worktree.isMain {
+            return uncommittedFiles == 0 ? tr("Everything in this project is committed.", "Semua isi proyek ini sudah di-commit.") : reason + "."
         }
         switch category() {
         case .done:
@@ -130,6 +134,10 @@ private extension WorkItem {
 
     /// What deleting would mean, or what has to happen first.
     func advice(bytes: Int64?) -> String {
+        if worktree.isMain {
+            return tr("This is the project itself, so Prune only shows it. Extra copies made for one task are listed separately.",
+                      "Ini proyeknya sendiri, jadi Prune hanya menampilkannya. Salinan untuk tugas tertentu muncul terpisah.")
+        }
         if runningProgram != nil {
             return tr("It cannot be deleted while a program uses it. Close the program first, then scan again.",
                       "Tidak bisa dihapus selama masih dipakai. Tutup programnya dulu, lalu pindai ulang.")

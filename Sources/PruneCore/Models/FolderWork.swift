@@ -12,9 +12,20 @@ public struct FolderWork: Equatable, Sendable {
     public var url: URL
     /// Files lying directly in a place such as the Desktop, instead of a folder of their own.
     public var isLoose: Bool
-    /// Changed within `FolderScanner.recent`, newest first. Never empty.
+    /// Changed within `FolderScanner.recent`, newest first.
     public var files: [RecentFile]
+    /// The newest file, however old.
+    public var latest: RecentFile
     public var bytes: Int64
+}
 
-    public var latest: RecentFile { files[0] }
+/// A folder the user asked Prune to check, with what was found in it.
+public struct ChosenFolder: Equatable, Sendable {
+    public var url: URL
+    /// False when it was moved, deleted, or sits on a disk that is not connected.
+    public var isReachable: Bool
+    /// The main folder of every git project inside. Their worktrees are listed as tasks.
+    public var repos: [WorkItem]
+    /// Everything that is not under git, old work included.
+    public var folders: [FolderWork]
 }
