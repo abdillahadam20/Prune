@@ -57,6 +57,7 @@ struct WorkDetailView: View {
         let unsaved = item.uncommittedFiles.map { $0 == 0 ? tr("None", "Tidak ada") : counted($0, "file", "file") } ?? tr("Cannot be read", "Tidak bisa dibaca")
         return FactGrid {
             Fact("arrow.triangle.branch", tr("Branch", "Nama branch"), item.worktree.branch ?? tr("None", "Tidak ada"))
+            if let pull = item.pullRequest { Fact("arrow.triangle.pull", "Pull request", pull.summary(head: item.worktree.head)) }
             Fact("folder", "Folder", (item.worktree.path as NSString).abbreviatingWithTildeInPath)
             Fact("internaldrive", tr("Size", "Ukuran"), bytes.map(ByteFormat.gigabytes) ?? "…")
             Fact("pencil", tr("Uncommitted", "Belum di-commit"), unsaved)
@@ -73,13 +74,33 @@ struct WorkDetailView: View {
                 HStack(spacing: 12) { openButtons }
                 planButton
             }
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 12) { folderButtons }
+                HStack(spacing: 12) { otherButtons }
+                planButton
+            }
         }
     }
 
     @ViewBuilder private var openButtons: some View {
+        folderButtons
+        otherButtons
+    }
+
+    @ViewBuilder private var folderButtons: some View {
         if item.state != .missing {
             ActionButton(title: tr("Show in Finder", "Tampilkan di Finder"), symbol: "folder") { NSWorkspace.shared.activateFileViewerSelecting([folder]) }
             ActionButton(title: tr("Open in terminal", "Buka di terminal"), symbol: "terminal", action: openTerminal)
+        }
+    }
+
+    @ViewBuilder private var otherButtons: some View {
+        if item.state != .missing {
+            ActionButton(title: tr("Commits and changes", "Commit dan perubahan"), symbol: Section.git.symbol) { state.openGit(item) }
+            OpenInMenu(folder: folder)
+            if let pull = item.pullRequest {
+                ActionButton(title: tr("Open PR", "Buka PR"), symbol: "arrow.up.right") { NSWorkspace.shared.open(pull.url) }
+            }
         }
     }
 
@@ -102,7 +123,7 @@ struct WorkDetailView: View {
     }
 }
 
-private extension WorkDetails.ChangedFile.Kind {
+extension WorkDetails.ChangedFile.Kind {
     var title: String {
         switch self {
         case .added: tr("new", "baru")
@@ -144,6 +165,10 @@ private extension WorkItem {
         }
         if category() == .done {
             let size = ByteFormat.gigabytes(bytes ?? 0)
+            if isMergedOnGitHub {
+                return tr("GitHub merged exactly these commits. Deleting the task frees \(size) once you run the plan, and the branch is kept.",
+                          "GitHub sudah menggabungkan persis commit ini. Menghapusnya membebaskan \(size) setelah rencana dijalankan, dan branch-nya tetap disimpan.")
+            }
             return tr("Deleting it loses nothing and frees \(size) once you run the plan.",
                       "Menghapusnya tidak menghilangkan apa pun, dan membebaskan \(size) setelah rencana dijalankan.")
         }
@@ -154,7 +179,7 @@ private extension WorkItem {
         if worktree.isLocked {
             return tr("Someone locked it with git worktree lock. Unlock it there first.", "Dikunci dengan git worktree lock. Buka dulu kuncinya di git.")
         }
-        if case .merged = state {
+        if isMerged {
             return tr("The code is merged, but the files below are not in git and differ from your main folder. Deleting the task would lose them. Copy what you need to the main folder, then scan again.",
                       "Kodenya sudah digabung, tapi file di bawah ini tidak ada di git dan berbeda dengan yang di folder utama. Kalau pekerjaan ini dihapus, file itu hilang. Salin yang kamu butuhkan ke folder utama, lalu pindai ulang.")
         }

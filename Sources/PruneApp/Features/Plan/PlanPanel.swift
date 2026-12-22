@@ -154,7 +154,7 @@ struct PlanPanel: View {
 
     private var button: some View {
         let done = state.planResults != nil
-        let enabled = done || (!items.isEmpty && !state.isRunningPlan && !state.isScanningWork)
+        let enabled = done || (!items.isEmpty && !state.isRunningPlan && !state.isScanningWork && !state.isLoadingPullRequests)
         return Button {
             if done { state.dismissResults() } else { isConfirming = true }
         } label: {

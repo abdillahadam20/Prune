@@ -1,0 +1,83 @@
+import Foundation
+
+public enum GitOutcome: Equatable, Sendable {
+    case done
+    /// The branch or its commits are no longer the ones the user saw, so nothing was touched.
+    case changedMeanwhile
+    /// The server has commits this folder lacks.
+    case serverIsAhead
+    /// Both sides have commits of their own. Joining them is a decision for the user's git app.
+    case diverged
+    /// Git's own words, or those of a hook.
+    case failed(String)
+}
+
+/// Commits, pushes and fetches for the Git screen, each only on a click. Nothing here forces, rewrites or discards.
+public enum GitWriter {
+    /// Records exactly the given files as they are on disk. What the user staged elsewhere stays staged.
+    public static func commit(_ files: [WorkDetails.ChangedFile], summary: String, body: String, in copy: WorkingCopy) -> GitOutcome {
+        guard let now = WorkingCopyScanner.read(copy.folder), now.branch != nil, now.branch == copy.branch, now.head == copy.head,
+              !now.isUnfinished else { return .changedMeanwhile }
+        let list = FileManager.default.temporaryDirectory.appendingPathComponent("prune-files-\(UUID().uuidString)")
+        let newList = list.appendingPathExtension("new")
+        defer { for file in [list, newList] { try? FileManager.default.removeItem(at: file) } }
+        let known = Set((try? Shell.git(["ls-files", "-z"], in: copy.folder))?.split(separator: "\0").map(String.init) ?? [])
+        // Also files whose removal is staged: git no longer lists them, but the last commit has them.
+        let new = files.filter { $0.kind == .added && !known.contains($0.path) }
+        do {
+            try Data(files.map(\.path).joined(separator: "\0").utf8).write(to: list)
+            try Data(new.map(\.path).joined(separator: "\0").utf8).write(to: newList)
+        } catch {
+            return .failed(error.localizedDescription)
+        }
+        let from = { (file: URL) in ["--pathspec-from-file=\(file.path)", "--pathspec-file-nul"] }
+        // Git commits only files it has heard of.
+        if !new.isEmpty, case .failed(let words) = run(["add", "--intent-to-add"] + from(newList), in: copy.folder) { return .failed(words) }
+        let message = ["-m", summary] + (body.trimmed.isEmpty ? [] : ["-m", body])
+        let outcome = run(["commit", "--only"] + message + from(list), in: copy.folder)
+        // As it was before, when a hook said no.
+        if outcome != .done, !new.isEmpty { _ = run(["reset", "--quiet"] + from(newList), in: copy.folder) }
+        return outcome
+    }
+
+    /// Always to the branch of the same name: a task made from origin/main often follows main, and must not land there.
+    public static func push(_ copy: WorkingCopy) -> GitOutcome {
+        guard let branch = copy.branch, let remote = copy.remote, let now = WorkingCopyScanner.read(copy.folder),
+              now.branch == branch, now.head == copy.head, now.remote == remote else { return .changedMeanwhile }
+        let outcome = run(["push", "--set-upstream", remote, "refs/heads/\(branch):refs/heads/\(branch)"], in: copy.folder)
+        if case .failed(let words) = outcome, words.contains("[rejected]"), words.contains("fetch first") || words.contains("non-fast-forward") {
+            return .serverIsAhead
+        }
+        return outcome
+    }
+
+    /// Asks the server for news, and moves the branch forward when that needs no merge.
+    public static func update(_ copy: WorkingCopy) -> GitOutcome {
+        guard let branch = copy.branch, let remote = copy.remote else { return .changedMeanwhile }
+        let fetched = run(["fetch", remote], in: copy.folder, timeout: 180)
+        guard fetched == .done else { return fetched }
+        guard let now = WorkingCopyScanner.read(copy.folder), now.branch == branch, !now.isUnfinished else { return .changedMeanwhile }
+        if now.behind == 0 { return .done }
+        if now.ahead > 0 { return .diverged }
+        // Git refuses when this would overwrite a file that is not committed.
+        return run(["merge", "--ff-only", "refs/remotes/\(remote)/\(branch)"], in: copy.folder)
+    }
+
+    private static func run(_ arguments: [String], in folder: URL, timeout: Double = 900) -> GitOutcome {
+        // Hooks and sign-in helpers need the tools from the user's own shell. Nobody is there to answer an editor or a prompt.
+        var environment = ["GIT_TERMINAL_PROMPT": "0", "GIT_EDITOR": "true"]
+        if let path = Shell.userPath { environment["PATH"] = path }
+        do {
+            let result = try Shell.execute("/usr/bin/git", ["--literal-pathspecs"] + arguments, in: folder, environment: environment, timeout: timeout)
+            if result.status == 0 { return .done }
+            return .failed(clean(result.stderr.trimmed.isEmpty ? result.stdout : result.stderr))
+        } catch {
+            return .failed(error.localizedDescription)
+        }
+    }
+
+    /// An address may carry a password or token, which must not show on screen.
+    static func clean(_ words: String) -> String {
+        words.trimmed.replacingOccurrences(of: "://[^/@\\s]+@", with: "://", options: .regularExpression)
+    }
+}

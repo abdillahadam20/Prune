@@ -19,7 +19,7 @@ Prune finds git worktrees and branches that are already merged, caches that rebu
 
 New here? The [guide](site/guide.html) explains every screen.
 
-Everything runs on your Mac. No account, no server, no telemetry.
+Everything runs on your Mac. No account, no server, no telemetry. Prune goes online only when you ask it to: to push or get updates on the Git screen, or to show pull requests through the [`gh`](https://cli.github.com) tool, which is off until you turn it on.
 
 <p align="center">
   <img src="design/figcraft/png/01%20Ringkasan.png" width="880" alt="Prune overview screen">
@@ -29,7 +29,7 @@ Everything runs on your Mac. No account, no server, no telemetry.
 
 ## What it will do
 
-- **Work:** every git worktree on your Mac, grouped into in progress, merged and safe to remove, and needs a look. Folders without git that you changed in the last 30 days are listed too, to look at only. You can also choose which folders to check.
+- **Work:** every git worktree on your Mac, grouped into in progress, merged and safe to remove, and needs a look. Folders without git that you changed in the last 30 days are listed too, to look at only. You can also choose which folders to check, open a task in your git app or editor, and see its pull request. Git shows what changed in any project, lets you commit and push it and start a pull request, and lists the commits on every branch.
 - **Clean:** merged worktrees and regenerable caches (`~/Library/Caches`, Gradle, npm, pnpm and others).
 - **Optimize:** memory over the last five minutes, swap, and apps that are open but unused. Apps are asked to quit like Cmd-Q, never forced, and a terminal that is running something is left alone.
 - **Uninstall:** apps with no sign of use for three months, together with the files they leave behind. Apps installed by Homebrew are recognised and left to `brew uninstall`; command line formulae are not listed.

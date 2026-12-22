@@ -18,7 +18,9 @@ struct Sandbox {
     @discardableResult
     func git(_ args: [String], in path: String) throws -> String {
         let identity = ["-c", "user.name=Test", "-c", "user.email=test@example.com",
-                        "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null"]
+                        "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null",
+                        // Its upkeep in the background would count as a program using the folder.
+                        "-c", "maintenance.auto=false", "-c", "gc.auto=0"]
         return try Shell.git(identity + args, in: folder(path))
     }
 

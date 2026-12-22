@@ -3,13 +3,14 @@ import Observation
 import PruneCore
 
 enum Section: String, CaseIterable, Identifiable {
-    case overview, work, clean, optimize, uninstall, diskMap
+    case overview, work, git, clean, optimize, uninstall, diskMap
     var id: Self { self }
 
     var title: String {
         switch self {
         case .overview: tr("Overview", "Ringkasan")
         case .work: tr("Work", "Pekerjaan")
+        case .git: "Git"
         case .clean: tr("Clean", "Bersihkan")
         case .optimize: tr("Optimize", "Optimalkan")
         case .uninstall: "Uninstall"
@@ -21,6 +22,7 @@ enum Section: String, CaseIterable, Identifiable {
         switch self {
         case .overview: "house"
         case .work: "arrow.triangle.branch"
+        case .git: "point.3.connected.trianglepath.dotted"
         case .clean: "sparkles"
         case .optimize: "bolt"
         case .uninstall: "trash"
@@ -72,6 +74,9 @@ final class AppState {
             language = saved
         }
         chosenRoots = (UserDefaults.standard.stringArray(forKey: "workFolders") ?? []).map { URL(fileURLWithPath: $0) }
+        searchesHome = UserDefaults.standard.object(forKey: "searchesHome") as? Bool ?? true
+        showsPullRequests = UserDefaults.standard.bool(forKey: "showsPullRequests")
+        hasStarted = UserDefaults.standard.bool(forKey: "hasStarted")
         finished = (UserDefaults.standard.dictionary(forKey: "finishedFolders") as? [String: Date]) ?? [:]
     }
 
@@ -91,7 +96,45 @@ final class AppState {
     /// Recently used folders that are not under git.
     private(set) var folders: [FolderWork] = []
 
+    // MARK: First start
+
+    /// False until the user said on the welcome screen where Prune may look.
+    private(set) var hasStarted = false {
+        didSet { UserDefaults.standard.set(hasStarted, forKey: "hasStarted") }
+    }
+    private var isFirstScan = false
+
+    /// With folders, work is looked for only there.
+    func start(with folders: [URL] = []) {
+        chosenRoots = folders.map(\.standardizedFileURL)
+        searchesHome = folders.isEmpty
+        isFirstScan = true
+        hasStarted = true
+    }
+
+    /// The scan on launch. The first one ever shows every step.
+    func scanOnLaunch() async {
+        guard hasStarted else { return }
+        if isFirstScan { await scanSystem() } else { await scanWork() }
+    }
+
     // MARK: Folders the user chose
+
+    /// False when work is looked for only in the chosen folders.
+    private(set) var searchesHome = true {
+        didSet { UserDefaults.standard.set(searchesHome, forKey: "searchesHome") }
+    }
+
+    func setSearchesHome(_ searches: Bool) async {
+        searchesHome = searches
+        await rescanWork()
+    }
+
+    /// Waits for a running scan, which still used the old folders.
+    private func rescanWork() async {
+        while isScanningWork { try? await Task.sleep(for: .milliseconds(300)) }
+        await scanWork()
+    }
 
     /// Folders to check on the Work screen. Empty means Desktop, Documents and Downloads.
     private(set) var chosenRoots: [URL] = [] {
@@ -113,13 +156,14 @@ final class AppState {
         // A disk outside the home folder brings projects the last scan has not seen.
         let known = Set((work?.items ?? []).map(\.worktree.path))
         guard chosenRepos.contains(where: { !known.contains($0.worktree.path) }) else { return }
-        while isScanningWork { try? await Task.sleep(for: .milliseconds(300)) }
-        await scanWork()
+        await rescanWork()
     }
 
     func stopChecking(_ root: URL) {
         chosenRoots.removeAll { $0 == root }
         chosen[root] = nil
+        // Its tasks came from this folder alone.
+        if !searchesHome { Task { await rescanWork() } }
     }
 
     private func refreshChosen(_ roots: [URL]) async {
@@ -142,6 +186,56 @@ final class AppState {
 
     func setFinished(_ folder: FolderWork, _ isFinished: Bool) {
         finished[folder.url.path] = isFinished ? Date() : nil
+    }
+
+    // MARK: Git
+
+    let git = GitState()
+
+    /// Git projects, the one with the newest commit first.
+    var gitRepos: [URL] {
+        guard let work else { return [] }
+        let newest = Dictionary(grouping: work.items, by: \.repo).mapValues { $0.compactMap(\.lastCommit).max() ?? .distantPast }
+        return work.repos.sorted { (newest[$0] ?? .distantPast, $1.path) > (newest[$1] ?? .distantPast, $0.path) }
+    }
+
+    /// On the changes when there are any, or else on the task's last commit.
+    func openGit(_ item: WorkItem) {
+        git.open(repo: item.repo, folder: URL(fileURLWithPath: item.worktree.path),
+                 tab: item.uncommittedFiles == 0 ? .history : .changes, commit: item.worktree.head)
+        section = .git
+    }
+
+    // MARK: Pull requests
+
+    /// Off until the user turns it on, because it is the only thing that uses the internet.
+    private(set) var showsPullRequests = false {
+        didSet { UserDefaults.standard.set(showsPullRequests, forKey: "showsPullRequests") }
+    }
+    private(set) var isLoadingPullRequests = false
+    private(set) var pullRequestProblem: PullRequestScan.Problem?
+
+    func setShowsPullRequests(_ shows: Bool) async {
+        showsPullRequests = shows
+        pullRequestProblem = nil
+        if shows { await loadPullRequests() } else { attach([:]) }
+    }
+
+    private func loadPullRequests() async {
+        guard showsPullRequests, !isLoadingPullRequests, !openWork.isEmpty else { return }
+        isLoadingPullRequests = true
+        let scan = await PullRequestScanner.scan(openWork)
+        isLoadingPullRequests = false
+        // It may have been turned off in the meantime.
+        guard showsPullRequests else { return }
+        pullRequestProblem = scan.problem
+        attach(scan.found)
+    }
+
+    private func attach(_ found: [String: PullRequest]) {
+        guard var scan = work else { return }
+        for index in scan.items.indices { scan.items[index].pullRequest = found[scan.items[index].worktree.path] }
+        work = scan
     }
 
     // MARK: Disk map
@@ -244,7 +338,7 @@ final class AppState {
 
     /// Quits apps and deletes for good. Only the confirmation in PlanPanel calls this.
     func runPlan() async {
-        guard !isRunningPlan, !isScanningWork else { return }
+        guard !isRunningPlan, !isScanningWork, !isLoadingPullRequests else { return }
         isRunningPlan = true
         let items = planItems
         let openApps = OpenApps.names()
@@ -330,9 +424,10 @@ final class AppState {
         isScanningWork = true
         scanStep = .projects
         defer { isScanningWork = false; scanStep = nil }
-        let scan = await WorkScanner.scan(roots: [FileManager.default.homeDirectoryForCurrentUser] + chosenRoots)
-        folders = await FolderScanner.scan(repos: scan.repos)
+        let scan = await WorkScanner.scan(roots: (searchesHome ? [FileManager.default.homeDirectoryForCurrentUser] : []) + chosenRoots)
+        folders = searchesHome ? await FolderScanner.scan(repos: scan.repos) : []
         work = scan
+        Task { await loadPullRequests() }
         await refreshChosen(chosenRoots)
         // Sizes take longer, so the list is already on screen while they are measured.
         scanStep = .sizes

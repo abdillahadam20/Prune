@@ -40,8 +40,9 @@ Prune/
 │           ├── Optimize/      Optimalkan
 │           ├── Uninstall/
 │           ├── DiskMap/       Jelajah disk
+│           ├── Git/           perubahan, commit, push, riwayat
 │           ├── Plan/          panel Rencana di kanan
-│           └── Onboarding/    layar izin pertama
+│           └── Onboarding/    layar sambutan
 ├── Tests/PruneCoreTests/      tes untuk Inti
 ├── scripts/                   test.sh, bundle.sh, release.sh
 ├── design/                    desain FigCraft, logo, ikon
@@ -96,7 +97,7 @@ Kerjakan satu fitur dari bawah ke atas, dan jangan lanjut ke langkah berikutnya 
 | 5 | Rencana dan aksi hapus worktree dan cache | Bagian berisiko, dikerjakan setelah semua bacaan terbukti benar |
 | 6 | Optimalkan: app menganggur | Daftar app saat login tidak bisa dibaca app lain, jadi Prune hanya membuka Pengaturan Sistem |
 | 7 | Uninstall | Paling berisiko. App dari Homebrew cask diserahkan ke `brew uninstall`, supaya catatan Homebrew tetap benar |
-| 8 | Jelajah disk dan layar izin | |
+| 8 | Jelajah disk dan layar sambutan | Prune tidak memindai apa pun sebelum pengguna memilih tempat mencarinya |
 | 9 | Bundle `.app`, `.dmg`, Homebrew | |
 
 ## Perintah sehari-hari

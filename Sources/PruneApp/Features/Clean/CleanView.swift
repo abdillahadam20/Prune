@@ -85,7 +85,8 @@ private struct CleanRow: View {
                         .frame(width: 32, height: 32)
                         .background(Theme.green.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
                     label(item.name, work.subtitle(short: layout.isCompact))
-                    if !layout.isCompact { effect(tr("Deletes the copy and its branch", "Salinan dan branch-nya dihapus")).frame(width: 220, alignment: .leading) }
+                    if !layout.isCompact { effect(work.isMergedOnGitHub ? tr("Deletes the copy, keeps the branch", "Salinan dihapus, branch disimpan")
+                        : tr("Deletes the copy and its branch", "Salinan dan branch-nya dihapus")).frame(width: 230, alignment: .leading) }
                 case .cache(let kind):
                     Image(systemName: "folder.fill").font(.system(size: 18)).foregroundStyle(Theme.green).frame(width: 32)
                     label(item.name, "~/" + kind.path)

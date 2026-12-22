@@ -50,6 +50,7 @@ struct WorkView: View {
     private var title: String {
         guard state.work != nil else { return tr("Work", "Pekerjaan") }
         if state.openWork.isEmpty {
+            if !state.searchesHome, state.chosenRoots.isEmpty { return tr("No folder chosen", "Belum ada folder") }
             if !state.chosenRoots.isEmpty { return tr("Your folders", "Folder pilihanmu") }
             return state.folders.isEmpty ? tr("No open work", "Tidak ada pekerjaan terbuka")
                 : tr("What you worked on lately", "Yang baru kamu kerjakan")
@@ -73,6 +74,10 @@ struct WorkView: View {
                 ProgressView().controlSize(.small)
                 Text(tr("Looking for your projects…", "Mencari pekerjaan kamu…")).foregroundStyle(Theme.dim)
             }
+        } else if !state.searchesHome, state.chosenRoots.isEmpty {
+            Text(tr("No folder is chosen, so there is nothing to show. Choose one above.", "Belum ada folder yang dipilih, jadi belum ada yang bisa ditampilkan. Pilih dulu di atas."))
+                .foregroundStyle(Theme.dim)
+            SearchScope()
         } else if state.openWork.isEmpty, state.folders.isEmpty, state.chosenRoots.isEmpty {
             Text(tr("Nothing changed in Desktop, Documents or Downloads in the last 30 days, and no git project has an open worktree. Do you keep work somewhere else? Choose the folder above.",
                     "Tidak ada yang berubah di Desktop, Documents, atau Downloads dalam 30 hari terakhir, dan tidak ada proyek git yang punya worktree terbuka. Simpan kerjaan di tempat lain? Pilih foldernya di atas."))
@@ -85,10 +90,12 @@ struct WorkView: View {
                     WorkGroupView(category: category, items: rows)
                 }
             }
+            if !state.openWork.isEmpty { PullRequestSwitch() }
             if state.chosenRoots.isEmpty {
                 RecentFoldersView(folders: state.folders)
             } else {
                 ForEach(state.chosenRoots, id: \.self) { ChosenFolderView(root: $0) }
+                SearchScope()
             }
         }
     }
@@ -134,6 +141,8 @@ private struct WorkRow: View {
             NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: item.worktree.path)])
         }
         .disabled(item.state == .missing)
+        Button(tr("Commits and changes", "Commit dan perubahan")) { state.openGit(item) }.disabled(item.state == .missing)
+        OpenInItems(folder: URL(fileURLWithPath: item.worktree.path)).disabled(item.state == .missing)
         Button(tr("Copy branch name", "Salin nama branch")) { copy(item.worktree.branch ?? "") }
             .disabled(item.worktree.branch == nil)
         Button(tr("Copy folder path", "Salin lokasi folder")) { copy(item.worktree.path) }
@@ -230,6 +239,23 @@ extension WorkCategory {
     }
 }
 
+extension PullRequest {
+    /// The one thing about it that matters most now.
+    func summary(head: String) -> String {
+        let what = switch state {
+        case .merged: self.head != head ? tr("merged, newer commits here", "digabung, ada commit baru di sini")
+            : isInMain ? tr("merged", "sudah digabung") : tr("merged into ", "digabung ke ") + base
+        case .closed: tr("closed without merging", "ditutup tanpa digabung")
+        case .draft: tr("is a draft", "masih draf")
+        case .open:
+            hasFailedChecks ? tr("has failed checks", "gagal di pemeriksaan otomatis")
+                : changesRequested ? tr("needs changes", "minta diperbaiki")
+                : isApproved ? tr("approved", "sudah disetujui") : tr("waits for review", "menunggu review")
+        }
+        return "PR #\(number) " + what
+    }
+}
+
 extension WorkItem {
     /// "fix/invoice-total" reads as "Invoice total".
     var displayName: String {
@@ -256,6 +282,12 @@ extension WorkItem {
         case let count?: counted(count, "uncommitted file", "file belum disimpan")
         }
         if let program = runningProgram { return tr("In use by ", "Sedang dipakai ") + ProgramName.friendly(program) }
+        if isMergedOnGitHub, let pullRequest {
+            let merged = "PR #\(pullRequest.number)" + tr(" merged", " sudah digabung")
+            if let unsaved { return merged + ", " + unsaved }
+            if localOnlyFiles != [] { return merged + tr(", local files not copied", ", file lokal belum disalin") }
+            return worktree.isLocked ? merged + tr(", but locked", ", tapi dikunci") : merged
+        }
         switch state {
         case .missing: return tr("The folder is gone", "Foldernya sudah tidak ada")
         case .main: return unsaved ?? tr("Everything is committed", "Semua sudah di-commit")
@@ -271,6 +303,7 @@ extension WorkItem {
         case .unmerged(let ahead):
             if isStale(now: Date()) { return tr("Not merged, untouched for long", "Belum digabung, lama tidak disentuh") }
             if let unsaved { return unsaved }
+            if let pullRequest { return pullRequest.summary(head: worktree.head) }
             return ahead.map { counted($0, "change", "perubahan") + tr(" not merged", " belum digabung") } ?? tr("Not merged", "Belum digabung")
         }
     }

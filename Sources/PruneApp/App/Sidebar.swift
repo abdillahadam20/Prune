@@ -4,6 +4,11 @@ import SwiftUI
 struct Sidebar: View {
     @Environment(AppState.self) private var state
 
+    /// People without git projects never see Git.
+    private var sections: [Section] {
+        Section.allCases.filter { $0 != .git || state.section == .git || !state.gitRepos.isEmpty }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
@@ -15,7 +20,7 @@ struct Sidebar: View {
             .padding(.bottom, 10)
 
             VStack(spacing: 6) {
-                ForEach(Section.allCases) { SidebarRow(section: $0) }
+                ForEach(sections) { SidebarRow(section: $0) }
             }
             Spacer()
             if let usage = state.usage {
@@ -48,6 +53,7 @@ private struct SidebarRow: View {
         Button {
             state.openedWork = nil
             state.openedDiskFolder = nil
+            if section == .git, state.git.repo == nil, let first = state.gitRepos.first { state.git.open(repo: first, folder: first) }
             state.section = section
         } label: {
             HStack(spacing: 10) {
@@ -100,7 +106,7 @@ private struct Meters: View {
 }
 
 /// Two halves of one control, so it is clear that one of them is always on.
-private struct LanguageSwitch: View {
+struct LanguageSwitch: View {
     @Environment(AppState.self) private var state
 
     var body: some View {

@@ -23,19 +23,46 @@ enum FolderProgress: CaseIterable {
     }
 }
 
+enum FolderPanel {
+    /// Empty when the user cancels.
+    @MainActor static func pick() -> [URL] {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = true
+        panel.prompt = tr("Check this folder", "Cek folder ini")
+        panel.message = tr("Prune shows what is inside. It never deletes these folders.", "Prune menampilkan isinya, dan tidak pernah menghapus folder ini.")
+        return panel.runModal() == .OK ? panel.urls : []
+    }
+}
+
+/// Switches between looking everywhere and only in the chosen folders.
+struct SearchScope: View {
+    @Environment(AppState.self) private var state
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text(state.searchesHome ? tr("Git projects are looked for in your whole home folder.", "Proyek git dicari di seluruh folder home.")
+                : tr("Work is looked for only in the folders you chose.", "Pekerjaan hanya dicari di folder yang kamu pilih."))
+                .foregroundStyle(Theme.dim)
+            Button { Task { await state.setSearchesHome(!state.searchesHome) } } label: {
+                Text(state.searchesHome ? tr("Only check my folders", "Cek folder saya saja") : tr("Search everywhere", "Cari di semua tempat"))
+                    .fontWeight(.semibold).foregroundStyle(Theme.brand).contentShape(Rectangle())
+            }
+            .buttonStyle(RowStyle())
+            .disabled(state.isScanningWork)
+        }
+        .font(.system(size: 13))
+    }
+}
+
 struct ChooseFolderButton: View {
     @Environment(AppState.self) private var state
 
     var body: some View {
         Button {
-            let panel = NSOpenPanel()
-            panel.canChooseFiles = false
-            panel.canChooseDirectories = true
-            panel.allowsMultipleSelection = true
-            panel.prompt = tr("Check this folder", "Cek folder ini")
-            panel.message = tr("Prune shows what is inside. It never deletes these folders.", "Prune menampilkan isinya, dan tidak pernah menghapus folder ini.")
-            guard panel.runModal() == .OK else { return }
-            Task { await state.choose(panel.urls) }
+            let folders = FolderPanel.pick()
+            Task { await state.choose(folders) }
         } label: {
             Label(tr("Choose folder", "Pilih folder"), systemImage: "folder.badge.plus")
         }

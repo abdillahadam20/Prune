@@ -58,6 +58,9 @@ brew install --cask abdillahadam20/prune/prune</code></pre><button type="button"
   <li>Open System Settings, go to Privacy &amp; Security, scroll down and click <b>Open Anyway</b> next to Prune.</li>
 </ol>
 
+<h3>The first time you open it</h3>
+<p>Prune asks where it may look for your work and scans nothing before you answer. <b>Find it for me</b> searches your home folder. <b>I choose the folders</b> looks for work only in the folders you pick. You can switch later at the bottom of the Work screen, once you have chosen a folder.</p>
+
 <h2 id="permissions">Permissions</h2>
 <p>macOS may ask for two things. Prune still works if you say no, but it sees less.</p>
 <table>
@@ -87,11 +90,26 @@ brew install --cask abdillahadam20/prune/prune</code></pre><button type="button"
 </table>
 <h3>Choose which folders to check</h3>
 <p>Click <b>Choose folder</b> and pick any folder, on an external disk too. Prune works out by itself what is inside. A git project gets one row with its branch and uncommitted files. Any other folder gets one row with its last change, latest file and size.</p>
-<p>Your folders then replace the usual three places. To go back, click <b>Remove from list</b> next to each one. The folder itself stays where it is.</p>
+<p>Your folders then replace the usual three places. Git projects are still looked for in your whole home folder, unless you click <b>Only check my folders</b> at the bottom. To go back, click <b>Remove from list</b> next to each one. The folder itself stays where it is.</p>
 <p>Done with a folder? Open it and click <b>Mark as finished</b>. It moves to its own group, and comes back when a file in it changes.</p>
 <h3>See what is in a task</h3>
 <p>Click a task to see its branch, folder, size, running programs, uncommitted files and commits. From there you can open the folder in Finder or in your terminal.</p>
 <img class="shot" src="img/kept.png" width="782" height="640" loading="lazy" alt="A task that is merged but kept, because its .env file exists only there.">
+<h3>Open a task in another app</h3>
+<p>For anything Prune does not do, click <b>Open in</b> on a task to continue in one you have, such as SourceGit, GitKraken, Fork, Sourcetree or VS Code.</p>
+<h3>Commit, push and open a pull request</h3>
+<p>The <b>Git</b> screen works on one project folder at a time. Click the project's name to switch projects, and the branch below it to switch between its tasks.</p>
+<ul>
+<li><b>Changes</b> lists the files that differ from the last commit. Click one to see its lines. Tick the ones that belong together, write what you changed, and commit. Files that may hold passwords, such as <code>.env</code>, start unticked.</li>
+<li><b>Push</b> sends your commits to the branch of the same name, after asking you. Prune never force-pushes.</li>
+<li><b>Get updates</b> brings in new commits when no merge is needed. When both sides have new commits, Prune says so and leaves the merge to your git app.</li>
+<li><b>Create PR</b> opens the form on GitHub or GitLab in your browser, with the branches filled in.</li>
+<li><b>History</b> shows the commits on every branch: who made them, the full message, and what changed in each file.</li>
+</ul>
+<p>Prune uses the git sign-in and hooks you already have. It has no buttons to merge, rebase or throw changes away.</p>
+<h3>See pull requests</h3>
+<p>Git cannot always tell that a branch was merged, for example after a squash merge on GitHub. Click <b>Show pull requests</b> on the Work screen and Prune asks GitHub, through the <a href="https://cli.github.com">gh</a> tool. Install it and run <code>gh auth login</code> once. Prune stores no password or token.</p>
+<p>A squash-merged task counts as finished only when its last commit is the one GitHub merged. Its folder is then removed and its branch is kept. GitLab is not supported yet.</p>
 <h3>When a finished task will not go</h3>
 <p>The page says why. Most often a local file, such as <code>.env</code>, differs from the one in your main folder. Copy what you need, delete the file from the task, then click <b>Scan again</b>.</p>
 

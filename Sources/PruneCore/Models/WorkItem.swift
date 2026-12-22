@@ -30,6 +30,8 @@ public struct WorkItem: Equatable, Sendable {
     public var localOnlyFiles: [String]?
     /// A program working inside the folder right now.
     public var runningProgram: String?
+    /// Only when the user turned on GitHub.
+    public var pullRequest: PullRequest?
 
     public init(repo: URL, worktree: Worktree, state: WorkState, uncommittedFiles: Int?, lastCommit: Date?,
                 localOnlyFiles: [String]? = [], runningProgram: String? = nil) {
@@ -40,6 +42,17 @@ public struct WorkItem: Equatable, Sendable {
         self.lastCommit = lastCommit
         self.localOnlyFiles = localOnlyFiles
         self.runningProgram = runningProgram
+    }
+
+    /// Merged on GitHub in a way git cannot see, such as a squash. The last commit here must be the one GitHub merged.
+    public var isMergedOnGitHub: Bool {
+        guard case .unmerged = state, let pullRequest else { return false }
+        return pullRequest.isInMain && pullRequest.head == worktree.head
+    }
+
+    /// Everything committed here is in the main branch.
+    public var isMerged: Bool {
+        if case .merged = state { true } else { isMergedOnGitHub }
     }
 
     public static let staleAfter: TimeInterval = 30 * 24 * 3600
@@ -53,15 +66,14 @@ public struct WorkItem: Equatable, Sendable {
     /// merged with nothing that exists only there, or a folder that no longer exists.
     public func category(now: Date = Date()) -> WorkCategory {
         if runningProgram != nil { return .active }
+        if isMerged { return uncommittedFiles == 0 && localOnlyFiles == [] && !worktree.isLocked ? .done : .needsCheck }
         switch state {
         case .missing:
             // The folder may sit on an external disk that is not plugged in.
             return worktree.path.hasPrefix("/Volumes/") || worktree.isLocked ? .needsCheck : .done
         case .main:
             return .active
-        case .merged:
-            return uncommittedFiles == 0 && localOnlyFiles == [] && !worktree.isLocked ? .done : .needsCheck
-        case .noCommits, .unmerged, .detached:
+        case .merged, .noCommits, .unmerged, .detached:
             return isStale(now: now) ? .needsCheck : .active
         }
     }
