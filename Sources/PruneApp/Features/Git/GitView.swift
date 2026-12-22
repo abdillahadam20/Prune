@@ -82,10 +82,6 @@ private struct ProjectMenu: View {
     @Environment(AppState.self) private var state
     @Environment(\.layout) private var layout
 
-    private var folders: [WorkItem] {
-        (state.work?.items ?? []).filter { $0.repo == state.git.repo && $0.state != .missing }.sorted { $0.worktree.isMain && !$1.worktree.isMain }
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Menu {
@@ -101,33 +97,12 @@ private struct ProjectMenu: View {
                 .foregroundStyle(Theme.ink).contentShape(Rectangle())
             }
             .help(tr("Choose another project", "Pilih proyek lain"))
-            Menu {
-                ForEach(folders, id: \.worktree.path) { item in
-                    Button((item.worktree.branch ?? tr("no branch", "tanpa branch")) + (item.worktree.isMain ? tr(" (project folder)", " (folder proyek)") : "")) {
-                        state.git.open(repo: item.repo, folder: URL(fileURLWithPath: item.worktree.path))
-                    }
-                }
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "arrow.triangle.branch").font(.system(size: 12, weight: .semibold))
-                    Text(branch).lineLimit(1).truncationMode(.middle)
-                    if folders.count > 1 { Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold)) }
-                }
-                .font(.system(size: 14.5)).foregroundStyle(Theme.dim).contentShape(Rectangle())
-            }
-            .help(tr("Choose a task of this project", "Pilih pekerjaan lain di proyek ini"))
+            BranchMenu()
         }
         .menuStyle(.button)
         .buttonStyle(.plain)
         .menuIndicator(.hidden)
         .pointingHand()
-    }
-
-    private var branch: String {
-        guard let copy = state.git.copy else {
-            return folders.first { $0.worktree.path == state.git.folder?.path }?.worktree.branch ?? "…"
-        }
-        return copy.branch ?? tr("Not on any branch", "Tidak di branch mana pun")
     }
 
     /// With its folder, when two projects share a name.

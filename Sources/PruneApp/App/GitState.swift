@@ -6,7 +6,7 @@ import PruneCore
 @MainActor @Observable
 final class GitState {
     enum Tab { case changes, history }
-    enum Task { case commit, push, update }
+    enum Task { case commit, push, update, branch }
     struct Draft: Equatable { var summary = "", body = "" }
     enum Notice: Equatable { case done(String), problem(String, details: String? = nil) }
 
@@ -15,6 +15,8 @@ final class GitState {
     /// The project's own folder or one of its tasks.
     private(set) var folder: URL?
     private(set) var copy: WorkingCopy?
+    /// What the folder can be switched to. Nil in git's eyes reads as none.
+    private(set) var branches: [Branch] = []
     private(set) var isUnreadable = false
     private(set) var running: Task?
     var notice: Notice?
@@ -36,6 +38,7 @@ final class GitState {
     func open(repo: URL, folder: URL, tab: Tab? = nil, commit: String? = nil) {
         if folder != self.folder {
             copy = nil
+            branches = []
             isUnreadable = false
             flipped = []
             file = nil
@@ -63,11 +66,15 @@ final class GitState {
 
     func refresh() async {
         guard let folder, running == nil else { return }
-        let read = await background { WorkingCopyScanner.read(folder) }
+        // The branches come from the same folder in the same trip, so both look at one moment.
+        let read = await background { (WorkingCopyScanner.read(folder), BranchScanner.branches(in: folder)) }
         guard folder == self.folder, running == nil else { return }
-        if read?.head != copy?.head || read?.ahead != copy?.ahead || read?.behind != copy?.behind { changes += 1 }
-        if read != copy { copy = read }
-        isUnreadable = read == nil
+        let current = read.0
+        if current?.head != copy?.head || current?.ahead != copy?.ahead || current?.behind != copy?.behind { changes += 1 }
+        if current != copy { copy = current }
+        let list = read.1 ?? []
+        if list != branches { branches = list }
+        isUnreadable = current == nil
         if file == nil || !(copy?.files.contains { $0.path == file } ?? false) { file = copy?.files.first?.path }
     }
 
@@ -91,6 +98,26 @@ final class GitState {
     func update() async {
         guard let copy else { return }
         await run(.update, tr("Up to date with the server.", "Sudah sama dengan yang ada di server.")) { GitWriter.update(copy) }
+    }
+
+    /// Open work stays where it is; git refuses when it is in the way, and that refusal is the answer.
+    func switchTo(_ branch: Branch) async {
+        guard let copy else { return }
+        let moved = tr("Switched to \(branch.name).", "Sudah pindah ke \(branch.name).")
+            + (copy.files.isEmpty ? "" : tr(" Your uncommitted changes came along.", " Perubahan yang belum di-commit ikut pindah."))
+        await run(.branch, moved) { GitWriter.switchTo(branch, in: copy) }
+    }
+
+    func create(_ text: String) async {
+        let name = BranchScanner.name(from: text)
+        guard !name.isEmpty else {
+            notice = .problem(tr("Give the branch a name with letters or numbers.", "Beri nama branch dengan huruf atau angka."))
+            return
+        }
+        guard let copy else { return }
+        let done = tr("Created \(name) and switched to it. It is only on this Mac until you push.",
+                      "Branch \(name) dibuat dan sedang dipakai. Baru ada di Mac ini sampai kamu push.")
+        await run(.branch, done) { GitWriter.create(name, in: copy) }
     }
 
     @discardableResult

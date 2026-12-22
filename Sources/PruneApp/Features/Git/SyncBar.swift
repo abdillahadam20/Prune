@@ -62,6 +62,7 @@ struct SyncBar: View {
         case .commit: return tr("Committing…", "Sedang commit…")
         case .push: return tr("Pushing…", "Sedang push…")
         case .update: return tr("Asking the server…", "Bertanya ke server…")
+        case .branch: return tr("Changing the branch…", "Mengganti branch…")
         case nil: break
         }
         if copy.remote == nil { return tr("Only on this Mac, no server is set up.", "Hanya di Mac ini, belum terhubung ke server.") }
