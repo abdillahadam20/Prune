@@ -25,6 +25,11 @@ func describe(_ item: WorkItem) -> String {
     case let count? where count > 0: parts.append("\(count) file belum di-commit")
     default: break
     }
+    if let files = item.localOnlyFiles, !files.isEmpty {
+        parts.append("file lokal: \(files.prefix(3).joined(separator: ", "))" + (files.count > 3 ? " dan \(files.count - 3) lagi" : ""))
+    }
+    if item.worktree.isLocked { parts.append("dikunci") }
+    if let program = item.runningProgram { parts.append("dipakai \(program)") }
     if let last = item.lastCommit { parts.append("commit terakhir \(ago.localizedString(for: last, relativeTo: Date()))") }
     return parts.joined(separator: ", ")
 }
@@ -65,7 +70,7 @@ func printStorage() async {
     print("Proyek         \(ByteFormat.gigabytes(storage.projects))")
     print("Aplikasi       \(ByteFormat.gigabytes(storage.applications))")
     print("File sementara \(ByteFormat.gigabytes(storage.cacheTotal))")
-    for cache in storage.caches { print("  \(ByteFormat.gigabytes(cache.bytes))  \(cache.name)  \(cache.folder.path)") }
+    for cache in storage.caches { print("  \(ByteFormat.gigabytes(cache.bytes))  \(cache.kind.name)  ~/\(cache.kind.path)") }
     print("\nWorktree")
     for item in work.items where !item.worktree.isMain {
         guard let bytes = storage.worktrees[item.worktree.path] else { continue }

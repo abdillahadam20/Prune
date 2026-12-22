@@ -1,27 +1,21 @@
 import Foundation
 
 public enum StorageScanner {
-    /// The only folders Prune may ever offer to clean. Each is refilled by the tool that owns it.
-    static let cacheFolders: [(name: String, path: String)] = [
-        ("Cache app", "Library/Caches"),
-        ("Gradle", ".gradle/caches"),
-        ("pnpm", "Library/pnpm/store"),
-        ("npm", ".npm/_cacache"),
-    ]
-
-    public static func scan(_ work: WorkScan, home: URL = FileManager.default.homeDirectoryForCurrentUser) async -> StorageScan {
+    public static func scan(_ work: WorkScan, home: URL = FileManager.default.homeDirectoryForCurrentUser,
+                            openApps: Set<String> = []) async -> StorageScan {
         let worktrees = work.items.filter { $0.state != .missing }.map { URL(fileURLWithPath: $0.worktree.path) }
-        let caches = cacheFolders.map { home.appendingPathComponent($0.path) }
         let applications = [URL(fileURLWithPath: "/Applications"), home.appendingPathComponent("Applications")]
+        let processes = ProcessScanner.all()
+        let caches = CacheKind.allCases.map { ($0, $0.contents(home: home, openApps: openApps, processes: processes)) }
 
-        let sizes = await measure(worktrees + caches + applications)
-        let size = { (url: URL) in sizes[url.path] ?? .zero }
+        let sizes = await measure(worktrees + applications + caches.flatMap(\.1))
+        let sum = { (urls: [URL]) in urls.reduce(FolderSize.zero) { $0 + (sizes[$1.path] ?? .zero) } }
         return StorageScan(
-            worktrees: Dictionary(worktrees.map { ($0.path, size($0).freeable) }) { first, _ in first },
-            caches: zip(cacheFolders, caches).map { CacheItem(name: $0.name, folder: $1, bytes: size($1).freeable) }
+            worktrees: Dictionary(worktrees.map { ($0.path, sum([$0]).freeable) }) { first, _ in first },
+            caches: caches.map { CacheItem(kind: $0, bytes: sum($1).freeable) }
                 .filter { $0.bytes > 0 }.sorted { $0.bytes > $1.bytes },
-            projects: outermost(worktrees).reduce(FolderSize.zero) { $0 + size($1) }.total,
-            applications: applications.reduce(FolderSize.zero) { $0 + size($1) }.total)
+            projects: sum(outermost(worktrees)).total,
+            applications: sum(applications).total)
     }
 
     /// Drops folders that sit inside another one, so nothing is added twice.

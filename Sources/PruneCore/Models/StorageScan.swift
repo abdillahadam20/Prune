@@ -1,9 +1,8 @@
 import Foundation
 
-/// A cache its own tool rebuilds when needed.
 public struct CacheItem: Equatable, Sendable {
-    public var name: String
-    public var folder: URL
+    public var kind: CacheKind
+    /// What cleaning it now would free, without caches of apps that are open.
     public var bytes: Int64
 }
 

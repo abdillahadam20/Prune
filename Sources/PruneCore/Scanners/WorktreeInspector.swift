@@ -14,7 +14,8 @@ public enum WorktreeInspector {
         return ["origin/main", "origin/master", "main", "master"].filter(exists)
     }
 
-    public static func inspect(_ worktree: Worktree, repo: URL, bases: [String]) -> WorkItem {
+    public static func inspect(_ worktree: Worktree, repo: URL, bases: [String],
+                               processes: [RunningProcess] = []) -> WorkItem {
         let folder = URL(fileURLWithPath: worktree.path)
         let exists = FileManager.default.fileExists(atPath: worktree.path)
         let state: WorkState
@@ -29,7 +30,9 @@ public enum WorktreeInspector {
         }
         return WorkItem(repo: repo, worktree: worktree, state: state,
                         uncommittedFiles: exists ? uncommittedFiles(in: folder) : 0,
-                        lastCommit: commitDate(worktree.head, repo: repo))
+                        lastCommit: commitDate(worktree.head, repo: repo),
+                        localOnlyFiles: exists && !worktree.isMain ? localOnlyFiles(in: folder, repo: repo) : [],
+                        runningProgram: ProcessScanner.main(in: worktree.path, among: processes))
     }
 
     static func branchState(branch: String, head: String, repo: URL, bases: [String]) -> WorkState {
@@ -58,6 +61,27 @@ public enum WorktreeInspector {
     static func uncommittedFiles(in folder: URL) -> Int? {
         guard let status = try? Shell.git(["status", "--porcelain"], in: folder) else { return nil }
         return status.split(separator: "\n").count
+    }
+
+    /// Folders and files a build or install brings back.
+    static let regenerable: Set<String> = [
+        "node_modules", ".next", ".nuxt", ".turbo", ".svelte-kit", ".vite", ".parcel-cache", ".cache", ".swc",
+        "dist", "build", "out", "coverage", "target", "vendor", "Pods", "DerivedData", ".build", ".gradle",
+        ".venv", "venv", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".eslintcache",
+        ".DS_Store", "next-env.d.ts",
+    ]
+
+    /// `git worktree remove` deletes ignored files without a word, so look for ones worth keeping:
+    /// not regenerable, and missing from or different in the repo's own folder.
+    static func localOnlyFiles(in folder: URL, repo: URL) -> [String]? {
+        let list = ["ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "-z"]
+        guard let output = try? Shell.git(list, in: folder) else { return nil }
+        return output.split(separator: "\0").map(String.init).filter { path in
+            let name = URL(fileURLWithPath: path).lastPathComponent
+            guard !regenerable.contains(name), !name.hasSuffix(".log"), !name.hasSuffix(".tsbuildinfo") else { return false }
+            return !FileManager.default.contentsEqual(atPath: folder.appendingPathComponent(path).path,
+                                                      andPath: repo.appendingPathComponent(path).path)
+        }
     }
 
     static func commitDate(_ commit: String, repo: URL) -> Date? {

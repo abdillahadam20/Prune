@@ -23,7 +23,7 @@ Everything runs on your Mac. No account, no server, no telemetry.
   <img src="design/figcraft/png/01%20Ringkasan.png" width="880" alt="Prune overview screen">
 </p>
 
-> **Status: early.** The worktree scanner works from the command line (`prune worktrees`). The app screens are being built. Nothing in this repo deletes anything yet.
+> **Status: early.** Overview, Work and Clean are usable; Optimize, Uninstall and Disk map are not built yet. Clean deletes for good, so read the confirmation before you accept it.
 
 ## What it will do
 
@@ -42,7 +42,8 @@ Prune is built around rules that contributions must keep:
 
 - Nothing is deleted without going through the Plan and a confirmation.
 - Worktrees are removed with `git worktree remove`, never `--force`, so git refuses when there are unsaved changes.
-- Only caches that rebuild themselves can be cleaned. Settings folders are read-only.
+- A worktree is left alone while a program works in it, or when it holds ignored files such as `.env` that exist nowhere else.
+- Only caches that rebuild themselves can be cleaned, and never those of open apps or macOS. Settings folders are read-only.
 - Apps are quit normally, never force-killed. Uninstalled apps go to the Trash.
 
 ## Build from source

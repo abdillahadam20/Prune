@@ -54,6 +54,51 @@ final class AppState {
     /// Everything on the Bersihkan screen: finished worktrees plus caches.
     var cleanable: Int64? { storage.map { doneWorkSize + $0.cacheTotal } }
 
+    // MARK: Plan
+
+    /// Rows the user unticked. Everything on the Bersihkan screen is safe, so it starts ticked.
+    private var unticked: Set<String> = []
+    private(set) var isRunningPlan = false
+    /// Shown in the plan panel until dismissed.
+    private(set) var planResults: [PlanResult]?
+
+    var cleanItems: [PlanItem] {
+        guard let storage else { return [] }
+        return doneWork.map { PlanItem(target: .worktree($0), bytes: storage.worktrees[$0.worktree.path] ?? 0) }
+            + storage.caches.map { PlanItem(target: .cache($0.kind), bytes: $0.bytes) }
+    }
+
+    var planItems: [PlanItem] { cleanItems.filter(isPlanned) }
+
+    func isPlanned(_ item: PlanItem) -> Bool { !unticked.contains(item.id) }
+
+    func toggle(_ item: PlanItem) {
+        if unticked.remove(item.id) == nil { unticked.insert(item.id) }
+    }
+
+    func dismissResults() { planResults = nil }
+
+    /// Deletes for good. Only the confirmation in PlanPanel calls this.
+    func runPlan() async {
+        guard !isRunningPlan, !isScanningWork else { return }
+        isRunningPlan = true
+        let items = planItems
+        let openApps = OpenApps.names()
+        var results: [PlanResult] = []
+        for item in items {
+            let outcome = await Task.detached(priority: .userInitiated) {
+                switch item.target {
+                case .worktree(let work): Cleaner.removeWorktree(work)
+                case .cache(let kind): Cleaner.clean(kind, openApps: openApps)
+                }
+            }.value
+            results.append(PlanResult(item: item, outcome: outcome))
+        }
+        planResults = results
+        isRunningPlan = false
+        await scanWork()
+    }
+
     private(set) var usage: SystemUsage?
 
     /// Runs until the window closes; the owning view's task cancels it.
@@ -72,6 +117,6 @@ final class AppState {
         work = scan
         workScannedAt = Date()
         // Sizes take longer, so the list is already on screen while they are measured.
-        storage = await StorageScanner.scan(scan)
+        storage = await StorageScanner.scan(scan, openApps: OpenApps.names())
     }
 }

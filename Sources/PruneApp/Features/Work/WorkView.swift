@@ -194,16 +194,30 @@ extension WorkItem {
         return text
     }
 
+    private static func friendlyName(_ program: String) -> String {
+        switch program {
+        case "claude": "Claude"
+        case "zsh", "bash", "fish", "sh", "login": "terminal"
+        default: program
+        }
+    }
+
     var reason: String {
         let unsaved: String? = switch uncommittedFiles {
         case nil: "perubahan tidak bisa dibaca"
         case 0?: nil
         case let count?: "\(count) file belum disimpan"
         }
+        if let program = runningProgram { return "Sedang dipakai " + Self.friendlyName(program) }
         switch state {
         case .missing: return "Foldernya sudah tidak ada"
         case .main: return "Folder utama proyek"
-        case .merged: return unsaved.map { "Sudah digabung, \($0)" } ?? "Sudah digabung ke versi utama"
+        case .merged:
+            if let unsaved { return "Sudah digabung, \(unsaved)" }
+            if worktree.isLocked { return "Sudah digabung, tapi dikunci" }
+            guard let files = localOnlyFiles else { return "Sudah digabung, file lokal tidak bisa dibaca" }
+            guard let first = files.first else { return "Sudah digabung ke versi utama" }
+            return "File lokal belum disalin: \(first)" + (files.count > 1 ? " dan \(files.count - 1) lagi" : "")
         case .noCommits: return unsaved ?? "Baru dibuat, belum ada perubahan"
         case .detached: return isStale(now: Date()) ? "Tidak di branch mana pun, lama tidak disentuh" : "Tidak di branch mana pun"
         case .unmerged(let ahead):
