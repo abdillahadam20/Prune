@@ -86,18 +86,23 @@ struct RefTags: View {
             HStack(spacing: 4) {
                 Image(systemName: ref.kind == .tag ? "tag" : ref.kind == .remote ? "cloud" : "arrow.triangle.branch")
                     .font(.system(size: 9, weight: .semibold))
-                Text(ref.name).font(.system(size: 11.5, weight: .medium)).lineLimit(1).truncationMode(.middle)
+                Text(shortened(ref.name)).font(.system(size: 11.5, weight: .medium)).lineLimit(1)
             }
             .foregroundStyle(ref.kind == .tag ? Theme.amber : ref.kind == .remote ? Theme.dim : Theme.brand)
             .padding(.horizontal, 7).frame(height: 20)
             .background((ref.kind == .tag ? Theme.amber : ref.kind == .remote ? Theme.dim : Theme.brand).opacity(0.12), in: RoundedRectangle(cornerRadius: 5))
-            .frame(maxWidth: 170, alignment: .leading)
-            .fixedSize(horizontal: ref.name.count < 20, vertical: false)
+            .fixedSize()
             .help(ref.name)
         }
         if refs.count > shown {
             Text("+\(refs.count - shown)").font(.system(size: 11.5, weight: .medium)).foregroundStyle(Theme.dim)
                 .help(refs.dropFirst(shown).map(\.name).joined(separator: ", "))
         }
+    }
+
+    /// Both ends of a long name, shortened here because a fixed frame leaves a gap behind the tag.
+    private func shortened(_ name: String) -> String {
+        guard name.count > 26 else { return name }
+        return name.prefix(12) + "…" + name.suffix(13)
     }
 }

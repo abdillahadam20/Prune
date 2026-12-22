@@ -41,27 +41,38 @@ struct GitView: View {
     }
 
     private var tabs: some View {
-        HStack(spacing: 2) {
-            tab(.changes, tr("Changes", "Perubahan") + (git.copy.map { $0.files.isEmpty ? "" : " (\($0.files.count))" } ?? ""))
-            tab(.history, tr("History", "Riwayat"))
+        VStack(spacing: 0) {
+            HStack(spacing: 22) {
+                tab(.changes, tr("Changes", "Perubahan"))
+                tab(.history, tr("History", "Riwayat"))
+                Spacer(minLength: 0)
+            }
+            Rectangle().fill(Theme.line).frame(height: 1)
         }
-        .padding(3)
-        .background(Theme.rail, in: RoundedRectangle(cornerRadius: 9))
     }
 
     private func tab(_ tab: GitState.Tab, _ title: String) -> some View {
         let selected = git.tab == tab
+        let count = tab == .changes ? git.copy?.files.count ?? 0 : 0
         return Button { git.tab = tab } label: {
-            Text(title).font(.system(size: 13, weight: selected ? .semibold : .regular))
-                .foregroundStyle(selected ? Theme.ink : Theme.dim)
-                .frame(maxWidth: .infinity).frame(height: 28)
-                .background {
-                    if selected { RoundedRectangle(cornerRadius: 6.5).fill(.white).shadow(color: .black.opacity(0.1), radius: 1.5, y: 1) }
+            HStack(spacing: 6) {
+                Text(title).font(.system(size: 14.5, weight: selected ? .semibold : .regular))
+                if count > 0 {
+                    Text("\(count)").font(.system(size: 12, weight: .medium))
+                        .padding(.horizontal, 7).padding(.vertical, 1)
+                        .background(Theme.rail, in: Capsule())
                 }
-                .contentShape(Rectangle())
+            }
+            .foregroundStyle(selected ? Theme.ink : Theme.dim)
+            .frame(height: 34)
+            .overlay(alignment: .bottom) {
+                if selected { Rectangle().fill(Theme.ink).frame(height: 2) }
+            }
+            .contentShape(Rectangle())
         }
         .buttonStyle(RowStyle())
         .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityLabel(count > 0 ? title + ", " + counted(count, "file", "file") : title)
     }
 
     @ViewBuilder private var detail: some View {
@@ -77,18 +88,15 @@ struct GitView: View {
     }
 }
 
-/// The project's name, which opens the list of the others, and below it the folder and branch.
+/// The project's name, which opens the picker, and below it the folder and branch.
 private struct ProjectMenu: View {
     @Environment(AppState.self) private var state
     @Environment(\.layout) private var layout
+    @State private var isPicking = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Menu {
-                ForEach(state.gitRepos, id: \.self) { repo in
-                    Button(name(of: repo)) { state.git.open(repo: repo, folder: repo) }
-                }
-            } label: {
+            Button { isPicking = true } label: {
                 HStack(spacing: 10) {
                     Text(state.git.repo?.lastPathComponent ?? "Git")
                         .font(.system(size: layout.titleSize, weight: .bold)).lineLimit(1).truncationMode(.middle)
@@ -96,20 +104,19 @@ private struct ProjectMenu: View {
                 }
                 .foregroundStyle(Theme.ink).contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
             .help(tr("Choose another project", "Pilih proyek lain"))
+            .popover(isPresented: $isPicking, arrowEdge: .bottom) {
+                ProjectPicker { repo in
+                    isPicking = false
+                    // Picking the one already open only closes the picker.
+                    guard repo != state.git.repo else { return }
+                    state.git.open(repo: repo, folder: repo)
+                }
+            }
             BranchMenu()
         }
-        .menuStyle(.button)
-        .buttonStyle(.plain)
-        .menuIndicator(.hidden)
         .pointingHand()
-    }
-
-    /// With its folder, when two projects share a name.
-    private func name(of repo: URL) -> String {
-        let name = repo.lastPathComponent
-        guard state.gitRepos.filter({ $0.lastPathComponent == name }).count > 1 else { return name }
-        return name + " (" + (repo.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath + ")"
     }
 }
 
