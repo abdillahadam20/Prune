@@ -43,12 +43,12 @@ Prune/
 │           ├── Plan/          panel Rencana di kanan
 │           └── Onboarding/    layar izin pertama
 ├── Tests/PruneCoreTests/      tes untuk Inti
-├── scripts/                   test.sh, nanti juga bundle.sh dan release.sh
+├── scripts/                   test.sh, bundle.sh, release.sh
 ├── design/                    desain FigCraft, logo, ikon
 └── docs/                      dokumen ini
 ```
 
-Aturan penamaan: kode dan nama file dalam bahasa Inggris, teks yang dilihat pengguna dalam bahasa Indonesia. Dengan begitu kontributor dari mana pun bisa membaca kodenya, dan terjemahan bahasa lain bisa ditambahkan nanti.
+Aturan penamaan: kode dan nama file dalam bahasa Inggris, teks yang dilihat pengguna ditulis dalam dua bahasa sekaligus lewat `tr("English", "Indonesia")` di `PruneCore/Support/Language.swift`, jadi tidak ada teks yang bisa lupa diterjemahkan.
 
 ## Lima konsep SwiftUI yang dipakai di sini
 
@@ -109,7 +109,11 @@ Kerjakan satu fitur dari bawah ke atas, dan jangan lanjut ke langkah berikutnya 
 | `swift run prune installed` | Menampilkan app terpasang, sisa filenya, dan tanda terakhir dipakai |
 | `swift run prune storage` | Mengukur proyek, aplikasi, file sementara, dan tiap worktree |
 | `swift run prune worktrees [folder]` | Memindai semua repo di folder (bawaan: home) dan mengelompokkan worktree-nya |
-| `swift run PruneApp` | Membuka app |
+| `swift run prune folders` | Folder tanpa git di Desktop, Documents, dan Downloads yang berubah dalam 30 hari. Hanya ditampilkan, tidak pernah dihapus |
+| `swift run PruneApp` | Membuka app dari terminal |
+| `./scripts/bundle.sh` | Membuat `dist/Prune.app` |
+| `./scripts/release.sh` | Membuat `dist/Prune.dmg` untuk Apple silicon dan Intel, lalu mengisi versi dan sha256 di `Casks/prune.rb` |
+| `swift scripts/icon.swift` | Menggambar ulang ikon app dari `design/logo/prune-icon.svg` |
 
 ## Rekomendasi untuk pemula SwiftUI
 

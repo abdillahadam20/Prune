@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prune: tidy up your Mac</title>
+<meta name="description" content="A free, open source Mac app that finds finished git worktrees, caches, idle apps and apps you never open, and cleans them up after you confirm.">
+<link rel="icon" href="img/prune-icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="nav"><div>
+  <a class="logo" href="./"><img src="img/prune-mark.svg" alt="">Prune</a>
+  <a class="wide" href="#screens">Screens</a>
+  <a class="wide" href="#safety">Safety</a>
+  <a class="wide" href="#questions">Questions</a>
+  <a href="guide.html">Guide</a>
+  <a class="wide" href="https://github.com/abdillahadam20/Prune">GitHub</a>
+  <a class="pill" href="#download">Download</a>
+</div></header>
+
+<main>
+<section class="hero center">
+  <div class="wrap">
+    <img class="appicon" src="img/prune-icon.svg" alt="" width="108" height="108">
+    <h1>Your Mac grew wild.<br>Prune it back.</h1>
+    <p class="sub">Prune finds finished git worktrees, caches, idle apps and apps you never open. You pick what goes.</p>
+    <div class="actions">
+      <a class="pill large" href="#download">Download for Mac</a>
+      <a class="pill large quiet" href="guide.html">Read the guide</a>
+    </div>
+    <p class="small">Free and open source, for macOS 14 or later, Apple silicon and Intel</p>
+  </div>
+
+  <div class="demo" id="demo">
+    <svg class="wires" aria-hidden="true"></svg>
+    <div class="side">
+      <button class="node green" aria-pressed="true" data-size="0.4"><i><svg viewBox="0 0 24 24"><path d="M12 21V4M12 14c0-4 6-3 6-8M6 7c0 5 6 3 6 9"/></svg></i><span><b>Search filters</b><small>Finished task, 0.4 GB</small></span><span class="box"><svg viewBox="0 0 16 16"><path d="M3 8.500l3.300 3.300L13 5"/></svg></span></button>
+      <button class="node green" aria-pressed="true" data-size="0.3"><i><svg viewBox="0 0 24 24"><path d="M12 21V4M12 14c0-4 6-3 6-8M6 7c0 5 6 3 6 9"/></svg></i><span><b>Invoice total</b><small>Finished task, 0.3 GB</small></span><span class="box"><svg viewBox="0 0 16 16"><path d="M3 8.500l3.300 3.300L13 5"/></svg></span></button>
+      <div class="node blue"><i><svg viewBox="0 0 24 24"><path d="M12 21V4M12 14c0-4 6-3 6-8M6 7c0 5 6 3 6 9"/></svg></i><span><b>Checkout</b><small>In progress, so it stays</small></span><svg class="lock" viewBox="0 0 18 20" aria-hidden="true"><path d="M3 9h12v9H3zM5.500 9V6a3.500 3.500 0 017 0v3"/></svg></div>
+    </div>
+    <div class="planbox">
+      <p id="title">Plan</p>
+      <output id="total">1.9 GB</output>
+      <p class="note" id="note">of disk freed</p>
+      <div class="buttons"><button class="pill" id="go">Delete 1.9 GB…</button><button class="pill quiet" id="cancel" hidden>Cancel</button></div>
+    </div>
+    <div class="side">
+      <button class="node green" aria-pressed="true" data-size="0.7"><i><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg></i><span><b>Gradle</b><small>Cache, 0.7 GB</small></span><span class="box"><svg viewBox="0 0 16 16"><path d="M3 8.500l3.300 3.300L13 5"/></svg></span></button>
+      <button class="node green" aria-pressed="true" data-size="0.5"><i><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg></i><span><b>App caches</b><small>Cache, 0.5 GB</small></span><span class="box"><svg viewBox="0 0 16 16"><path d="M3 8.500l3.300 3.300L13 5"/></svg></span></button>
+      <button class="node violet" aria-pressed="false" data-size="0.4" data-trash><i><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></i><span><b>Old Video Editor</b><small>Unused app, 0.4 GB</small></span><span class="box"><svg viewBox="0 0 16 16"><path d="M3 8.500l3.300 3.300L13 5"/></svg></span></button>
+    </div>
+  </div>
+  <p class="small">Try it: tick, untick, run the plan. This is a demo, so nothing on your computer changes.</p>
+</section>
+
+<div class="inset" id="screens"><section class="stage center">
+  <h2 class="big">See what is taking up room</h2>
+  <div class="tabs" role="tablist" aria-label="Prune's screens">
+    <button role="tab" aria-selected="true" aria-controls="screen" data-screen="overview" data-text="One score for how much room your Mac has left, and where the rest went.">Overview</button>
+    <button role="tab" aria-selected="false" tabindex="-1" aria-controls="screen" data-screen="work" data-text="Every copy of a project your AI agents left open, sorted by what is merged, in progress, or still holding something you would lose.">Work</button>
+    <button role="tab" aria-selected="false" tabindex="-1" aria-controls="screen" data-screen="clean" data-text="Finished tasks and caches that rebuild themselves. Caches of apps you have open are skipped.">Clean</button>
+    <button role="tab" aria-selected="false" tabindex="-1" aria-controls="screen" data-screen="optimize" data-text="How full your memory is, how much spilled to the disk, and which open apps you can quit to get it back.">Optimize</button>
+    <button role="tab" aria-selected="false" tabindex="-1" aria-controls="screen" data-screen="uninstall" data-text="Apps with no sign of use for three months, removed together with the files they leave behind.">Uninstall</button>
+  </div>
+  <div role="tabpanel" id="screen">
+    <p class="sub" id="screentext">One score for how much room your Mac has left, and where the rest went.</p>
+    <div class="window"><img id="shot" src="img/screen-overview.png" width="2240" height="863" alt="Prune's Overview screen"></div>
+  </div>
+</section></div>
+
+<section class="wrap promises" id="safety">
+  <h2 class="big center">It would rather leave something behind</h2>
+  <article class="promise">
+    <div><h3>It asks before it cuts</h3><p>Scanning never changes anything. The button names what will happen, and a second step tells you what cannot be brought back.</p></div>
+    <div class="piece"><div class="dialog"><img src="img/prune-icon.svg" alt=""><b>Delete 1.9 GB?</b><p>2 finished tasks: Search filters, Invoice total.</p><p>Tasks and temporary files do not go to the Trash and cannot be brought back.</p><div><span>Cancel</span><span>Delete now</span></div></div></div>
+  </article>
+  <article class="promise">
+    <div><h3>It keeps what exists only once</h3><p>A task stays if it has uncommitted files, commits that are not merged, a program running in it, or a local file such as .env that is nowhere else.</p></div>
+    <div class="piece"><div class="stack">
+      <div class="node amber"><i><svg viewBox="0 0 24 24"><path d="M5 11h14v9H5zM8 11V8a4 4 0 018 0v3"/></svg></i><span><b>Coupon codes</b><small>Local files not copied: .env</small></span></div>
+      <div class="node blue"><i><svg viewBox="0 0 24 24"><path d="M12 21V4M12 14c0-4 6-3 6-8M6 7c0 5 6 3 6 9"/></svg></i><span><b>One page checkout</b><small>2 uncommitted files</small></span></div>
+      <div class="node blue"><i><svg viewBox="0 0 24 24"><path d="M12 21V4M12 14c0-4 6-3 6-8M6 7c0 5 6 3 6 9"/></svg></i><span><b>Dark mode</b><small>1 change not merged</small></span></div>
+    </div></div>
+  </article>
+  <article class="promise">
+    <div><h3>It never leaves your Mac</h3><p>There is no account, no server and no tracking. Prune has no network code at all, and the source is open so you can check.</p></div>
+    <div class="piece"><div class="offline">
+      <svg viewBox="0 0 190 130" fill="none" stroke="#17181c" stroke-width="7" stroke-linejoin="round"><rect x="27" y="8" width="136" height="90" rx="11" fill="#fff"/><path d="M8 116h174" stroke-linecap="round"/><path d="M95 82V38M95 66c0-13 16-10 16-24M79 48c0 14 16 10 16 26" stroke-width="5"/><circle cx="95" cy="33" r="6" fill="#2e8b57" stroke="none"/><circle cx="111" cy="41" r="6" fill="#17181c" stroke="none"/></svg>
+      <b>Everything happens here</b></div></div>
+  </article>
+</section>
+
+<section class="wrap install" id="download">
+  <h2 class="big center">Two ways to install</h2>
+  <div class="ways">
+    <article>
+      <h3>Download the app</h3>
+      <ol><li>Open <b>Prune.dmg</b>.</li><li>Drag Prune to Applications.</li><li>Open it, then allow it once in System Settings.</li></ol>
+      <a class="pill large" href="https://github.com/abdillahadam20/Prune/releases/latest/download/Prune.dmg">Download Prune.dmg</a>
+    </article>
+    <article>
+      <h3>Use Homebrew</h3>
+      <p>Paste this into your terminal. Later, <code>brew upgrade</code> updates Prune too.</p>
+      <div class="code"><pre><code>brew tap abdillahadam20/prune https://github.com/abdillahadam20/Prune
+brew install --cask abdillahadam20/prune/prune</code></pre><button type="button" class="copy">Copy</button></div>
+    </article>
+  </div>
+  <p class="small center">For macOS 14 or later, on Apple silicon and Intel. macOS asks you to allow Prune the first time. <a href="guide.html#install">See how</a>.</p>
+</section>
+
+<section class="faq" id="questions">
+  <h2 class="big">Questions</h2>
+  <details open><summary>I am not a developer. Is it useful for me?</summary><p>Yes. Every screen works without git. Work lists the folders in Desktop, Documents and Downloads that you changed in the last 30 days, with their size and latest files. Prune only shows those folders. It never deletes them.</p></details>
+  <details><summary>What is a finished task?</summary><p>AI coding agents often work in a separate copy of your project, called a git worktree. Once its changes are merged into the main version, the copy only takes up space. Prune calls that a finished task.</p></details>
+  <details><summary>Can I undo a clean-up?</summary><p>Uninstalled apps go to the Trash, so you can put them back. Finished tasks and caches are deleted for good. The work itself is safe in your main version, and caches are built again when needed.</p></details>
+  <details><summary>Why does macOS warn me the first time?</summary><p>Prune is not signed with a paid Apple developer account yet. You allow it once in System Settings. <a href="guide.html#install">The guide shows how</a>.</p></details>
+  <details><summary>Is it finished?</summary><p>No, it is young. Everything shown on this page works. A map of your whole disk comes next.</p></details>
+</section>
+
+<div class="inset"><section class="get">
+  <img class="appicon" src="img/prune-icon.svg" alt="" width="108" height="108">
+  <h2 class="big">Make some room</h2>
+  <p class="sub">Free, open source, in English and Indonesian.</p>
+  <div class="actions">
+    <a class="pill large" href="#download">Download for Mac</a>
+    <a class="pill large quiet" href="https://github.com/abdillahadam20/Prune">View the source</a>
+  </div>
+  <p class="small">macOS 14 or later, Apple silicon and Intel</p>
+</section></div>
+</main>
+
+<footer class="wrap foot">
+  <span>Prune is released under the MIT license.</span>
+  <a href="guide.html">Guide</a>
+  <a href="https://github.com/abdillahadam20/Prune">Source code</a>
+  <a href="https://github.com/abdillahadam20/Prune/issues">Report a problem</a>
+</footer>
+<script src="site.js"></script>
+<script src="copy.js"></script>
+</body>
+</html>

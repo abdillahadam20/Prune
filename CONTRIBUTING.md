@@ -7,7 +7,7 @@ Thanks for wanting to help. This page explains how a change goes from an idea to
 - **Report a bug** with the bug report form under Issues.
 - **Suggest a feature** with the feature request form. Describe the problem first, then your idea.
 - **Write code** for an open issue. Issues labelled `good first issue` are a good start.
-- **Improve the design or the wording.** The interface is in Indonesian; clearer, plainer text is always welcome.
+- **Improve the design or the wording.** The interface is in English and Indonesian; clearer, plainer text is always welcome in both.
 
 ## Before you write code
 
@@ -56,7 +56,7 @@ These keep Prune safe and simple. A PR that breaks one of them will not be merge
 
 **Structure**
 - Logic goes in `PruneCore`, which does not import SwiftUI. Views in `PruneApp` only display state and call into the core.
-- Code, file names and comments are in English. Text the user sees is in Indonesian.
+- Code, file names and comments are in English. Text the user sees is written in both languages with `tr("English", "Indonesian")`.
 - No new third-party dependencies without agreeing on it in an issue first.
 
 ## Commit messages

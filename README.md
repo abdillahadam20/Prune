@@ -17,6 +17,8 @@
 
 Prune finds git worktrees and branches that are already merged, caches that rebuild themselves, apps sitting idle in memory, and apps you never open, then cleans them up after you confirm.
 
+New here? The [guide](site/guide.html) explains every screen.
+
 Everything runs on your Mac. No account, no server, no telemetry.
 
 <p align="center">
@@ -27,14 +29,14 @@ Everything runs on your Mac. No account, no server, no telemetry.
 
 ## What it will do
 
-- **Work:** every git worktree on your Mac, grouped into in progress, merged and safe to remove, and needs a look.
+- **Work:** every git worktree on your Mac, grouped into in progress, merged and safe to remove, and needs a look. Folders without git that you changed in the last 30 days are listed too, to look at only.
 - **Clean:** merged worktrees and regenerable caches (`~/Library/Caches`, Gradle, npm, pnpm and others).
 - **Optimize:** memory over the last five minutes, swap, and apps that are open but unused. Apps are asked to quit like Cmd-Q, never forced, and a terminal that is running something is left alone.
 - **Uninstall:** apps with no sign of use for three months, together with the files they leave behind. Apps installed by Homebrew are recognised and left to `brew uninstall`; command line formulae are not listed.
 - **Disk map:** where your disk space went, hidden folders included.
 - **Plan:** everything you tick collects in one place and runs only after you confirm.
 
-The interface is in Indonesian for now.
+The interface is in English and Indonesian. It follows your macOS language, and you can switch at the bottom of the sidebar.
 
 ## Safety rules
 
@@ -54,14 +56,20 @@ Requires macOS 14 or later and Swift 6 (Xcode or the Command Line Tools).
 swift build
 ./scripts/test.sh                       # tests; works without Xcode
 swift run prune worktrees [folder]     # scan for worktrees (default: home)
+swift run prune folders                # folders without git changed in the last 30 days
 swift run PruneApp                      # open the app
+./scripts/bundle.sh                     # make dist/Prune.app
+./scripts/release.sh                    # make dist/Prune.dmg for Apple silicon and Intel
 ```
+
+Drag `dist/Prune.app` to Applications to use it like any other app. A build you make yourself is not signed with a Developer ID, so macOS asks for its permissions again after each rebuild.
 
 ## Contributing
 
 Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request, and follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 - [Architecture guide](docs/ARSITEKTUR.md) (in Indonesian)
+- Website: `site/`, plain HTML and CSS without a build step
 - Design: `design/figcraft/` holds the FigCraft file and a PNG for each screen
 
 Found a security problem? See [SECURITY.md](SECURITY.md) and do not open a public issue.
