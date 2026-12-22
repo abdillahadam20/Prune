@@ -24,7 +24,7 @@ Prune/
 ├── Package.swift              daftar target: PruneCore, prune, PruneApp, tes
 ├── Sources/
 │   ├── PruneCore/
-│   │   ├── Models/            data polos: Worktree, DiskUsage, AppInfo, PlanItem
+│   │   ├── Models/            data polos: Worktree, WorkItem, DiskUsage, AppInfo, PlanItem
 │   │   ├── Scanners/          membaca sistem, tidak mengubah apa pun
 │   │   ├── Actions/           satu-satunya tempat yang menghapus atau menutup sesuatu
 │   │   └── Support/           Shell (menjalankan git), format angka
@@ -105,7 +105,7 @@ Kerjakan satu fitur dari bawah ke atas, dan jangan lanjut ke langkah berikutnya 
 |---|---|
 | `swift build` | Mengompilasi semuanya |
 | `./scripts/test.sh` | Menjalankan tes. Pakai ini, bukan `swift test`, selama Xcode belum terpasang |
-| `swift run prune worktrees <repo>` | Mengecek pemindai worktree |
+| `swift run prune worktrees [folder]` | Memindai semua repo di folder (bawaan: home) dan mengelompokkan worktree-nya |
 | `swift run PruneApp` | Membuka app |
 
 ## Rekomendasi untuk pemula SwiftUI

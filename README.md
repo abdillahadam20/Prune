@@ -35,7 +35,7 @@ Requires macOS 14 or later and Swift 6 (Xcode or the Command Line Tools).
 ```sh
 swift build
 ./scripts/test.sh                       # tests; works without Xcode
-swift run prune worktrees <repo-folder> # check the worktree scanner
+swift run prune worktrees [folder]     # scan for worktrees (default: home)
 swift run PruneApp                      # open the app
 ```
 
