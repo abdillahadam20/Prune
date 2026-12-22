@@ -58,14 +58,22 @@ struct SearchScope: View {
 
 struct ChooseFolderButton: View {
     @Environment(AppState.self) private var state
+    /// In the Work header the symbol alone is enough, so the buttons fit next to the title.
+    var isShort = false
 
     var body: some View {
         Button {
             let folders = FolderPanel.pick()
             Task { await state.choose(folders) }
         } label: {
-            Label(tr("Choose folder", "Pilih folder"), systemImage: "folder.badge.plus")
+            if isShort {
+                Image(systemName: "folder.badge.plus")
+            } else {
+                Label(tr("Choose folder", "Pilih folder"), systemImage: "folder.badge.plus")
+            }
         }
+        .help(tr("Choose folder", "Pilih folder"))
+        .accessibilityLabel(tr("Choose folder", "Pilih folder"))
         .buttonStyle(QuietButtonStyle())
     }
 }

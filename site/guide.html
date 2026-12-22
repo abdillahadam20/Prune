@@ -109,7 +109,7 @@ brew install --cask abdillahadam20/prune/prune</code></pre><button type="button"
 </ul>
 <p>Prune uses the git sign-in and hooks you already have. It has no buttons to merge, rebase or throw changes away.</p>
 <h3>See pull requests</h3>
-<p>Git cannot always tell that a branch was merged, for example after a squash merge on GitHub. Click <b>Show pull requests</b> on the Work screen and Prune asks GitHub, through the <a href="https://cli.github.com">gh</a> tool. Install it and run <code>gh auth login</code> once. Prune stores no password or token.</p>
+<p>Git cannot always tell that a branch was merged, for example after a squash merge on GitHub. Click <b>Pull requests</b> at the top of the Work screen and Prune asks GitHub, through the <a href="https://cli.github.com">gh</a> tool. Install it and run <code>gh auth login</code> once. Prune stores no password or token.</p>
 <p>A squash-merged task counts as finished only when its last commit is the one GitHub merged. Its folder is then removed and its branch is kept. GitLab is not supported yet.</p>
 <h3>When a finished task will not go</h3>
 <p>The page says why. Most often a local file, such as <code>.env</code>, differs from the one in your main folder. Copy what you need, delete the file from the task, then click <b>Scan again</b>.</p>

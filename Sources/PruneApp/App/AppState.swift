@@ -76,6 +76,7 @@ final class AppState {
         chosenRoots = (UserDefaults.standard.stringArray(forKey: "workFolders") ?? []).map { URL(fileURLWithPath: $0) }
         searchesHome = UserDefaults.standard.object(forKey: "searchesHome") as? Bool ?? true
         showsPullRequests = UserDefaults.standard.bool(forKey: "showsPullRequests")
+        declinedPullRequests = UserDefaults.standard.bool(forKey: "declinedPullRequests")
         hasStarted = UserDefaults.standard.bool(forKey: "hasStarted")
         finished = (UserDefaults.standard.dictionary(forKey: "finishedFolders") as? [String: Date]) ?? [:]
     }
@@ -215,7 +216,19 @@ final class AppState {
     private(set) var isLoadingPullRequests = false
     private(set) var pullRequestProblem: PullRequestScan.Problem?
 
+    /// True when at least one project in the list is on GitHub, so the offer makes sense.
+    private(set) var hasGitHubTasks = false
+
+    /// The user turned it down once; the offer does not come back.
+    private(set) var declinedPullRequests = false {
+        didSet { UserDefaults.standard.set(declinedPullRequests, forKey: "declinedPullRequests") }
+    }
+
+    func declinePullRequests() { declinedPullRequests = true }
+
     func setShowsPullRequests(_ shows: Bool) async {
+        // Any choice counts, so the offer never comes back after the user made one.
+        declinedPullRequests = true
         showsPullRequests = shows
         pullRequestProblem = nil
         if shows { await loadPullRequests() } else { attach([:]) }
@@ -427,6 +440,12 @@ final class AppState {
         let scan = await WorkScanner.scan(roots: (searchesHome ? [FileManager.default.homeDirectoryForCurrentUser] : []) + chosenRoots)
         folders = searchesHome ? await FolderScanner.scan(repos: scan.repos) : []
         work = scan
+        // Whether the offer is worth showing: at least one project on GitHub. The answer comes in later.
+        let repos = Set(openWork.map(\.repo))
+        Task.detached(priority: .utility) { [weak self] in
+            let onGitHub = repos.contains(where: PullRequestScanner.isOnGitHub)
+            await MainActor.run { self?.hasGitHubTasks = onGitHub }
+        }
         Task { await loadPullRequests() }
         await refreshChosen(chosenRoots)
         // Sizes take longer, so the list is already on screen while they are measured.
