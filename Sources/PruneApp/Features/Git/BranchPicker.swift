@@ -51,7 +51,6 @@ struct BranchPicker: View {
                                   note: row.note, isCurrent: row.isCurrent, action: row.action)
                     }
                     .disabled(group.isBlocked)
-                    .opacity(group.isBlocked ? 0.5 : 1)
                 }
             }
         }

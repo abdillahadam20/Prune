@@ -10,7 +10,7 @@ struct ScreenHeader<Buttons: View>: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 16) {
                 Text(title).font(.system(size: layout.titleSize, weight: .bold)).foregroundStyle(Theme.ink)
-                    .lineLimit(1).minimumScaleFactor(0.8)
+                    .lineLimit(2).fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 buttons.fixedSize()
             }

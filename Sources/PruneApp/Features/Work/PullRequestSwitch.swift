@@ -52,31 +52,18 @@ struct PullRequestNotice: View {
         }
     }
 
-    /// Buttons sit at the right, and drop below the text when the window is too narrow for both.
     private func box<Buttons: View>(symbol: String, tint: Color, title: String? = nil, text: String,
                                     @ViewBuilder buttons: () -> Buttons) -> some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
-                icon(symbol, tint)
-                words(title, text).frame(minWidth: 260, alignment: .leading)
-                Spacer(minLength: 12)
-                HStack(spacing: 8) { buttons() }.fixedSize()
-            }
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Image(systemName: symbol).font(.system(size: 14, weight: .semibold)).foregroundStyle(tint)
             VStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    icon(symbol, tint)
-                    words(title, text)
-                }
+                words(title, text)
                 HStack(spacing: 8) { buttons() }
             }
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.rail, in: RoundedRectangle(cornerRadius: 10))
-    }
-
-    private func icon(_ symbol: String, _ tint: Color) -> some View {
-        Image(systemName: symbol).font(.system(size: 14, weight: .semibold)).foregroundStyle(tint)
     }
 
     private func words(_ title: String?, _ text: String) -> some View {
