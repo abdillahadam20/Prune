@@ -4,9 +4,8 @@ import Foundation
 public enum ProjectSearch {
     /// Whether a tool put this project here: one of the folders on the way from home starts with a dot, such as ~/.oh-my-zsh.
     public static func isFromTool(_ repo: URL, home: URL) -> Bool {
-        let inner = innerComponents(of: repo, home: home)
-        guard inner != nil else { return false }
-        return inner!.contains { $0.hasPrefix(".") }
+        guard let inner = innerComponents(of: repo, home: home) else { return false }
+        return inner.contains { $0.hasPrefix(".") }
     }
 
     /// Every word of the query must appear somewhere in the text. Ignores case and accents. An empty query matches everything.

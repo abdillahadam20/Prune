@@ -72,7 +72,7 @@ struct ProjectPicker: View {
         let parent = (repo.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath
         let open = items.filter { !$0.worktree.isMain && $0.state != .missing }.count
         guard open > 0 else { return parent }
-        return parent + ", " + counted(open, "open task", "pekerjaan terbuka")
+        return counted(open, "open task", "pekerjaan terbuka") + ", " + parent
     }
 
     /// Return takes the first project on screen.

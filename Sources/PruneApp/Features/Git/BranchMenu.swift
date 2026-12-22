@@ -8,50 +8,22 @@ struct BranchMenu: View {
     @State private var isConfirming = false
     @State private var isCreating = false
     @State private var newName = ""
+    @State private var isPicking = false
+    /// Held until the panel has closed, because macOS drops a dialog shown while a popover is closing.
+    @State private var choice: Choice?
 
     private var git: GitState { state.git }
 
-    private var folders: [WorkItem] {
-        (state.work?.items ?? []).filter { $0.repo == state.git.repo && $0.state != .missing }.sorted { $0.worktree.isMain && !$1.worktree.isMain }
+    /// What the panel reported, done once it is out of the way.
+    private enum Choice {
+        case open(WorkItem)
+        case switchTo(Branch)
+        case create(String)
+        case name
     }
 
-    /// A branch open in another folder cannot be taken twice, so it is left out.
-    private var offers: [Branch] { git.branches.filter { $0.folder == nil } }
-
-    /// Nothing may change the folder while git is busy, before it is read, or in the middle of a merge.
-    private var isBlocked: Bool { git.running != nil || git.copy == nil || git.copy?.isUnfinished == true }
-
     var body: some View {
-        Menu {
-            SwiftUI.Section(header: Text(tr("Open folders", "Folder yang terbuka"))) {
-                ForEach(folders, id: \.worktree.path) { item in
-                    Button((item.worktree.branch ?? tr("no branch", "tanpa branch")) + (item.worktree.isMain ? tr(" (project folder)", " (folder proyek)") : "")) {
-                        state.git.open(repo: item.repo, folder: URL(fileURLWithPath: item.worktree.path))
-                    }
-                }
-            }
-            if !offers.isEmpty {
-                SwiftUI.Section(header: Text(tr("Switch this folder to", "Pindahkan folder ini ke"))) {
-                    ForEach(offers.prefix(12), id: \.name) { branch in
-                        Button(title(of: branch)) { pick(branch) }
-                    }
-                    if offers.count > 12 {
-                        Menu(tr("More branches", "Branch lainnya")) {
-                            ForEach(offers.dropFirst(12).prefix(100), id: \.name) { branch in
-                                Button(title(of: branch)) { pick(branch) }
-                            }
-                        }
-                    }
-                }
-                .disabled(isBlocked)
-            }
-            Divider()
-            Button(tr("New branch…", "Branch baru…")) {
-                newName = ""
-                isCreating = true
-            }
-            .disabled(isBlocked)
-        } label: {
+        Button { isPicking = true } label: {
             HStack(spacing: 6) {
                 Image(systemName: "arrow.triangle.branch").font(.system(size: 12, weight: .semibold))
                 Text(branch).lineLimit(1).truncationMode(.middle)
@@ -59,7 +31,28 @@ struct BranchMenu: View {
             }
             .font(.system(size: 14.5)).foregroundStyle(Theme.dim).contentShape(Rectangle())
         }
-        .help(tr("Choose a task of this project", "Pilih pekerjaan lain di proyek ini"))
+        .buttonStyle(.plain)
+        .help(tr("Switch branch or folder", "Ganti branch atau folder"))
+        .accessibilityLabel(tr("Branch: \(branch)", "Branch: \(branch)"))
+        .popover(isPresented: $isPicking, arrowEdge: .bottom) {
+            BranchPicker { item in
+                choice = .open(item)
+                isPicking = false
+            } onSwitch: { branch in
+                choice = .switchTo(branch)
+                isPicking = false
+            } onCreate: { text in
+                choice = .create(text)
+                isPicking = false
+            } onName: {
+                choice = .name
+                isPicking = false
+            }
+        }
+        .onChange(of: isPicking) { _, picking in
+            guard !picking else { return }
+            Task { @MainActor in act() }
+        }
         .confirmationDialog(question, isPresented: $isConfirming) {
             Button(tr("Switch", "Pindah")) {
                 guard let branch = pending else { return }
@@ -79,13 +72,27 @@ struct BranchMenu: View {
             }
             Button(tr("Cancel", "Batal"), role: .cancel) { newName = "" }
         } message: {
-            Text(tr("It starts from \(from). Uncommitted changes come along.", "Dimulai dari \(from). Perubahan yang belum di-commit ikut terbawa."))
+            Text(tr("It starts from \(state.branchFrom). Uncommitted changes come along.", "Dimulai dari \(state.branchFrom). Perubahan yang belum di-commit ikut terbawa."))
         }
     }
 
-    /// Says which ones are not on this Mac yet.
-    private func title(of branch: Branch) -> String {
-        branch.remote == nil ? branch.name : branch.name + tr(" (on the server)", " (di server)")
+    /// The panel has closed, so a dialog can be shown and the choice made.
+    private func act() {
+        guard let choice else { return }
+        self.choice = nil
+        switch choice {
+        case .open(let item):
+            // Opening the folder that is already open only closes the panel.
+            guard item.worktree.path != git.folder?.path else { return }
+            git.open(repo: item.repo, folder: URL(fileURLWithPath: item.worktree.path))
+        case .switchTo(let branch):
+            pick(branch)
+        case .create(let text):
+            Task { await git.create(text); await state.scanWork() }
+        case .name:
+            newName = ""
+            isCreating = true
+        }
     }
 
     private func pick(_ branch: Branch) {
@@ -103,16 +110,13 @@ struct BranchMenu: View {
         return tr("Switch to \(pending?.name ?? "") while \(name) is working here?", "Pindah ke \(pending?.name ?? "") saat \(name) sedang bekerja di sini?")
     }
 
-    /// A new branch starts where the folder is now.
-    private var from: String { git.copy?.branch ?? tr("the current commit", "commit yang sekarang") }
-
     private var workingProgram: String? {
         state.work?.items.first { $0.worktree.path == git.folder?.path }?.runningProgram
     }
 
     private var branch: String {
         guard let copy = state.git.copy else {
-            return folders.first { $0.worktree.path == state.git.folder?.path }?.worktree.branch ?? "…"
+            return state.branchFolders.first { $0.worktree.path == state.git.folder?.path }?.worktree.branch ?? "…"
         }
         return copy.branch ?? tr("Not on any branch", "Tidak di branch mana pun")
     }

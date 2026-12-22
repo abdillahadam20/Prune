@@ -72,11 +72,13 @@ struct PickerRow: View {
                 Image(systemName: symbol).font(.system(size: 13))
                     .foregroundStyle(isCurrent ? Theme.brand : Theme.dim)
                     .frame(width: 20)
-                Text(title).font(.system(size: 14, weight: isCurrent ? .semibold : .regular))
-                    .foregroundStyle(Theme.ink).lineLimit(1).truncationMode(.middle)
-                if let subtitle {
-                    Text(subtitle).font(.system(size: 12)).foregroundStyle(Theme.dim)
-                        .lineLimit(1).truncationMode(.head)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.system(size: 14, weight: isCurrent ? .semibold : .regular))
+                        .foregroundStyle(Theme.ink).lineLimit(1).truncationMode(.middle)
+                    if let subtitle {
+                        Text(subtitle).font(.system(size: 12)).foregroundStyle(Theme.dim)
+                            .lineLimit(1).truncationMode(.middle)
+                    }
                 }
                 Spacer(minLength: 0)
                 if let note {
