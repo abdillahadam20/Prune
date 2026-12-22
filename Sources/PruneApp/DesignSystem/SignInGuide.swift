@@ -109,7 +109,7 @@ struct SignInGuide: View {
         switch service {
         case .gitHub:
             if !PullRequestScanner.isInstalled {
-                steps.add(tr("Install GitHub's gh tool.", "Pasang alat gh dari GitHub."), install: "gh", get: ("Get gh", "https://cli.github.com"))
+                steps.add(tr("Install GitHub's gh tool.", "Pasang alat gh dari GitHub."), install: "gh", get: (tr("Get gh", "Ambil gh"), "https://cli.github.com"))
             }
             if usesSSH {
                 steps.add(tr("Sign in, and let gh add an SSH key.", "Login, lalu biarkan gh menambahkan SSH key."),
@@ -124,17 +124,17 @@ struct SignInGuide: View {
         case .gitLab:
             if usesSSH {
                 steps.add(tr("Add your SSH key to GitLab.", "Tambahkan SSH key kamu ke GitLab."),
-                          link: ("How to do it", "https://docs.gitlab.com/user/ssh/"))
+                          link: (tr("How to do it", "Lihat caranya"), "https://docs.gitlab.com/user/ssh/"))
             } else {
                 if !isInstalled("glab") {
-                    steps.add(tr("Install GitLab's glab tool.", "Pasang alat glab dari GitLab."), install: "glab", get: ("Get glab", "https://docs.gitlab.com/cli/"))
+                    steps.add(tr("Install GitLab's glab tool.", "Pasang alat glab dari GitLab."), install: "glab", get: (tr("Get glab", "Ambil glab"), "https://docs.gitlab.com/cli/"))
                 }
                 steps.add(tr("Sign in. Your browser opens.", "Login. Browser kamu akan terbuka."),
                           command: "glab auth login --hostname " + name + " --web --setup-git-credential-helper")
             }
         case .other:
-            steps.add(tr("Push once from Terminal, so that git can ask for your sign-in.",
-                         "Push sekali dari Terminal, supaya git bisa meminta login kamu."), command: "git push")
+            steps.add(tr("Push once from Terminal, inside the project folder, so that git can ask for your sign-in.",
+                         "Push sekali dari Terminal, di dalam folder proyeknya, supaya git bisa meminta login kamu."), command: "git push")
         }
         return steps.list
     }
@@ -150,8 +150,8 @@ struct SignInGuide: View {
 
         /// Homebrew when it is there, otherwise where to read about the tool.
         mutating func add(_ text: String, install tool: String, get: (String, String)) {
-            if let brew = Self.brew {
-                add(text, command: brew + " install " + tool)
+            if Self.hasBrew {
+                add(text, command: "brew install " + tool)
             } else {
                 add(text, link: get)
             }
@@ -159,8 +159,8 @@ struct SignInGuide: View {
 
         var list: [Step] { steps }
 
-        private static var brew: String? {
-            ["/opt/homebrew/bin/brew", "/usr/local/bin/brew"].first(where: FileManager.default.isExecutableFile)
+        private static var hasBrew: Bool {
+            ["/opt/homebrew/bin/brew", "/usr/local/bin/brew"].contains(where: FileManager.default.isExecutableFile)
         }
     }
 

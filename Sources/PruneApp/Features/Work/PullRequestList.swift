@@ -5,6 +5,10 @@ import SwiftUI
 /// The user's own pull requests, at the top of the Work screen while GitHub is asked.
 struct PullRequestList: View {
     @Environment(AppState.self) private var state
+    @State private var showsAllMerged = false
+
+    /// Merged ones are only a reminder, so a busy week must not push the open tasks off the screen.
+    private static let mergedShown = 3
 
     var body: some View {
         if state.showsPullRequests {
@@ -30,8 +34,18 @@ struct PullRequestList: View {
                     .foregroundStyle(Theme.dim)
                     .padding(.vertical, 12)
             }
-            ForEach(ordered(requests)) { request in
+            let merged = requests.filter { $0.stage == .merged }
+            let hidden = showsAllMerged ? 0 : max(0, merged.count - Self.mergedShown)
+            ForEach(ordered(requests).dropLast(hidden)) { request in
                 row(request)
+            }
+            if hidden > 0 {
+                Button { showsAllMerged = true } label: {
+                    Text(tr("Show \(hidden) more merged", "Tampilkan \(hidden) lagi yang sudah digabung"))
+                        .font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.brand)
+                        .padding(.vertical, 12).contentShape(Rectangle())
+                }
+                .buttonStyle(RowStyle())
             }
         }
     }

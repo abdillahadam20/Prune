@@ -132,9 +132,9 @@ private struct NoticeView: View {
                                                                       usesSSH: signIn.usesSSH, need: signIn.need),
                         onClose: { state.git.notice = nil })
         case .done(let text):
-            line(text)
+            line(text, isProblem: false)
         case .problem(let text, let details):
-            line(text, details: details)
+            line(text, details: details, isProblem: true)
         }
     }
 
@@ -150,10 +150,10 @@ private struct NoticeView: View {
         return tr("You are not signed in to \(name)", "Kamu belum login ke \(name)")
     }
 
-    private func line(_ text: String, details: String? = nil) -> some View {
+    private func line(_ text: String, details: String? = nil, isProblem: Bool) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(systemName: details == nil ? "checkmark" : "exclamationmark.triangle")
-                .foregroundStyle(details == nil ? Theme.green : Theme.amber)
+            Image(systemName: isProblem ? "exclamationmark.triangle" : "checkmark")
+                .foregroundStyle(isProblem ? Theme.amber : Theme.green)
             VStack(alignment: .leading, spacing: 6) {
                 Text(text).foregroundStyle(Theme.ink)
                 if let details {
