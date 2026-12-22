@@ -25,7 +25,8 @@ struct WorkView: View {
             VStack(alignment: .leading, spacing: 32) {
                 ScreenHeader(title: title, subtitle: subtitle) {
                     HStack(spacing: 8) {
-                        ChooseFolderButton()
+                        ChooseFolderButton(isShort: layout.isCompact)
+                        PullRequestButton()
                         Button {
                             Task { await state.scanWork() }
                         } label: {
@@ -84,13 +85,13 @@ struct WorkView: View {
                 .foregroundStyle(Theme.dim)
                 .frame(maxWidth: 520, alignment: .leading)
         } else {
+            PullRequestNotice()
             ForEach(WorkCategory.allCases, id: \.self) { category in
                 let rows = state.openWork.filter { $0.category() == category }
                 if !rows.isEmpty {
                     WorkGroupView(category: category, items: rows)
                 }
             }
-            if !state.openWork.isEmpty { PullRequestSwitch() }
             if state.chosenRoots.isEmpty {
                 RecentFoldersView(folders: state.folders)
             } else {
