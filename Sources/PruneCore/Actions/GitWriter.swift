@@ -8,6 +8,8 @@ public enum GitOutcome: Equatable, Sendable {
     case serverIsAhead
     /// Both sides have commits of their own. Joining them is a decision for the user's git app.
     case diverged
+    /// The folder is on no branch and has commits no branch or tag holds, so switching would hide them.
+    case wouldLoseCommits
     /// Git's own words, or those of a hook.
     case failed(String)
 }
@@ -68,6 +70,11 @@ public enum GitWriter {
         // A detached folder is allowed here: switching is the way out of it.
         guard let now = WorkingCopyScanner.read(copy.folder), now.branch == copy.branch, now.head == copy.head,
               !now.isUnfinished else { return .changedMeanwhile }
+        // A detached folder whose commits no branch or tag holds would lose them from every list.
+        if now.branch == nil, !now.head.isEmpty {
+            let keeping = try? Shell.git(["for-each-ref", "--count=1", "--contains", now.head, "refs/heads", "refs/remotes", "refs/tags"], in: copy.folder)
+            guard let keeping, !keeping.trimmed.isEmpty else { return .wouldLoseCommits }
+        }
         // A file ignored here may be tracked on the other side, such as the user's own .env: git must refuse, not replace it.
         guard let remote = branch.remote else { return run(["switch", "--no-guess", "--no-overwrite-ignore", branch.name], in: copy.folder) }
         // What lives only on the server needs a local twin that keeps following it.

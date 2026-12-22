@@ -83,13 +83,13 @@ struct BranchMenu: View {
         }
     }
 
-    /// A branch that only lives on the server is worth saying so, because a push makes it there.
+    /// Says which ones are not on this Mac yet.
     private func title(of branch: Branch) -> String {
         branch.remote == nil ? branch.name : branch.name + tr(" (on the server)", " (di server)")
     }
 
     private func pick(_ branch: Branch) {
-        // A branch changes nothing by itself, unless a program keeps writing in the folder meanwhile.
+        // Switching replaces files, which a program at work here may not expect.
         guard workingProgram != nil else {
             Task { await git.switchTo(branch); await state.scanWork() }
             return

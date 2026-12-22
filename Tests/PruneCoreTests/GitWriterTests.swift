@@ -344,6 +344,42 @@ private func commit(_ box: Sandbox, _ file: String, in path: String, at date: St
     #expect(try String(contentsOf: box.folder("app/.env"), encoding: .utf8) == "MINE=1\n")
 }
 
+@Test func willNotLoseACommitMadeOnNoBranch() throws {
+    let box = try Sandbox()
+    defer { box.remove() }
+    let app = try clone(box)
+    // A commit made while detached: no branch or tag holds it, so a switch would drop it from every list.
+    try box.git(["switch", "-q", "--detach"], in: "app")
+    try box.commit("here.txt", in: "app")
+    let copy = try #require(WorkingCopyScanner.read(app))
+    let main = try #require(BranchScanner.branches(in: app)?.first { $0.name == "main" })
+    #expect(copy.branch == nil)
+
+    #expect(GitWriter.switchTo(main, in: copy) == .wouldLoseCommits)
+    #expect(try box.git(["rev-parse", "--abbrev-ref", "HEAD"], in: "app").trimmed == "HEAD")
+    #expect(try box.git(["rev-parse", "HEAD"], in: "app").trimmed == copy.head)
+
+    // A new branch is the way to keep them.
+    #expect(GitWriter.create("keep", in: copy) == .done)
+    #expect(try box.git(["rev-parse", "--abbrev-ref", "HEAD"], in: "app").trimmed == "keep")
+    #expect(try box.git(["rev-parse", "keep"], in: "app").trimmed == copy.head)
+}
+
+@Test func switchesFromDetachedHeadAtTheBranchsOwnCommit() throws {
+    let box = try Sandbox()
+    defer { box.remove() }
+    let app = try clone(box)
+    // Detached at the very commit main points to, which main already holds: nothing can be lost.
+    try box.git(["switch", "-q", "--detach", "main"], in: "app")
+    let copy = try #require(WorkingCopyScanner.read(app))
+    let main = try #require(BranchScanner.branches(in: app)?.first { $0.name == "main" })
+    #expect(copy.branch == nil)
+
+    #expect(GitWriter.switchTo(main, in: copy) == .done)
+    #expect(try box.git(["rev-parse", "--abbrev-ref", "HEAD"], in: "app").trimmed == "main")
+    #expect(try box.git(["rev-parse", "HEAD"], in: "app").trimmed == copy.head)
+}
+
 @Test func updateWillNotLoseAnIgnoredFile() throws {
     let box = try Sandbox()
     defer { box.remove() }

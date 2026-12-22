@@ -15,7 +15,7 @@ final class GitState {
     /// The project's own folder or one of its tasks.
     private(set) var folder: URL?
     private(set) var copy: WorkingCopy?
-    /// What the folder can be switched to. Nil in git's eyes reads as none.
+    /// What the folder can be switched to. Empty when git cannot say.
     private(set) var branches: [Branch] = []
     private(set) var isUnreadable = false
     private(set) var running: Task?
@@ -100,7 +100,7 @@ final class GitState {
         await run(.update, tr("Up to date with the server.", "Sudah sama dengan yang ada di server.")) { GitWriter.update(copy) }
     }
 
-    /// Open work stays where it is; git refuses when it is in the way, and that refusal is the answer.
+    /// Open work comes along. Git refuses when it is in the way, and that refusal is the answer.
     func switchTo(_ branch: Branch) async {
         guard let copy else { return }
         let moved = tr("Switched to \(branch.name).", "Sudah pindah ke \(branch.name).")
@@ -141,6 +141,7 @@ final class GitState {
         case .changedMeanwhile: .problem(tr("The project changed in the meantime, so nothing was done. Look again and retry.", "Proyeknya berubah di tengah jalan, jadi tidak ada yang dilakukan. Cek lagi lalu ulangi."))
         case .serverIsAhead: .problem(tr("Someone pushed to this branch before you. Get updates first, then push again.", "Ada yang push ke branch ini lebih dulu. Ambil pembaruan dulu, lalu push lagi."))
         case .diverged: .problem(tr("You and the server both have new commits. Join them in your git app, then come back.", "Kamu dan server sama-sama punya commit baru. Gabungkan dulu di aplikasi git kamu, lalu kembali ke sini."))
+        case .wouldLoseCommits: .problem(tr("This folder has commits that are on no branch. Create a branch first to keep them.", "Folder ini punya commit yang belum ada di branch mana pun. Buat branch dulu supaya tidak hilang."))
         case .failed(let words): .problem(tr("Git could not do this:", "Git tidak bisa melakukannya:"), details: String(words.suffix(1500)))
         }
     }
