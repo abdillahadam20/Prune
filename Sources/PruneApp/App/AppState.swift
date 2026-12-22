@@ -215,6 +215,8 @@ final class AppState {
     }
     private(set) var isLoadingPullRequests = false
     private(set) var pullRequestProblem: PullRequestScan.Problem?
+    /// The user's own pull requests in every project; nil until the first answer, and after turning off.
+    private(set) var ownPullRequests: [OwnPullRequest]?
 
     /// True when at least one project in the list is on GitHub, so the offer makes sense.
     private(set) var hasGitHubTasks = false
@@ -231,18 +233,27 @@ final class AppState {
         declinedPullRequests = true
         showsPullRequests = shows
         pullRequestProblem = nil
-        if shows { await loadPullRequests() } else { attach([:]) }
+        if shows {
+            await loadPullRequests()
+        } else {
+            ownPullRequests = nil
+            attach([:])
+        }
     }
 
     private func loadPullRequests() async {
-        guard showsPullRequests, !isLoadingPullRequests, !openWork.isEmpty else { return }
+        guard showsPullRequests, !isLoadingPullRequests else { return }
         isLoadingPullRequests = true
-        let scan = await PullRequestScanner.scan(openWork)
+        async let scan = PullRequestScanner.scan(openWork)
+        async let own = PullRequestScanner.own()
+        let (found, mine) = await (scan, own)
         isLoadingPullRequests = false
         // It may have been turned off in the meantime.
         guard showsPullRequests else { return }
-        pullRequestProblem = scan.problem
-        attach(scan.found)
+        pullRequestProblem = found.problem ?? mine.problem
+        attach(found.found)
+        // With a problem in the answer, the last list stands.
+        if mine.problem == nil { ownPullRequests = mine.found }
     }
 
     private func attach(_ found: [String: PullRequest]) {

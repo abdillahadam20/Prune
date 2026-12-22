@@ -23,6 +23,67 @@ private func answer(_ number: Int, _ state: String, head: String, base: String =
     #expect(PullRequestScanner.pick(from: "not json", head: "aaa", bases: ["main"]) == nil)
 }
 
+private func ownAnswer(open: [String] = [], merged: [String] = []) -> String {
+    """
+    {"data":{"viewer":{"open":{"nodes":[\(open.joined(separator: ","))]},
+     "merged":{"nodes":[\(merged.joined(separator: ","))]}}}}
+    """
+}
+
+/// `nil` fields are written as JSON null, like GitHub leaves them.
+private func ownNode(_ number: Int, updated: String = "2026-12-15T10:00:00Z", merged: String? = nil,
+                     draft: Bool = false, review: String? = nil, mergeable: String? = nil,
+                     checks: String? = nil, commits: String? = nil) -> String {
+    let nodes = commits ?? #"[{"commit":{"statusCheckRollup":{"state":\#(checks.map { "\"\($0)\"" } ?? "null")}}}]"#
+    return """
+    {"number":\(number),"title":"Title \(number)","url":"https://github.com/a/b/pull/\(number)","isDraft":\(draft),
+     "reviewDecision":\(review.map { "\"\($0)\"" } ?? "null"),"mergeable":\(mergeable.map { "\"\($0)\"" } ?? "null"),
+     "updatedAt":"\(updated)","mergedAt":\(merged.map { "\"\($0)\"" } ?? "null"),"repository":{"name":"b"},
+     "commits":{"nodes":\(nodes)}}
+    """
+}
+
+private let now = ISO8601DateFormatter().date(from: "2026-12-15T12:00:00Z")!
+
+@Test func stagesTheUsersOwnPullRequests() throws {
+    let json = ownAnswer(open: [
+        ownNode(1, draft: true, mergeable: "CONFLICTING", checks: "FAILURE"),
+        ownNode(2, mergeable: "CONFLICTING", checks: "FAILURE"),
+        ownNode(3, checks: "FAILURE"),
+        ownNode(4, checks: "ERROR"),
+        ownNode(5, review: "CHANGES_REQUESTED", checks: "SUCCESS"),
+        ownNode(6, review: "APPROVED", commits: "[]"),
+        ownNode(7, review: "APPROVED", checks: "SUCCESS"),
+        ownNode(8, checks: "SUCCESS"),
+    ])
+    let found = try #require(PullRequestScanner.own(from: json, now: now))
+    #expect(found.map(\.number) == [8, 7, 6, 5, 4, 3, 2, 1])
+    #expect(found.map(\.stage) == [.waiting, .ready, .ready, .needsYou, .needsYou, .needsYou, .needsYou, .draft])
+    #expect(found.map(\.trouble) == [nil, nil, nil, .changesRequested, .failedChecks, .failedChecks, .conflict, nil])
+    #expect(found.first?.title == "Title 8")
+    #expect(found.first?.project == "b")
+}
+
+@Test func readsTheMissingPartsOfAnOwnPullRequest() throws {
+    let json = ownAnswer(open: [ownNode(1, updated: "2026-12-01T10:00:00Z", commits: "[]")],
+                         merged: [ownNode(2, merged: "2026-12-10T09:00:00Z")])
+    let found = try #require(PullRequestScanner.own(from: json, now: now))
+    #expect(found.map(\.number) == [2, 1])
+    #expect(found.map(\.stage) == [.merged, .waiting])
+    #expect(found.first?.date == ISO8601DateFormatter().date(from: "2026-12-10T09:00:00Z"))
+}
+
+@Test func keepsOnlyPullRequestsMergedInTheLastSevenDays() throws {
+    let json = ownAnswer(merged: [ownNode(1, merged: "2026-12-09T12:00:00Z"),
+                                  ownNode(2, merged: "2026-12-08T11:59:59Z")])
+    #expect(try #require(PullRequestScanner.own(from: json, now: now)).map(\.number) == [1])
+}
+
+@Test func readsNothingFromAnAnswerGitHubWouldNotGive() {
+    #expect(PullRequestScanner.own(from: "not json", now: now) == nil)
+    #expect(PullRequestScanner.own(from: "{}", now: now) == nil)
+}
+
 /// A squash merge leaves no trace in git: only GitHub knows the work is in main.
 @Test func removesASquashMergedTaskButKeepsItsBranch() async throws {
     let box = try Sandbox()

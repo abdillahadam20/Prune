@@ -80,12 +80,14 @@ struct WorkView: View {
                 .foregroundStyle(Theme.dim)
             SearchScope()
         } else if state.openWork.isEmpty, state.folders.isEmpty, state.chosenRoots.isEmpty {
+            PullRequestList()
             Text(tr("Nothing changed in Desktop, Documents or Downloads in the last 30 days, and no git project has an open worktree. Do you keep work somewhere else? Choose the folder above.",
                     "Tidak ada yang berubah di Desktop, Documents, atau Downloads dalam 30 hari terakhir, dan tidak ada proyek git yang punya worktree terbuka. Simpan kerjaan di tempat lain? Pilih foldernya di atas."))
                 .foregroundStyle(Theme.dim)
                 .frame(maxWidth: 520, alignment: .leading)
         } else {
             PullRequestNotice()
+            PullRequestList()
             ForEach(WorkCategory.allCases, id: \.self) { category in
                 let rows = state.openWork.filter { $0.category() == category }
                 if !rows.isEmpty {

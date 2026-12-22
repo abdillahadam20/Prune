@@ -36,6 +36,37 @@ public enum PullRequestScanner {
         }
     }
 
+    private static let ownQuery = """
+        query { viewer { open: pullRequests(states: OPEN, first: 50, orderBy: {field: UPDATED_AT, direction: DESC}) { nodes { ...F } } merged: pullRequests(states: MERGED, first: 20, orderBy: {field: UPDATED_AT, direction: DESC}) { nodes { ...F } } } } fragment F on PullRequest { number title url isDraft reviewDecision mergeable updatedAt mergedAt repository { name } commits(last: 1) { nodes { commit { statusCheckRollup { state } } } } }
+        """
+
+    /// The user's own pull requests in every project, newest first. An account that cannot answer is skipped.
+    public static func own(now: Date = Date()) async -> (found: [OwnPullRequest], problem: PullRequestScan.Problem?) {
+        guard let gh = executable else { return ([], .notInstalled) }
+        guard let accounts = accounts(gh) else { return ([], .notSignedIn) }
+        let answers = await withTaskGroup(of: [OwnPullRequest]?.self) { group in
+            for account in accounts {
+                group.addTask(priority: .utility) {
+                    guard let json = try? run(gh, ["api", "graphql", "--hostname", account.host, "-f", "query=" + ownQuery], as: account)
+                    else { return nil }
+                    return own(from: json, now: now)
+                }
+            }
+            var answers: [[OwnPullRequest]] = []
+            for await answer in group { if let answer { answers.append(answer) } }
+            return answers
+        }
+        guard !answers.isEmpty else { return ([], .unreadable(["GitHub"])) }
+        // The same pull request may come back from two accounts.
+        var merged: [URL: OwnPullRequest] = [:]
+        for answer in answers { for request in answer { merged[request.url] = request } }
+        return (merged.values.sorted(by: newestFirst), nil)
+    }
+
+    private static func newestFirst(_ one: OwnPullRequest, _ other: OwnPullRequest) -> Bool {
+        one.date == other.date ? one.url.absoluteString > other.url.absoluteString : one.date > other.date
+    }
+
     /// Nil when no account can read the project.
     private static func read(_ tasks: [WorkItem], repo: URL, gh: String, accounts: [Account]) -> [String: PullRequest]? {
         let bases = WorktreeInspector.baseRefs(ofRepo: repo).map { $0.hasPrefix("origin/") ? String($0.dropFirst(7)) : $0 }
@@ -72,7 +103,7 @@ public enum PullRequestScanner {
     }
 
     /// `gh` keeps the token. For an account that is not the active one, it is handed straight back to `gh` and never stored.
-    private static func run(_ gh: String, _ arguments: [String], in repo: URL, as account: Account) throws -> String {
+    private static func run(_ gh: String, _ arguments: [String], in repo: URL? = nil, as account: Account) throws -> String {
         var environment = environment
         if !account.active {
             let token = try Shell.run(gh, ["auth", "token", "--hostname", account.host, "--user", account.login], environment: environment)
@@ -116,5 +147,72 @@ public enum PullRequestScanner {
                            hasFailedChecks: answer.statusCheckRollup?.contains { failures.contains($0.conclusion ?? $0.state ?? "") } ?? false,
                            head: answer.headRefOid, base: answer.baseRefName,
                            isInMain: state == .merged && bases.contains(answer.baseRefName))
+    }
+
+    // MARK: The user's own pull requests
+
+    private struct OwnAnswer: Decodable {
+        struct Request: Decodable {
+            struct Repository: Decodable { var name: String }
+            struct Rollup: Decodable { var state: String? }
+            struct Commit: Decodable { var statusCheckRollup: Rollup? }
+            struct CommitNode: Decodable { var commit: Commit }
+            struct Commits: Decodable { var nodes: [CommitNode] }
+
+            var number: Int
+            var title: String
+            var url: URL
+            var isDraft: Bool
+            var reviewDecision: String?
+            var mergeable: String?
+            var updatedAt: String
+            var mergedAt: String?
+            var repository: Repository
+            var commits: Commits
+        }
+
+        struct Nodes: Decodable { var nodes: [Request] }
+        struct Viewer: Decodable { var open: Nodes; var merged: Nodes }
+        struct Data: Decodable { var viewer: Viewer }
+
+        var data: Data
+    }
+
+    /// The pull requests in GitHub's answer, newest first. Nil when it is not that answer.
+    static func own(from json: String, now: Date) -> [OwnPullRequest]? {
+        guard let answer = try? JSONDecoder().decode(OwnAnswer.self, from: Data(json.utf8)) else { return nil }
+        let oldest = now.addingTimeInterval(-7 * 24 * 60 * 60)
+        var found: [OwnPullRequest] = []
+        for request in answer.data.viewer.open.nodes {
+            guard let date = isoDate(request.updatedAt) else { continue }
+            let (stage, trouble) = stage(of: request)
+            found.append(OwnPullRequest(number: request.number, title: request.title, project: request.repository.name,
+                                        url: request.url, date: date, stage: stage, trouble: trouble))
+        }
+        for request in answer.data.viewer.merged.nodes {
+            guard let stamp = request.mergedAt, let date = isoDate(stamp), date >= oldest else { continue }
+            found.append(OwnPullRequest(number: request.number, title: request.title, project: request.repository.name,
+                                        url: request.url, date: date, stage: .merged, trouble: nil))
+        }
+        return found.sorted(by: newestFirst)
+    }
+
+    /// Stage for an open one, first match wins.
+    private static func stage(of request: OwnAnswer.Request) -> (OwnPullRequest.Stage, OwnPullRequest.Trouble?) {
+        let checks = request.commits.nodes.last?.commit.statusCheckRollup?.state
+        if request.isDraft { return (.draft, nil) }
+        if request.mergeable == "CONFLICTING" { return (.needsYou, .conflict) }
+        if checks == "FAILURE" || checks == "ERROR" { return (.needsYou, .failedChecks) }
+        if request.reviewDecision == "CHANGES_REQUESTED" { return (.needsYou, .changesRequested) }
+        if request.reviewDecision == "APPROVED", checks == nil || checks == "SUCCESS" { return (.ready, nil) }
+        return (.waiting, nil)
+    }
+
+    private static func isoDate(_ text: String) -> Date? {
+        let plain = ISO8601DateFormatter()
+        if let date = plain.date(from: text) { return date }
+        let fractional = ISO8601DateFormatter()
+        fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return fractional.date(from: text)
     }
 }
