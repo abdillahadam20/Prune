@@ -8,7 +8,7 @@ final class GitState {
     enum Tab { case changes, history }
     enum Task { case commit, push, update, branch }
     struct Draft: Equatable { var summary = "", body = "" }
-    enum Notice: Equatable { case done(String), problem(String, details: String? = nil) }
+    enum Notice: Equatable { case done(String), signIn(SignIn), problem(String, details: String? = nil) }
 
     var tab = Tab.changes
     private(set) var repo: URL?
@@ -142,6 +142,8 @@ final class GitState {
         case .serverIsAhead: .problem(tr("Someone pushed to this branch before you. Get updates first, then push again.", "Ada yang push ke branch ini lebih dulu. Ambil pembaruan dulu, lalu push lagi."))
         case .diverged: .problem(tr("You and the server both have new commits. Join them in your git app, then come back.", "Kamu dan server sama-sama punya commit baru. Gabungkan dulu di aplikasi git kamu, lalu kembali ke sini."))
         case .wouldLoseCommits: .problem(tr("This folder has commits that are on no branch. Create a branch first to keep them.", "Folder ini punya commit yang belum ada di branch mana pun. Buat branch dulu supaya tidak hilang."))
+        case .notSignedIn(let signIn): .signIn(signIn)
+        case .offline: .problem(tr("No connection to the server. Check your internet, then try again.", "Tidak ada koneksi ke server. Cek internet kamu, lalu coba lagi."))
         case .failed(let words): .problem(tr("Git could not do this:", "Git tidak bisa melakukannya:"), details: String(words.suffix(1500)))
         }
     }

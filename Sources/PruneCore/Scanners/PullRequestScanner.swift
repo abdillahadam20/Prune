@@ -10,6 +10,9 @@ public enum PullRequestScanner {
         ["/opt/homebrew/bin/gh", "/usr/local/bin/gh", "/opt/local/bin/gh"].first(where: FileManager.default.isExecutableFile)
     }
 
+    /// Whether GitHub's own tool is where Prune looks for it.
+    public static var isInstalled: Bool { executable != nil }
+
     public static func isOnGitHub(_ repo: URL) -> Bool {
         (try? Shell.git(["remote", "-v"], in: repo))?.contains("github") ?? false
     }
@@ -40,27 +43,30 @@ public enum PullRequestScanner {
         query { viewer { open: pullRequests(states: OPEN, first: 50, orderBy: {field: UPDATED_AT, direction: DESC}) { nodes { ...F } } merged: pullRequests(states: MERGED, first: 20, orderBy: {field: UPDATED_AT, direction: DESC}) { nodes { ...F } } } } fragment F on PullRequest { number title url isDraft reviewDecision mergeable updatedAt mergedAt repository { name } commits(last: 1) { nodes { commit { statusCheckRollup { state } } } } }
         """
 
-    /// The user's own pull requests in every project, newest first. An account that cannot answer is skipped.
-    public static func own(now: Date = Date()) async -> (found: [OwnPullRequest], problem: PullRequestScan.Problem?) {
-        guard let gh = executable else { return ([], .notInstalled) }
-        guard let accounts = accounts(gh) else { return ([], .notSignedIn) }
-        let answers = await withTaskGroup(of: [OwnPullRequest]?.self) { group in
+    /// The user's own pull requests in every project, newest first. Nil when no account could answer.
+    public static func own(now: Date = Date()) async -> (found: [OwnPullRequest]?, problem: PullRequestScan.Problem?) {
+        guard let gh = executable else { return (nil, .notInstalled) }
+        guard let accounts = accounts(gh) else { return (nil, .notSignedIn) }
+        let answers = await withTaskGroup(of: (String, [OwnPullRequest]?).self) { group in
             for account in accounts {
                 group.addTask(priority: .utility) {
                     guard let json = try? run(gh, ["api", "graphql", "--hostname", account.host, "-f", "query=" + ownQuery], as: account)
-                    else { return nil }
-                    return own(from: json, now: now)
+                    else { return (account.login, nil) }
+                    return (account.login, own(from: json, now: now))
                 }
             }
-            var answers: [[OwnPullRequest]] = []
-            for await answer in group { if let answer { answers.append(answer) } }
+            var answers: [(String, [OwnPullRequest]?)] = []
+            for await answer in group { answers.append(answer) }
             return answers
         }
-        guard !answers.isEmpty else { return ([], .unreadable(["GitHub"])) }
+        // An account that could not answer is named, so half a list is never read as "nothing at all".
+        let failed = answers.filter { $0.1 == nil }.map { $0.0 }.sorted()
+        let read = answers.compactMap { $0.1 }
         // The same pull request may come back from two accounts.
         var merged: [URL: OwnPullRequest] = [:]
-        for answer in answers { for request in answer { merged[request.url] = request } }
-        return (merged.values.sorted(by: newestFirst), nil)
+        for answer in read { for request in answer { merged[request.url] = request } }
+        return (read.isEmpty ? nil : merged.values.sorted(by: newestFirst),
+                failed.isEmpty ? nil : .unreadable(failed))
     }
 
     private static func newestFirst(_ one: OwnPullRequest, _ other: OwnPullRequest) -> Bool {
@@ -171,7 +177,8 @@ public enum PullRequestScanner {
             var commits: Commits
         }
 
-        struct Nodes: Decodable { var nodes: [Request] }
+        // A project behind a company sign-in comes back as null: the rest of the list still counts.
+        struct Nodes: Decodable { var nodes: [Request?] }
         struct Viewer: Decodable { var open: Nodes; var merged: Nodes }
         struct Data: Decodable { var viewer: Viewer }
 
@@ -183,13 +190,13 @@ public enum PullRequestScanner {
         guard let answer = try? JSONDecoder().decode(OwnAnswer.self, from: Data(json.utf8)) else { return nil }
         let oldest = now.addingTimeInterval(-7 * 24 * 60 * 60)
         var found: [OwnPullRequest] = []
-        for request in answer.data.viewer.open.nodes {
+        for request in answer.data.viewer.open.nodes.compactMap({ $0 }) {
             guard let date = isoDate(request.updatedAt) else { continue }
             let (stage, trouble) = stage(of: request)
             found.append(OwnPullRequest(number: request.number, title: request.title, project: request.repository.name,
                                         url: request.url, date: date, stage: stage, trouble: trouble))
         }
-        for request in answer.data.viewer.merged.nodes {
+        for request in answer.data.viewer.merged.nodes.compactMap({ $0 }) {
             guard let stamp = request.mergedAt, let date = isoDate(stamp), date >= oldest else { continue }
             found.append(OwnPullRequest(number: request.number, title: request.title, project: request.repository.name,
                                         url: request.url, date: date, stage: .merged, trouble: nil))
@@ -205,6 +212,7 @@ public enum PullRequestScanner {
         if checks == "FAILURE" || checks == "ERROR" { return (.needsYou, .failedChecks) }
         if request.reviewDecision == "CHANGES_REQUESTED" { return (.needsYou, .changesRequested) }
         if request.reviewDecision == "APPROVED", checks == nil || checks == "SUCCESS" { return (.ready, nil) }
+        if request.reviewDecision == "APPROVED" { return (.waiting, .checksRunning) }
         return (.waiting, nil)
     }
 

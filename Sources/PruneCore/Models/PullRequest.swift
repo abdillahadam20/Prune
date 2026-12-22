@@ -21,7 +21,7 @@ public struct PullRequest: Equatable, Sendable {
 /// A pull request the user made, in any project on GitHub.
 public struct OwnPullRequest: Equatable, Sendable, Identifiable {
     public enum Stage: Equatable, Sendable, CaseIterable { case needsYou, ready, waiting, draft, merged }
-    public enum Trouble: Equatable, Sendable { case conflict, failedChecks, changesRequested }
+    public enum Trouble: Equatable, Sendable { case conflict, failedChecks, changesRequested, checksRunning }
 
     public var number: Int
     public var title: String

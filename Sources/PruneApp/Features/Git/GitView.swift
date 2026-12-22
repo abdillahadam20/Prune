@@ -125,22 +125,43 @@ private struct NoticeView: View {
     let notice: GitState.Notice
 
     var body: some View {
+        switch notice {
+        case .signIn(let signIn):
+            // The Push button is right there, so retrying is the user's own click.
+            SignInGuide(title: title(signIn), steps: SignInGuide.steps(service: signIn.service, host: signIn.host,
+                                                                      usesSSH: signIn.usesSSH, need: signIn.need),
+                        onClose: { state.git.notice = nil })
+        case .done(let text):
+            line(text)
+        case .problem(let text, let details):
+            line(text, details: details)
+        }
+    }
+
+    private func title(_ signIn: SignIn) -> String {
+        if signIn.need == .trustServer {
+            return tr("This Mac does not know \(signIn.host) yet", "Mac ini belum mengenal \(signIn.host)")
+        }
+        let name = switch signIn.service {
+        case .gitHub: "GitHub"
+        case .gitLab: "GitLab"
+        case .other: signIn.host
+        }
+        return tr("You are not signed in to \(name)", "Kamu belum login ke \(name)")
+    }
+
+    private func line(_ text: String, details: String? = nil) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            switch notice {
-            case .done(let text):
-                Image(systemName: "checkmark").foregroundStyle(Theme.green)
+            Image(systemName: details == nil ? "checkmark" : "exclamationmark.triangle")
+                .foregroundStyle(details == nil ? Theme.green : Theme.amber)
+            VStack(alignment: .leading, spacing: 6) {
                 Text(text).foregroundStyle(Theme.ink)
-            case .problem(let text, let details):
-                Image(systemName: "exclamationmark.triangle").foregroundStyle(Theme.amber)
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(text).foregroundStyle(Theme.ink)
-                    if let details {
-                        ScrollView {
-                            Text(details).font(.system(size: 11.5, design: .monospaced)).foregroundStyle(Theme.dim)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                        .frame(maxHeight: 110).fixedSize(horizontal: false, vertical: true)
+                if let details {
+                    ScrollView {
+                        Text(details).font(.system(size: 11.5, design: .monospaced)).foregroundStyle(Theme.dim)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
+                    .frame(maxHeight: 110).fixedSize(horizontal: false, vertical: true)
                 }
             }
             Spacer(minLength: 0)

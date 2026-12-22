@@ -45,9 +45,19 @@ struct PullRequestNotice: View {
                     .buttonStyle(QuietButtonStyle())
             }
         } else if state.showsPullRequests, !state.isLoadingPullRequests, let problem = state.pullRequestProblem {
-            box(symbol: "exclamationmark.triangle", tint: Theme.amber, text: message(problem)) {
-                Button(tr("Try again", "Coba lagi")) { Task { await state.setShowsPullRequests(true) } }
-                    .buttonStyle(QuietButtonStyle(isTinted: true))
+            switch problem {
+            case .notInstalled:
+                SignInGuide(title: tr("Prune needs GitHub's gh tool for this", "Prune perlu alat gh dari GitHub untuk ini"),
+                            steps: SignInGuide.steps(forPullRequests: true), onRetry: { Task { await state.setShowsPullRequests(true) } })
+            case .notSignedIn:
+                SignInGuide(title: tr("You are not signed in to GitHub", "Kamu belum login ke GitHub"),
+                            steps: SignInGuide.steps(forPullRequests: true),
+                            onRetry: { Task { await state.setShowsPullRequests(true) } })
+            case .unreadable(let repos):
+                box(symbol: "exclamationmark.triangle", tint: Theme.amber, text: message(repos)) {
+                    Button(tr("Try again", "Coba lagi")) { Task { await state.setShowsPullRequests(true) } }
+                        .buttonStyle(QuietButtonStyle(isTinted: true))
+                }
             }
         }
     }
@@ -73,12 +83,8 @@ struct PullRequestNotice: View {
         }
     }
 
-    private func message(_ problem: PullRequestScan.Problem) -> String {
-        switch problem {
-        case .notInstalled: tr("GitHub's gh tool is not installed. Get it at cli.github.com, then scan again.", "Alat gh dari GitHub belum terpasang. Ambil di cli.github.com, lalu pindai ulang.")
-        case .notSignedIn: tr("You are not signed in. Run gh auth login in your terminal, then scan again.", "Kamu belum login. Jalankan gh auth login di terminal, lalu pindai ulang.")
-        case .unreadable(let repos): tr("GitHub gave no answer for ", "Tidak ada jawaban dari GitHub untuk ") + repos.joined(separator: ", ")
+    private func message(_ repos: [String]) -> String {
+        tr("GitHub gave no answer for ", "Tidak ada jawaban dari GitHub untuk ") + repos.joined(separator: ", ")
             + tr(". Check your connection and that your account can open it.", ". Cek internet, dan apakah akunmu punya akses.")
-        }
     }
 }

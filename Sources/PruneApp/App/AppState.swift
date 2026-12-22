@@ -252,8 +252,8 @@ final class AppState {
         guard showsPullRequests else { return }
         pullRequestProblem = found.problem ?? mine.problem
         attach(found.found)
-        // With a problem in the answer, the last list stands.
-        if mine.problem == nil { ownPullRequests = mine.found }
+        // With a problem in the answer, the last list stands; a list that did come back is shown even when another account failed.
+        if let own = mine.found { ownPullRequests = own }
     }
 
     private func attach(_ found: [String: PullRequest]) {

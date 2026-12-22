@@ -10,6 +10,10 @@ public enum GitOutcome: Equatable, Sendable {
     case diverged
     /// The folder is on no branch and has commits no branch or tag holds, so switching would hide them.
     case wouldLoseCommits
+    /// The server asked for a sign-in the user has not given yet.
+    case notSignedIn(SignIn)
+    /// The server could not be reached at all.
+    case offline
     /// Git's own words, or those of a hook.
     case failed(String)
 }
@@ -50,14 +54,14 @@ public enum GitWriter {
         if case .failed(let words) = outcome, words.contains("[rejected]"), words.contains("fetch first") || words.contains("non-fast-forward") {
             return .serverIsAhead
         }
-        return outcome
+        return explain(outcome, remote: remote, in: copy.folder, pushing: true)
     }
 
     /// Asks the server for news, and moves the branch forward when that needs no merge.
     public static func update(_ copy: WorkingCopy) -> GitOutcome {
         guard let branch = copy.branch, let remote = copy.remote else { return .changedMeanwhile }
         let fetched = run(["fetch", remote], in: copy.folder, timeout: 180)
-        guard fetched == .done else { return fetched }
+        guard fetched == .done else { return explain(fetched, remote: remote, in: copy.folder, pushing: false) }
         guard let now = WorkingCopyScanner.read(copy.folder), now.branch == branch, !now.isUnfinished else { return .changedMeanwhile }
         if now.behind == 0 { return .done }
         if now.ahead > 0 { return .diverged }
@@ -93,7 +97,8 @@ public enum GitWriter {
 
     private static func run(_ arguments: [String], in folder: URL, timeout: Double = 900) -> GitOutcome {
         // Hooks and sign-in helpers need the tools from the user's own shell. Nobody is there to answer an editor or a prompt.
-        var environment = ["GIT_TERMINAL_PROMPT": "0", "GIT_EDITOR": "true"]
+        // The words are read by Prune, so they must be English whatever the Mac is set to.
+        var environment = ["GIT_TERMINAL_PROMPT": "0", "GIT_EDITOR": "true", "LANGUAGE": "en"]
         if let path = Shell.userPath { environment["PATH"] = path }
         do {
             let result = try Shell.execute("/usr/bin/git", ["--literal-pathspecs"] + arguments, in: folder, environment: environment, timeout: timeout)
@@ -102,6 +107,17 @@ public enum GitWriter {
         } catch {
             return .failed(error.localizedDescription)
         }
+    }
+
+    /// A push or an update that failed only for want of a sign-in, or of a connection, says so.
+    /// Everything else keeps git's own words.
+    static func explain(_ outcome: GitOutcome, remote: String, in folder: URL, pushing: Bool) -> GitOutcome {
+        guard case .failed(let words) = outcome else { return outcome }
+        if words.contains("Could not resolve host") || words.contains("Could not resolve hostname") { return .offline }
+        let arguments = ["remote", "get-url"] + (pushing ? ["--push"] : []) + [remote]
+        guard let address = try? Shell.git(arguments, in: folder),
+              let signIn = SignIn.needed(words: words, remoteAddress: address.trimmed) else { return outcome }
+        return .notSignedIn(signIn)
     }
 
     /// An address may carry a password or token, which must not show on screen.

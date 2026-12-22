@@ -55,13 +55,20 @@ private let now = ISO8601DateFormatter().date(from: "2026-12-15T12:00:00Z")!
         ownNode(6, review: "APPROVED", commits: "[]"),
         ownNode(7, review: "APPROVED", checks: "SUCCESS"),
         ownNode(8, checks: "SUCCESS"),
+        ownNode(9, review: "APPROVED", checks: "PENDING"),
     ])
     let found = try #require(PullRequestScanner.own(from: json, now: now))
-    #expect(found.map(\.number) == [8, 7, 6, 5, 4, 3, 2, 1])
-    #expect(found.map(\.stage) == [.waiting, .ready, .ready, .needsYou, .needsYou, .needsYou, .needsYou, .draft])
-    #expect(found.map(\.trouble) == [nil, nil, nil, .changesRequested, .failedChecks, .failedChecks, .conflict, nil])
-    #expect(found.first?.title == "Title 8")
+    #expect(found.map(\.number) == [9, 8, 7, 6, 5, 4, 3, 2, 1])
+    #expect(found.map(\.stage) == [.waiting, .waiting, .ready, .ready, .needsYou, .needsYou, .needsYou, .needsYou, .draft])
+    #expect(found.map(\.trouble) == [.checksRunning, nil, nil, nil, .changesRequested, .failedChecks, .failedChecks, .conflict, nil])
+    #expect(found.first?.title == "Title 9")
     #expect(found.first?.project == "b")
+}
+
+@Test func skipsPullRequestsGitHubWouldNotShow() throws {
+    let json = ownAnswer(open: [ownNode(1), "null", ownNode(2)], merged: ["null", ownNode(3, merged: "2026-12-10T09:00:00Z")])
+    let found = try #require(PullRequestScanner.own(from: json, now: now))
+    #expect(found.map(\.number) == [2, 1, 3])
 }
 
 @Test func readsTheMissingPartsOfAnOwnPullRequest() throws {

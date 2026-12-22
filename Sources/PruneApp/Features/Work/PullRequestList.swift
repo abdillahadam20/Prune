@@ -23,7 +23,8 @@ struct PullRequestList: View {
         let open = requests.filter { $0.stage != .merged }.count
         return VStack(alignment: .leading, spacing: 0) {
             GroupHeader(title: tr("Your pull requests", "Pull request kamu"), remark: "\(open) " + tr("open", "terbuka"))
-            if open == 0 {
+            // A failed account may be hiding some, so the sentence is only said when every one answered.
+            if open == 0, state.pullRequestProblem == nil {
                 Text(tr("You have no open pull requests.", "Kamu tidak punya pull request yang terbuka."))
                     .font(.system(size: 14))
                     .foregroundStyle(Theme.dim)
@@ -53,18 +54,20 @@ struct PullRequestList: View {
     }
 
     private func reason(_ request: OwnPullRequest) -> String {
+        // A trouble says more than the stage alone.
+        switch request.trouble {
+        case .conflict: return tr("Conflicts with the main version", "Bentrok dengan versi utama")
+        case .failedChecks: return tr("Checks failed", "Gagal di pemeriksaan otomatis")
+        case .changesRequested: return tr("Changes requested", "Minta diperbaiki")
+        case .checksRunning: return tr("Approved, checks still running", "Disetujui, pemeriksaan masih berjalan")
+        case nil: break
+        }
         switch request.stage {
-        case .needsYou:
-            switch request.trouble {
-            case .conflict: tr("Conflicts with the main version", "Bentrok dengan versi utama")
-            case .failedChecks: tr("Checks failed", "Gagal di pemeriksaan otomatis")
-            case .changesRequested: tr("Changes requested", "Minta diperbaiki")
-            case nil: tr("Needs a look", "Perlu dicek dulu")
-            }
-        case .ready: tr("Approved, ready to merge", "Disetujui, siap digabung")
-        case .waiting: tr("Waiting for review", "Menunggu review")
-        case .draft: tr("Draft", "Draf")
-        case .merged: tr("Merged", "Sudah digabung")
+        case .needsYou: return tr("Needs a look", "Perlu dicek dulu")
+        case .ready: return tr("Approved, ready to merge", "Disetujui, siap digabung")
+        case .waiting: return tr("Waiting for review", "Menunggu review")
+        case .draft: return tr("Draft", "Draf")
+        case .merged: return tr("Merged", "Sudah digabung")
         }
     }
 
