@@ -42,10 +42,10 @@ private func exists(_ box: Sandbox, _ path: String) -> Bool {
     let done = try mergedWorktree(box)
 
     try box.write("done/new.txt")
-    #expect(Cleaner.removeWorktree(done) == .skipped("berubah sejak dipindai"))
+    #expect(Cleaner.removeWorktree(done) == .skipped(.changedSinceScan))
     try box.git(["add", "."], in: "done")
     try box.git(["commit", "-q", "-m", "late"], in: "done")
-    #expect(Cleaner.removeWorktree(done) == .skipped("berubah sejak dipindai"))
+    #expect(Cleaner.removeWorktree(done) == .skipped(.changedSinceScan))
     #expect(exists(box, "done/new.txt"))
 }
 
@@ -61,7 +61,7 @@ private func exists(_ box: Sandbox, _ path: String) -> Bool {
     try box.write("done/.env", "A=secret")
     #expect(item(box)?.localOnlyFiles == [".env"])
     #expect(item(box)?.category() == .needsCheck)
-    #expect(Cleaner.removeWorktree(done) == .skipped("berubah sejak dipindai"))
+    #expect(Cleaner.removeWorktree(done) == .skipped(.changedSinceScan))
     #expect(exists(box, "done/.env"))
 }
 
@@ -72,7 +72,7 @@ private func exists(_ box: Sandbox, _ path: String) -> Bool {
 
     try box.git(["worktree", "lock", "../done"], in: "app")
     #expect(item(box)?.category() == .needsCheck)
-    #expect(Cleaner.removeWorktree(done) == .skipped("berubah sejak dipindai"))
+    #expect(Cleaner.removeWorktree(done) == .skipped(.changedSinceScan))
     try box.git(["worktree", "unlock", "../done"], in: "app")
 
     let program = Process()
@@ -83,7 +83,7 @@ private func exists(_ box: Sandbox, _ path: String) -> Bool {
     defer { program.terminate() }
     #expect(item(box)?.runningProgram == "sleep")
     #expect(item(box)?.category() == .active)
-    #expect(Cleaner.removeWorktree(done) == .skipped("berubah sejak dipindai"))
+    #expect(Cleaner.removeWorktree(done) == .skipped(.changedSinceScan))
     #expect(exists(box, "done"))
 }
 
@@ -92,7 +92,7 @@ private func exists(_ box: Sandbox, _ path: String) -> Bool {
     defer { box.remove() }
     _ = try mergedWorktree(box)
     let main = try #require(WorkScanner.inspect(repo: box.folder("app")).first { $0.worktree.isMain })
-    #expect(Cleaner.removeWorktree(main) == .skipped("berubah sejak dipindai"))
+    #expect(Cleaner.removeWorktree(main) == .skipped(.changedSinceScan))
     #expect(exists(box, "app/readme"))
 }
 
@@ -120,6 +120,6 @@ private func exists(_ box: Sandbox, _ path: String) -> Bool {
     try box.write("elsewhere/keep.txt")
     try FileManager.default.createDirectory(at: box.folder(".npm"), withIntermediateDirectories: true)
     try FileManager.default.createSymbolicLink(at: box.folder(".npm/_cacache"), withDestinationURL: box.folder("elsewhere"))
-    #expect(Cleaner.clean(.npm, home: box.root, openApps: []) == .skipped("sedang dipakai atau sudah kosong"))
+    #expect(Cleaner.clean(.npm, home: box.root, openApps: []) == .skipped(.inUseOrEmpty))
     #expect(exists(box, "elsewhere/keep.txt"))
 }

@@ -1,6 +1,8 @@
 import Foundation
 import PruneCore
 
+// The terminal tool speaks Indonesian only, numbers included.
+Language.current = .indonesian
 let args = Array(CommandLine.arguments.dropFirst())
 
 func fail(_ message: String) -> Never {
@@ -71,6 +73,16 @@ func printInstalled() async {
     }
 }
 
+func printFolders() async {
+    let repos = RepoFinder.repos(under: FileManager.default.homeDirectoryForCurrentUser)
+    let started = Date()
+    let folders = await FolderScanner.scan(repos: repos)
+    print("\(folders.count) folder non-git berubah 30 hari terakhir (\(String(format: "%.1f", Date().timeIntervalSince(started))) dtk)\n")
+    for folder in folders {
+        print("\(ByteFormat.gigabytes(folder.bytes))  \(folder.url.path)\(folder.isLoose ? " (file lepas)" : "")  \(folder.files.count) file, terakhir \(ago(folder.latest.changedAt))")
+    }
+}
+
 func printApps() {
     for app in AppScanner.openApps() {
         print("\(ByteFormat.appMemory(app.memory))  \(app.name)" + (app.program.map { "  (menjalankan \($0))" } ?? ""))
@@ -95,6 +107,8 @@ func printStorage() async {
 }
 
 switch args.first {
+case "folders":
+    await printFolders()
 case "apps":
     printApps()
 case "installed":
@@ -110,6 +124,8 @@ default:
       prune worktrees [folder] [--all]
           Cari semua repo git di folder (bawaan: home), lalu tampilkan worktree-nya
           dalam tiga kelompok. --all ikut menampilkan folder utama tiap repo.
+      prune folders
+          Folder tanpa git yang isinya berubah dalam 30 hari terakhir.
       prune apps
       prune installed
       prune storage

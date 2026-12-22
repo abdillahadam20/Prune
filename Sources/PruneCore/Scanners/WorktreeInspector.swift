@@ -54,8 +54,11 @@ public enum WorktreeInspector {
         guard let log = try? Shell.git(["reflog", "show", "--format=%gs", "refs/heads/\(branch)", "--"], in: repo) else { return nil }
         let entries = log.split(separator: "\n")
         guard !entries.isEmpty else { return nil }
-        let ownWork = ["commit", "cherry-pick", "rebase", "revert"]
-        return entries.contains { entry in ownWork.contains { entry.hasPrefix($0) } }
+        return entries.contains(where: isOwnWork)
+    }
+
+    static func isOwnWork(_ reflogEntry: Substring) -> Bool {
+        ["commit", "cherry-pick", "rebase", "revert"].contains { reflogEntry.hasPrefix($0) }
     }
 
     static func uncommittedFiles(in folder: URL) -> Int? {

@@ -36,7 +36,7 @@ private func node(_ pid: pid_t, parent: pid_t = 1, responsible: pid_t? = nil, _ 
 
 @Test func neverQuitsFinderOrAReusedPid() async {
     let stale = OpenApp(pid: getpid(), bundleID: "com.example.gone", name: "Gone", launchedAt: .distantPast, memory: 1)
-    #expect(await AppQuitter.quit(stale) == .skipped("sudah tertutup"))
+    #expect(await AppQuitter.quit(stale) == .skipped(.alreadyClosed))
     #expect(AppScanner.isOffLimits(pid: 1, bundleID: "com.apple.finder"))
     #expect(AppScanner.isOffLimits(pid: getpid(), bundleID: nil))
 }

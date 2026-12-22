@@ -1,7 +1,19 @@
 public enum ActionOutcome: Equatable, Sendable {
-    /// `note` tells what was kept on purpose, if anything.
-    case done(freed: Int64, note: String?)
+    /// What was kept on purpose, or could not be moved, although the rest worked.
+    public enum Note: Equatable, Sendable {
+        case branchKept
+        case foldersKept(Int)
+        case leftoversKept(Int)
+    }
+
+    public enum Reason: Equatable, Sendable {
+        case alreadyGone, changedSinceScan, inUseOrEmpty
+        case alreadyClosed, offLimits, programRunning, stillOpen, stillRunning
+        case gitRefused, notPermitted, notResponding
+    }
+
+    case done(freed: Int64, note: Note?)
     /// The situation changed since the scan, so nothing was touched.
-    case skipped(String)
-    case failed(String)
+    case skipped(Reason)
+    case failed(Reason)
 }

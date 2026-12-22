@@ -20,6 +20,6 @@ public enum ByteFormat {
     }
 
     private static func number(_ value: Double, digits: Int = 1) -> String {
-        value.formatted(.number.precision(.fractionLength(digits)).locale(Locale(identifier: "id_ID")))
+        value.formatted(.number.precision(.fractionLength(digits)).locale(Language.current.locale))
     }
 }

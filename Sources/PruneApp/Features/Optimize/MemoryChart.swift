@@ -25,15 +25,15 @@ struct MemoryChart: View {
             VStack(spacing: 12) {
                 plot.frame(height: 150)
                 HStack {
-                    Text("5 menit lalu")
+                    Text(tr("5 minutes ago", "5 menit lalu"))
                     Spacer()
-                    Text("sekarang, dalam GB")
+                    Text(tr("now, in GB", "sekarang, dalam GB"))
                 }
             }
         }
         .font(.system(size: 12)).foregroundStyle(Theme.dim)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Grafik memori lima menit terakhir")
+        .accessibilityLabel(tr("Memory over the last five minutes", "Grafik memori lima menit terakhir"))
     }
 
     private var plot: some View {

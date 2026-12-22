@@ -35,7 +35,7 @@ public enum AppScanner {
         if app.executableURL?.path.contains("/emulator/qemu/") == true { return "Android Emulator" }
         // Some names carry invisible text-direction marks.
         let name = (app.localizedName ?? "").trimmingCharacters(in: .controlCharacters.union(.whitespaces))
-        return name.isEmpty ? "App tanpa nama" : name
+        return name.isEmpty ? "?" : name
     }
 
     /// Gives every process to the nearest app above it, or else to the app responsible for it.

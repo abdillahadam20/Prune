@@ -24,7 +24,7 @@ struct InstalledRow: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(ReadableRow())
+            .buttonStyle(RowStyle(fadesWhenDisabled: false))
             .disabled(app.blocker != nil)
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(ticked ? [.isButton, .isSelected] : .isButton)
@@ -49,15 +49,11 @@ struct InstalledRow: View {
             }
             .frame(width: 154, height: 6, alignment: .leading)
             .background(Theme.track, in: Capsule())
-            Text("app \(ByteFormat.gigabytes(app.appBytes)), sisa file \(ByteFormat.gigabytes(app.leftoverBytes))")
+            Text(tr("app \(ByteFormat.gigabytes(app.appBytes)), files \(ByteFormat.gigabytes(app.leftoverBytes))",
+                    "app \(ByteFormat.gigabytes(app.appBytes)), sisa file \(ByteFormat.gigabytes(app.leftoverBytes))"))
                 .font(.system(size: 12)).foregroundStyle(Theme.dim).minimumScaleFactor(0.85)
         }
     }
-}
-
-/// Unlike `.plain`, keeps the text readable when the row cannot be ticked.
-private struct ReadableRow: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View { configuration.label }
 }
 
 /// Why the row cannot be ticked, and the way that does work.
@@ -67,16 +63,16 @@ private struct BlockerHint: View {
 
     var body: some View {
         switch blocker {
-        case .running: Text("masih berjalan").font(.system(size: 13)).foregroundStyle(Theme.dim)
-        case .needsPermission: Text("butuh izin macOS").font(.system(size: 13)).foregroundStyle(Theme.dim)
+        case .running: Text(tr("still running", "masih berjalan")).font(.system(size: 13)).foregroundStyle(Theme.dim)
+        case .needsPermission: Text(tr("needs permission", "butuh izin macOS")).font(.system(size: 13)).foregroundStyle(Theme.dim)
         case .homebrew(let cask):
             let command = "brew uninstall --cask \(cask)"
-            link("Salin perintah brew", help: command) {
+            link(tr("Copy brew command", "Salin perintah brew"), help: command) {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(command, forType: .string)
             }
         case .systemExtension, .needsAdmin:
-            link("Hapus lewat Finder", help: "Menampilkan app ini di Finder") { NSWorkspace.shared.activateFileViewerSelecting([app.url]) }
+            link(tr("Remove in Finder", "Hapus lewat Finder"), help: tr("Shows this app in Finder", "Menampilkan app ini di Finder")) { NSWorkspace.shared.activateFileViewerSelecting([app.url]) }
         }
     }
 
@@ -84,7 +80,7 @@ private struct BlockerHint: View {
         Button(action: action) {
             Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.brand).contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(RowStyle())
         .help(help)
     }
 }
@@ -92,15 +88,12 @@ private struct BlockerHint: View {
 extension InstalledApp {
     /// Says what the date stands for, because macOS records openings for only some apps.
     var signOfUse: String {
-        guard let lastSign, let evidence else { return "tidak ada catatan pemakaian" }
-        let formatter = RelativeDateTimeFormatter()
-        formatter.locale = Locale(identifier: "id_ID")
-        let isToday = Calendar.current.isDateInToday(lastSign)
-        let ago = isToday ? "hari ini" : formatter.localizedString(for: lastSign, relativeTo: Date()).replacingOccurrences(of: "yang lalu", with: "lalu")
+        guard let lastSign, let evidence else { return tr("no record of use", "tidak ada catatan pemakaian") }
+        let when = Calendar.current.isDateInToday(lastSign) ? tr("today", "hari ini") : ago(lastSign)
         switch evidence {
-        case .opened: return "dibuka \(ago)"
-        case .dataChanged: return "datanya berubah \(ago)"
-        case .installed: return "dipasang \(ago)"
+        case .opened: return tr("opened \(when)", "dibuka \(when)")
+        case .dataChanged: return tr("data changed \(when)", "datanya berubah \(when)")
+        case .installed: return tr("installed \(when)", "dipasang \(when)")
         }
     }
 }

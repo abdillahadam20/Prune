@@ -19,8 +19,9 @@ struct Sidebar: View {
             }
             Spacer()
             if let usage = state.usage {
-                Meters(usage: usage).padding(.horizontal, 12).padding(.bottom, 46)
+                Meters(usage: usage).padding(.horizontal, 12)
             }
+            LanguageSwitch().padding(.horizontal, 12).padding(.top, 22).padding(.bottom, 24)
         }
         .padding(.horizontal, 12)
         .frame(maxHeight: .infinity)
@@ -34,7 +35,7 @@ private struct SidebarRow: View {
 
     private var detail: String? {
         switch section {
-        case .work: state.work == nil ? nil : "\(state.openWork.count)"
+        case .work: state.work == nil ? nil : "\(state.openWork.count + state.folders.count)"
         case .clean: state.cleanable.map(ByteFormat.gigabytes)
         case .optimize: state.idleApps.isEmpty ? nil : "\(state.idleApps.count)"
         case .uninstall: state.rareApps.isEmpty ? nil : "\(state.rareApps.count)"
@@ -44,7 +45,10 @@ private struct SidebarRow: View {
 
     var body: some View {
         let selected = state.section == section
-        Button { state.section = section } label: {
+        Button {
+            state.openedWork = nil
+            state.section = section
+        } label: {
             HStack(spacing: 10) {
                 Image(systemName: section.symbol).font(.system(size: 15)).frame(width: 20)
                 Text(section.title).font(.system(size: 14.5, weight: selected ? .semibold : .regular))
@@ -59,7 +63,7 @@ private struct SidebarRow: View {
             .background(selected ? Theme.selected : .clear, in: RoundedRectangle(cornerRadius: 8))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(RowStyle())
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
@@ -69,9 +73,9 @@ private struct Meters: View {
 
     var body: some View {
         VStack(spacing: 20) {
-            meter("Memori", "\(ByteFormat.memory(usage.memoryUsed, unit: false)) dari \(ByteFormat.memory(usage.memoryTotal, digits: 0))", usage.memoryUsed, usage.memoryTotal)
-            meter("Swap", usage.swapTotal == 0 ? "Tidak dipakai" : "\(ByteFormat.memory(usage.swapUsed, unit: false)) dari \(ByteFormat.memory(usage.swapTotal))", usage.swapUsed, usage.swapTotal)
-            meter("Disk", "\(ByteFormat.gigabytes(usage.diskFree)) kosong", usage.diskTotal - usage.diskFree, usage.diskTotal)
+            meter(tr("Memory", "Memori"), "\(ByteFormat.memory(usage.memoryUsed, unit: false)) \(tr("of", "dari")) \(ByteFormat.memory(usage.memoryTotal, digits: 0))", usage.memoryUsed, usage.memoryTotal)
+            meter("Swap", usage.swapTotal == 0 ? tr("Not used", "Tidak dipakai") : "\(ByteFormat.memory(usage.swapUsed, unit: false)) \(tr("of", "dari")) \(ByteFormat.memory(usage.swapTotal))", usage.swapUsed, usage.swapTotal)
+            meter("Disk", "\(ByteFormat.gigabytes(usage.diskFree)) \(tr("free", "kosong"))", usage.diskTotal - usage.diskFree, usage.diskTotal)
         }
     }
 
@@ -91,5 +95,27 @@ private struct Meters: View {
             .frame(height: 4)
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+private struct LanguageSwitch: View {
+    @Environment(AppState.self) private var state
+
+    var body: some View {
+        HStack(spacing: 14) {
+            option(.english, "English")
+            option(.indonesian, "Indonesia")
+        }
+        .font(.system(size: 12))
+    }
+
+    private func option(_ language: Language, _ name: String) -> some View {
+        let selected = state.language == language
+        return Button { state.language = language } label: {
+            Text(name).fontWeight(selected ? .semibold : .regular).foregroundStyle(selected ? Theme.ink : Theme.dim)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(RowStyle())
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

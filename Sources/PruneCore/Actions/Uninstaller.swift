@@ -9,12 +9,12 @@ public enum Uninstaller {
         // Look again: the app may have been opened, replaced or removed since the scan.
         let now = InstalledAppScanner.find(home: home, folders: folders ?? InstalledAppScanner.folders(home: home))
         guard let current = now.first(where: { $0.url == app.url && $0.bundleID == app.bundleID }) else {
-            return .skipped("sudah tidak ada")
+            return .skipped(.alreadyGone)
         }
-        guard current.blocker == nil else { return .skipped(current.blocker == .running ? "masih berjalan" : "tidak bisa dihapus Prune") }
+        guard current.blocker == nil else { return .skipped(current.blocker == .running ? .stillRunning : .offLimits) }
 
         var moved = FolderSize.measure(app.url)
-        do { try trash(app.url) } catch { return .failed("macOS tidak mengizinkan, app tidak diubah") }
+        do { try trash(app.url) } catch { return .failed(.notPermitted) }
 
         // Only what the user saw in the list, and only if it still belongs to this app alone.
         var kept = 0
@@ -25,6 +25,6 @@ public enum Uninstaller {
                 moved = moved + size
             } catch { kept += 1 }
         }
-        return .done(freed: moved.freeable, note: kept > 0 ? "\(kept) sisa file tertinggal" : nil)
+        return .done(freed: moved.freeable, note: kept > 0 ? .leftoversKept(kept) : nil)
     }
 }

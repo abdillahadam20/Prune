@@ -27,7 +27,14 @@ import Testing
 }
 
 @Test func formatsSizes() {
+    let before = Language.current
+    defer { Language.current = before }
+    Language.current = .indonesian
     #expect(ByteFormat.gigabytes(4_520_000_000) == "4,5 GB")
+    #expect(counted(2, "task", "pekerjaan") == "2 pekerjaan")
+    Language.current = .english
+    #expect(ByteFormat.gigabytes(4_520_000_000) == "4.5 GB")
+    #expect(counted(1, "task", "pekerjaan") == "1 task")
     #expect(ByteFormat.gigabytes(38_000_000) == "38 MB")
     #expect(ByteFormat.memory(17_179_869_184, digits: 0) == "16 GB")
 }

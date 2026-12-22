@@ -84,7 +84,7 @@ private func uninstall(_ app: InstalledApp, _ box: Sandbox) -> ActionOutcome {
     program.arguments = ["20"]
     try program.run()
     defer { program.terminate() }
-    #expect(uninstall(app, box) == .skipped("masih berjalan"))
+    #expect(uninstall(app, box) == .skipped(.stillRunning))
     #expect(exists(box, "Applications/Sleeper.app"))
 }
 
@@ -95,7 +95,7 @@ private func uninstall(_ app: InstalledApp, _ box: Sandbox) -> ActionOutcome {
     try box.write("Library/Preferences/dev.sample.paint.plist")
     let app = try #require(find(box).first)
     let result = Uninstaller.uninstall(app, home: box.root, folders: [box.folder("Applications")]) { _ in throw CocoaError(.fileWriteNoPermission) }
-    #expect(result == .failed("macOS tidak mengizinkan, app tidak diubah"))
+    #expect(result == .failed(.notPermitted))
     #expect(exists(box, "Library/Preferences/dev.sample.paint.plist"))
 }
 

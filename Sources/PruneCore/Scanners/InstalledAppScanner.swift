@@ -60,7 +60,7 @@ public enum InstalledAppScanner {
         guard let data = try? Data(contentsOf: plist),
               let info = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
               let id = info["CFBundleIdentifier"] as? String, isSafeID(id),
-              !id.lowercased().hasPrefix("com.apple."), url != Bundle.main.bundleURL
+              !id.lowercased().hasPrefix("com.apple."), id != Bundle.main.bundleIdentifier
         else { return nil }
         return (url, id, url.deletingPathExtension().lastPathComponent)
     }

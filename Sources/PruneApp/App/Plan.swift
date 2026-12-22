@@ -56,9 +56,9 @@ struct PlanResult: Identifiable {
     /// Set only when something needs saying.
     var remark: String? {
         switch outcome {
-        case .done(_, let note): note
-        case .skipped(let reason): "dilewati, " + reason
-        case .failed(let reason): "gagal, " + reason
+        case .done(_, let note): note?.text
+        case .skipped(let reason): tr("skipped, ", "dilewati, ") + reason.text
+        case .failed(let reason): tr("failed, ", "gagal, ") + reason.text
         }
     }
 }
@@ -80,4 +80,32 @@ enum OpenApps {
 
 extension [PlanItem] {
     var total: Int64 { reduce(0) { $0 + $1.bytes } }
+}
+
+private extension ActionOutcome.Note {
+    var text: String {
+        switch self {
+        case .branchKept: tr("branch kept", "branch disimpan")
+        case .foldersKept(let count): counted(count, "folder", "folder") + tr(" skipped", " dilewati")
+        case .leftoversKept(let count): counted(count, "file", "sisa file") + tr(" left behind", " tertinggal")
+        }
+    }
+}
+
+private extension ActionOutcome.Reason {
+    var text: String {
+        switch self {
+        case .alreadyGone: tr("it is already gone", "sudah tidak ada")
+        case .changedSinceScan: tr("it changed since the scan", "berubah sejak dipindai")
+        case .inUseOrEmpty: tr("in use or already empty", "sedang dipakai atau sudah kosong")
+        case .alreadyClosed: tr("already closed", "sudah tertutup")
+        case .offLimits: tr("Prune cannot do this", "tidak bisa dilakukan Prune")
+        case .programRunning: tr("a program is running in it", "ada program berjalan di dalamnya")
+        case .stillOpen: tr("still open, it may be waiting for your answer", "masih terbuka, mungkin menunggu jawaban kamu")
+        case .stillRunning: tr("still running", "masih berjalan")
+        case .gitRefused: tr("git refused to delete it", "git menolak menghapusnya")
+        case .notPermitted: tr("macOS did not allow it, nothing changed", "macOS tidak mengizinkan, tidak ada yang diubah")
+        case .notResponding: tr("the app does not respond", "app tidak merespons")
+        }
+    }
 }

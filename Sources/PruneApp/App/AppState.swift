@@ -8,12 +8,12 @@ enum Section: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .overview: "Ringkasan"
-        case .work: "Pekerjaan"
-        case .clean: "Bersihkan"
-        case .optimize: "Optimalkan"
+        case .overview: tr("Overview", "Ringkasan")
+        case .work: tr("Work", "Pekerjaan")
+        case .clean: tr("Clean", "Bersihkan")
+        case .optimize: tr("Optimize", "Optimalkan")
         case .uninstall: "Uninstall"
-        case .diskMap: "Jelajah disk"
+        case .diskMap: tr("Disk map", "Jelajah disk")
         }
     }
 
@@ -34,6 +34,37 @@ enum Section: String, CaseIterable, Identifiable {
 final class AppState {
     /// `swift run PruneApp -section work` opens straight on one screen.
     var section: Section = Section(rawValue: UserDefaults.standard.string(forKey: "section") ?? "") ?? .overview
+
+    var language = Language.current {
+        didSet {
+            Language.current = language
+            UserDefaults.standard.set(language.rawValue, forKey: "language")
+        }
+    }
+
+    init() {
+        // didSet does not run here, so set both.
+        if let saved = UserDefaults.standard.string(forKey: "language").flatMap(Language.init) {
+            Language.current = saved
+            language = saved
+        }
+    }
+
+    /// Path of the task whose page is open on the Work screen.
+    var openedWork: String?
+
+    func open(_ item: WorkItem) {
+        openedWork = item.worktree.path
+        section = .work
+    }
+
+    func open(_ folder: FolderWork) {
+        openedWork = folder.url.path
+        section = .work
+    }
+
+    /// Recently used folders that are not under git.
+    private(set) var folders: [FolderWork] = []
 
     /// Last finished worktree scan; nil until the first one completes.
     private(set) var work: WorkScan?
@@ -120,7 +151,7 @@ final class AppState {
                 case .worktree(let work): Cleaner.removeWorktree(work)
                 case .cache(let kind): Cleaner.clean(kind, openApps: openApps)
                 case .uninstall(let app): Uninstaller.uninstall(app)
-                case .app: .skipped("bukan file")
+                case .app: .skipped(.offLimits)
                 }
             }.value
         }
@@ -147,12 +178,12 @@ final class AppState {
     }
 
     func useDescription(of app: OpenApp) -> String {
-        if let program = app.program { return "menjalankan " + ProgramName.friendly(program) }
-        if activity.isInFront(app.pid) { return "sedang dipakai" }
+        if let program = app.program { return tr("running ", "menjalankan ") + ProgramName.friendly(program) }
+        if activity.isInFront(app.pid) { return tr("in use now", "sedang dipakai") }
         let minutes = Int(activity.idleTime(of: app.pid, launchedAt: app.launchedAt) / 60)
-        let length = minutes >= 60 ? "\(minutes / 60) jam" : "\(minutes) menit"
-        if activity.lastUse(of: app.pid) != nil { return minutes < 1 ? "baru saja dipakai" : "tidak dipakai \(length)" }
-        return minutes < 1 ? "baru mulai dicatat" : "belum dipakai \(length) ini"
+        let length = minutes >= 60 ? "\(minutes / 60) \(tr("h", "jam"))" : "\(minutes) \(tr("min", "menit"))"
+        if activity.lastUse(of: app.pid) != nil { return minutes < 1 ? tr("used just now", "baru saja dipakai") : tr("not used for \(length)", "tidak dipakai \(length)") }
+        return minutes < 1 ? tr("just started tracking", "baru mulai dicatat") : tr("not used for \(length)", "belum dipakai \(length) ini")
     }
 
     private func refreshApps() async {
@@ -184,6 +215,7 @@ final class AppState {
         isScanningWork = true
         defer { isScanningWork = false }
         let scan = await WorkScanner.scan(roots: [FileManager.default.homeDirectoryForCurrentUser])
+        folders = await FolderScanner.scan(repos: scan.repos)
         work = scan
         workScannedAt = Date()
         // Sizes take longer, so the list is already on screen while they are measured.

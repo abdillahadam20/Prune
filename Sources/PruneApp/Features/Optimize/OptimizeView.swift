@@ -20,10 +20,10 @@ struct OptimizeView: View {
                         let idle = apps.filter(state.isIdle)
                         let others = apps.filter { !state.isIdle($0) }
                         let largest = apps.map(\.memory).max() ?? 1
-                        AppGroup(title: "Terbuka tapi sedang tidak dipakai", remark: "ditutup, bisa dibuka lagi kapan saja",
+                        AppGroup(title: tr("Open but not in use", "Terbuka tapi sedang tidak dipakai"), remark: tr("you can open them again any time", "ditutup, bisa dibuka lagi kapan saja"),
                                  apps: idle, largest: largest,
-                                 empty: "Belum ada. App yang 30 menit tidak kamu pakai akan muncul di sini, dihitung sejak Prune dibuka.")
-                        AppGroup(title: "App lain yang terbuka", apps: others, largest: largest, empty: "Tidak ada app lain yang terbuka.")
+                                 empty: tr("None yet. Apps you have not used for 30 minutes show up here, counted from when Prune was opened.", "Belum ada. App yang 30 menit tidak kamu pakai akan muncul di sini, dihitung sejak Prune dibuka."))
+                        AppGroup(title: tr("Other open apps", "App lain yang terbuka"), apps: others, largest: largest, empty: tr("No other apps are open.", "Tidak ada app lain yang terbuka."))
                     }
                     LoginItems()
                     note
@@ -38,25 +38,25 @@ struct OptimizeView: View {
     private var problems: [HealthScore.Problem] { state.usage.map { HealthScore($0).problems } ?? [] }
 
     private var title: String {
-        if problems.contains(.swap) { return "Memori penuh dan meluber ke disk" }
-        if problems.contains(.memory) { return "Memori hampir penuh" }
-        return state.usage == nil ? "Optimalkan" : "Memori masih lega"
+        if problems.contains(.swap) { return tr("Memory is full and spilling to disk", "Memori penuh dan meluber ke disk") }
+        if problems.contains(.memory) { return tr("Memory is almost full", "Memori hampir penuh") }
+        return state.usage == nil ? tr("Optimize", "Optimalkan") : tr("Plenty of memory left", "Memori masih lega")
     }
 
     private var subtitle: String {
         if problems.contains(.swap) {
-            return "Saat memori habis, macOS menitipkan isinya ke disk (swap), dan itu membuat Mac lambat."
+            return tr("When memory runs out, macOS parks part of it on the disk (swap), and that slows your Mac down.", "Saat memori habis, macOS menitipkan isinya ke disk (swap), dan itu membuat Mac lambat.")
         }
-        return "Menutup app yang tidak dipakai mengembalikan memorinya. Centang yang mau ditutup."
+        return tr("Quitting apps you are not using gives their memory back. Tick the ones to quit.", "Menutup app yang tidak dipakai mengembalikan memorinya. Centang yang mau ditutup.")
     }
 
     private var note: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             Image(systemName: "lock").font(.system(size: 13))
             VStack(alignment: .leading, spacing: 6) {
-                Text("App ditutup secara normal, sama seperti Cmd-Q. Kalau ada file belum disimpan, app-nya biasanya bertanya dulu.")
-                Text("Server atau database yang dijalankan sebuah app ikut berhenti. Terminal yang sedang menjalankan program tidak bisa dicentang.")
-                Text("Ukuran app mencakup bagiannya yang ada di swap, jadi jumlahnya bisa melebihi memori Mac kamu.")
+                Text(tr("Apps are quit normally, the same as Cmd-Q. Most apps ask first when something is not saved.", "App ditutup secara normal, sama seperti Cmd-Q. Kalau ada file belum disimpan, app-nya biasanya bertanya dulu."))
+                Text(tr("Servers and databases that an app runs stop with it. A terminal that is running a program cannot be ticked.", "Server atau database yang dijalankan sebuah app ikut berhenti. Terminal yang sedang menjalankan program tidak bisa dicentang."))
+                Text(tr("App sizes include the part that sits in swap, so together they can exceed your Mac's memory.", "Ukuran app mencakup bagiannya yang ada di swap, jadi jumlahnya bisa melebihi memori Mac kamu."))
             }
             .fixedSize(horizontal: false, vertical: true)
         }
@@ -73,12 +73,12 @@ private struct Figures: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 16) {
-            figure("memorychip", "Memori terpakai",
-                   "\(ByteFormat.memory(usage.memoryUsed, unit: false)) dari \(ByteFormat.memory(usage.memoryTotal, digits: 0))")
-            figure("internaldrive", "Swap di disk",
-                   usage.swapUsed == 0 ? "Tidak dipakai" : "\(ByteFormat.memory(usage.swapUsed, unit: false)) dari \(ByteFormat.memory(usage.swapTotal))",
+            figure("memorychip", tr("Memory used", "Memori terpakai"),
+                   "\(ByteFormat.memory(usage.memoryUsed, unit: false)) \(tr("of", "dari")) \(ByteFormat.memory(usage.memoryTotal, digits: 0))")
+            figure("internaldrive", tr("Swap on disk", "Swap di disk"),
+                   usage.swapUsed == 0 ? tr("Not used", "Tidak dipakai") : "\(ByteFormat.memory(usage.swapUsed, unit: false)) \(tr("of", "dari")) \(ByteFormat.memory(usage.swapTotal))",
                    alarming: Double(usage.swapUsed) > Double(usage.swapTotal) * 0.85)
-            figure("power", layout.isCompact ? "Mengosongkan swap" : "Cara mengosongkan swap", layout.isCompact ? "Tutup app, atau restart" : "Tutup app berat, atau restart")
+            figure("power", layout.isCompact ? tr("To empty swap", "Mengosongkan swap") : tr("How to empty swap", "Cara mengosongkan swap"), layout.isCompact ? tr("Quit apps, or restart", "Tutup app, atau restart") : tr("Quit heavy apps, or restart", "Tutup app berat, atau restart"))
         }
     }
 
@@ -146,7 +146,7 @@ private struct AppRow: View {
             .frame(height: 46)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(RowStyle())
         .disabled(app.program != nil)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(ticked ? [.isButton, .isSelected] : .isButton)
@@ -165,21 +165,21 @@ private struct AppRow: View {
 private struct LoginItems: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            GroupHeader(title: "Ikut menyala saat Mac dinyalakan")
+            GroupHeader(title: tr("Opens when your Mac starts", "Ikut menyala saat Mac dinyalakan"))
             HStack(spacing: 20) {
-                Text("macOS tidak mengizinkan app lain membaca daftar ini. Kamu bisa melihat dan mematikannya di Pengaturan Sistem.")
+                Text(tr("macOS does not let other apps read this list. You can see it and turn items off in System Settings.", "macOS tidak mengizinkan app lain membaca daftar ini. Kamu bisa melihat dan mematikannya di Pengaturan Sistem."))
                     .font(.system(size: 14)).foregroundStyle(Theme.dim)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Button { SMAppService.openSystemSettingsLoginItems() } label: {
                     HStack(spacing: 6) {
-                        Text("Buka daftarnya")
+                        Text(tr("Open the list", "Buka daftarnya"))
                         Image(systemName: "arrow.up.right").font(.system(size: 11, weight: .semibold))
                     }
                     .font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.brand)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(RowStyle())
             }
             .padding(.vertical, 14)
             Rectangle().fill(Theme.line).frame(height: 1)

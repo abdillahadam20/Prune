@@ -9,12 +9,12 @@ public enum AppQuitter {
         guard let running = NSRunningApplication(processIdentifier: app.pid), !running.isTerminated,
               running.bundleIdentifier == app.bundleID, running.launchDate == app.launchedAt,
               AppScanner.name(of: running) == app.name
-        else { return .skipped("sudah tertutup") }
-        guard !AppScanner.isOffLimits(pid: app.pid, bundleID: app.bundleID) else { return .skipped("tidak boleh ditutup") }
+        else { return .skipped(.alreadyClosed) }
+        guard !AppScanner.isOffLimits(pid: app.pid, bundleID: app.bundleID) else { return .skipped(.offLimits) }
 
         let load = AppScanner.loads(of: [app.pid], among: AppScanner.nodes())[app.pid]
-        if load?.program != nil { return .skipped("ada program berjalan di dalamnya") }
-        guard running.terminate() else { return .failed("app tidak merespons") }
+        if load?.program != nil { return .skipped(.programRunning) }
+        guard running.terminate() else { return .failed(.notResponding) }
 
         let deadline = ContinuousClock.now + patience
         while ContinuousClock.now < deadline {
@@ -22,6 +22,6 @@ public enum AppQuitter {
             if kill(app.pid, 0) == -1, errno == ESRCH { return .done(freed: load?.memory ?? app.memory, note: nil) }
             try? await Task.sleep(for: .milliseconds(200))
         }
-        return .skipped("masih terbuka, mungkin menunggu jawaban kamu")
+        return .skipped(.stillOpen)
     }
 }

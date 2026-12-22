@@ -14,6 +14,9 @@ struct RootView: View {
                 PlanPanel().frame(width: layout.plan)
             }
             .environment(\.layout, layout)
+            .textSelection(.enabled)
+            // Texts are plain strings, so a new language needs new views. The tasks below keep running.
+            .id(state.language)
         }
         .background(.white)
         .ignoresSafeArea()

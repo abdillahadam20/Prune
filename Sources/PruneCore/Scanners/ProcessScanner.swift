@@ -33,6 +33,13 @@ public enum ProcessScanner {
         return inside.first { $0 == "claude" } ?? inside.first { !isShell($0) } ?? inside.first
     }
 
+    /// Every program inside `folder`, without shells when something else runs too.
+    static func programs(in folder: String, among processes: [RunningProcess]) -> [String] {
+        let inside = Set(processes.filter { $0.folder == folder || $0.folder.hasPrefix(folder + "/") }.map(\.name))
+        let telling = inside.filter { !isShell($0) }
+        return (telling.isEmpty ? inside : telling).sorted()
+    }
+
     static func path(of pid: pid_t) -> String? {
         var path = [UInt8](repeating: 0, count: 4 * Int(MAXPATHLEN))
         let length = proc_pidpath(pid, &path, UInt32(path.count))
@@ -40,7 +47,7 @@ public enum ProcessScanner {
     }
 
     static func name(of pid: pid_t) -> String {
-        guard let full = path(of: pid) else { return "proses" }
+        guard let full = path(of: pid) else { return "?" }
         // Claude Code's binary is named after its version, so go by where it is installed.
         if full.contains("/claude/") || full.hasSuffix("/claude") { return "claude" }
         return URL(fileURLWithPath: full).lastPathComponent

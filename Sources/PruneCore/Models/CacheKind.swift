@@ -7,7 +7,7 @@ public enum CacheKind: String, CaseIterable, Sendable {
 
     public var name: String {
         switch self {
-        case .apps: "Cache app"
+        case .apps: tr("App caches", "Cache app")
         case .gradle: "Gradle"
         case .pnpm: "pnpm"
         case .npm: "npm"

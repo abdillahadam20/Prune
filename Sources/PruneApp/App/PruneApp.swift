@@ -8,6 +8,9 @@ struct PruneApp: App {
     init() {
         // Under `swift run` there is no app bundle, and macOS then denies full screen and the Dock icon.
         NSApplication.shared.setActivationPolicy(.regular)
+        if Bundle.main.bundleIdentifier == nil, let icon = NSImage(contentsOfFile: "packaging/Prune.icns") {
+            NSApplication.shared.applicationIconImage = icon
+        }
         // The design is light only, so menus and dialogs must not follow a dark system theme either.
         NSApplication.shared.appearance = NSAppearance(named: .aqua)
     }
