@@ -20,4 +20,4 @@ You can expect a first reply within 7 days. Once a fix is released, you will be 
 
 ## Supported versions
 
-Prune has not had a release yet. Once it does, only the latest release receives security fixes.
+Only the latest release receives security fixes.
