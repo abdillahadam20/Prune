@@ -242,8 +242,8 @@
     "analytics": "Visitor statistics"
   },
   "analytics": {
-    "label": "Visitor statistics",
-    "text": "May this website count your visit with Google Analytics? It sets cookies. The Prune app itself never tracks you.",
+    "title": "May we use cookies?",
+    "text": "Google Analytics uses them to count visits to this website. The Prune app itself never tracks you.",
     "yes": "Allow",
     "no": "No thanks"
   }
