@@ -31,10 +31,10 @@ Prune/
 │   ├── prune/
 │   │   └── main.swift         perintah terminal
 │   └── PruneApp/
-│       ├── App/               titik masuk, AppState, RootView (sidebar + panel Rencana)
+│       ├── App/               titik masuk, AppState, RootView (menu di atas + bar Rencana di bawah)
 │       ├── DesignSystem/      warna, huruf, komponen yang dipakai berulang
 │       └── Features/          satu folder per layar
-│           ├── Overview/      Ringkasan
+│           ├── Overview/      Beranda
 │           ├── Work/          Pekerjaan dan detailnya
 │           ├── Clean/         Bersihkan
 │           ├── Optimize/      Optimalkan
@@ -92,7 +92,7 @@ Kerjakan satu fitur dari bawah ke atas, dan jangan lanjut ke langkah berikutnya 
 |---|---|---|
 | 1 | Pemindai worktree dan status digabung | Ini alasan utama Prune dibuat |
 | 2 | Memori, swap, disk | Mudah dan langsung terlihat hasilnya |
-| 3 | Kerangka tampilan: sidebar, Ringkasan, Pekerjaan | Data dari langkah 1 dan 2 mulai terlihat |
+| 3 | Kerangka tampilan: menu, Beranda, Pekerjaan | Data dari langkah 1 dan 2 mulai terlihat |
 | 4 | Ukuran folder dan file sementara, layar Bersihkan | Butuh pemindaian di latar |
 | 5 | Rencana dan aksi hapus worktree dan cache | Bagian berisiko, dikerjakan setelah semua bacaan terbukti benar |
 | 6 | Optimalkan: app menganggur | Daftar app saat login tidak bisa dibaca app lain, jadi Prune hanya membuka Pengaturan Sistem |

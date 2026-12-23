@@ -36,7 +36,7 @@ Everything runs on your Mac. No account, no server, no telemetry. Once a day Pru
 - **Disk map:** the hidden folders in your home folder by size, and which of them can be cleaned.
 - **Plan:** everything you tick collects in one place and runs only after you confirm.
 
-The interface is in English and Indonesian. It follows your macOS language, and you can switch at the bottom of the sidebar.
+The interface is in English and Indonesian. It follows your macOS language, and you can switch in the settings at the top right.
 
 ## Safety rules
 

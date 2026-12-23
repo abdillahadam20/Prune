@@ -298,7 +298,7 @@ final class AppState {
     private(set) var scannedAt: Date?
     private(set) var scanStep: ScanStep?
 
-    /// The user asked for a full scan; the Overview shows it step by step.
+    /// The user asked for a full scan; Home shows it step by step.
     private(set) var isScanningSystem = false
 
     /// Everything Prune can look at, in one go. Only reads.
@@ -381,7 +381,7 @@ final class AppState {
 
     func dismissResults() { planResults = nil }
 
-    /// Quits apps and deletes for good. Only the confirmation in PlanPanel calls this.
+    /// Quits apps and deletes for good. Only the confirmation in PlanBar calls this.
     /// `way` is for work that is not finished. The rest has only one way to go.
     func runPlan(_ way: Remover.Way) async {
         guard !isRunningPlan, !isScanningWork, !isLoadingPullRequests else { return }
