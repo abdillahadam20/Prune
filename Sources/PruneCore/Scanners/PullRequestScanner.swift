@@ -40,7 +40,7 @@ public enum PullRequestScanner {
     }
 
     private static let ownQuery = """
-        query { viewer { open: pullRequests(states: OPEN, first: 50, orderBy: {field: UPDATED_AT, direction: DESC}) { nodes { ...F } } merged: pullRequests(states: MERGED, first: 20, orderBy: {field: UPDATED_AT, direction: DESC}) { nodes { ...F } } } } fragment F on PullRequest { number title url isDraft reviewDecision mergeable updatedAt mergedAt repository { name } commits(last: 1) { nodes { commit { statusCheckRollup { state } } } } }
+        query { viewer { open: pullRequests(states: OPEN, first: 50, orderBy: {field: UPDATED_AT, direction: DESC}) { nodes { ...F commits(last: 1) { nodes { commit { statusCheckRollup { state } } } } } } merged: pullRequests(states: MERGED, first: 100, orderBy: {field: UPDATED_AT, direction: DESC}) { nodes { ...F } } } } fragment F on PullRequest { number title url isDraft reviewDecision mergeable updatedAt mergedAt repository { name } }
         """
 
     /// The user's own pull requests in every project, newest first. Nil when no account could answer.
@@ -174,7 +174,8 @@ public enum PullRequestScanner {
             var updatedAt: String
             var mergedAt: String?
             var repository: Repository
-            var commits: Commits
+            /// Asked for open ones only, because reading checks is slow.
+            var commits: Commits?
         }
 
         // A project behind a company sign-in comes back as null: the rest of the list still counts.
@@ -206,7 +207,7 @@ public enum PullRequestScanner {
 
     /// Stage for an open one, first match wins.
     private static func stage(of request: OwnAnswer.Request) -> (OwnPullRequest.Stage, OwnPullRequest.Trouble?) {
-        let checks = request.commits.nodes.last?.commit.statusCheckRollup?.state
+        let checks = request.commits?.nodes.last?.commit.statusCheckRollup?.state
         if request.isDraft { return (.draft, nil) }
         if request.mergeable == "CONFLICTING" { return (.needsYou, .conflict) }
         if checks == "FAILURE" || checks == "ERROR" { return (.needsYou, .failedChecks) }

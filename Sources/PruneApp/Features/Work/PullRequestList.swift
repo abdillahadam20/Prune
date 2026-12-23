@@ -5,10 +5,8 @@ import SwiftUI
 /// The user's own pull requests, at the top of the Work screen while GitHub is asked.
 struct PullRequestList: View {
     @Environment(AppState.self) private var state
-    @State private var showsAllMerged = false
-
-    /// Merged ones are only a reminder, so a busy week must not push the open tasks off the screen.
-    private static let mergedShown = 3
+    /// Merged ones are only a reminder, so they stay folded: a busy week must not push the open tasks off the screen.
+    @State private var showsMerged = false
 
     var body: some View {
         if state.showsPullRequests {
@@ -34,20 +32,49 @@ struct PullRequestList: View {
                     .foregroundStyle(Theme.dim)
                     .padding(.vertical, 12)
             }
-            let merged = requests.filter { $0.stage == .merged }
-            let hidden = showsAllMerged ? 0 : max(0, merged.count - Self.mergedShown)
-            ForEach(ordered(requests).dropLast(hidden)) { request in
+            ForEach(ordered(requests)) { request in
                 row(request)
             }
-            if hidden > 0 {
-                Button { showsAllMerged = true } label: {
-                    Text(tr("Show \(hidden) more merged", "Tampilkan \(hidden) lagi yang sudah digabung"))
-                        .font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.brand)
-                        .padding(.vertical, 12).contentShape(Rectangle())
+            let merged = requests.filter { $0.stage == .merged }
+            if !merged.isEmpty {
+                mergedToggle(merged.count)
+                if showsMerged {
+                    ForEach(merged) { mergedRow($0) }
                 }
-                .buttonStyle(RowStyle())
             }
         }
+    }
+
+    private func mergedToggle(_ count: Int) -> some View {
+        Button { withAnimation(.easeOut(duration: 0.15)) { showsMerged.toggle() } } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold))
+                    .rotationEffect(.degrees(showsMerged ? 90 : 0)).frame(width: 12)
+                Text(tr("\(count) merged in the last 7 days", "\(count) sudah digabung dalam 7 hari terakhir"))
+                    .font(.system(size: 13.5, weight: .medium))
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(Theme.dim).padding(.vertical, 11).contentShape(Rectangle())
+        }
+        .buttonStyle(RowStyle())
+        .help(showsMerged ? tr("Hide them", "Sembunyikan") : tr("Show them", "Tampilkan"))
+        .accessibilityValue(showsMerged ? tr("Open", "Terbuka") : tr("Closed", "Tertutup"))
+    }
+
+    /// One line each: they are done, so nothing here needs a decision.
+    private func mergedRow(_ request: OwnPullRequest) -> some View {
+        Button { NSWorkspace.shared.open(request.url) } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.green).frame(width: 12)
+                Text(request.title).font(.system(size: 13)).foregroundStyle(Theme.ink).lineLimit(1)
+                Spacer(minLength: 12)
+                Text("\(request.project) #\(request.number), " + ago(request.date))
+                    .font(.system(size: 12)).foregroundStyle(Theme.dim).lineLimit(1).fixedSize()
+            }
+            .padding(.vertical, 6).contentShape(Rectangle())
+        }
+        .buttonStyle(RowStyle())
+        .help(request.title + "\n" + tr("Open on GitHub", "Buka di GitHub"))
     }
 
     private func row(_ request: OwnPullRequest) -> some View {
@@ -62,9 +89,9 @@ struct PullRequestList: View {
         .overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: 1) }
     }
 
-    /// In the order of the stages, newest first inside each.
+    /// The open ones, in the order of the stages, newest first inside each.
     private func ordered(_ requests: [OwnPullRequest]) -> [OwnPullRequest] {
-        OwnPullRequest.Stage.allCases.flatMap { stage in requests.filter { $0.stage == stage } }
+        OwnPullRequest.Stage.allCases.filter { $0 != .merged }.flatMap { stage in requests.filter { $0.stage == stage } }
     }
 
     private func reason(_ request: OwnPullRequest) -> String {
