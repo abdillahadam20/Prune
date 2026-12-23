@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Button } from '@/components/ui/button'
+import { macFile } from '@/data/downloads'
 
 const { t } = useI18n()
 const localePath = useLocalePath()
@@ -22,7 +23,7 @@ const step = 'py-[3px] text-muted-foreground marker:font-semibold marker:text-pr
           <li :class="step">{{ t('install.app.step3') }}</li>
         </ol>
         <Button as-child size="pill-lg" class="mt-auto">
-          <a class="text-primary-foreground no-underline" href="https://github.com/abdillahadam20/Prune/releases/latest/download/Prune.dmg">{{ t('install.app.download') }}</a>
+          <a class="text-primary-foreground no-underline" :href="macFile">{{ t('install.app.download') }}</a>
         </Button>
       </article>
 

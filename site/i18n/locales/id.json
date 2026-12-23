@@ -40,9 +40,24 @@
     "line1": "Mac kamu mulai penuh?",
     "line2": "Rapikan dengan Prune.",
     "sub": "Prune menemukan worktree git yang sudah selesai, cache, app yang menganggur, dan app yang tidak pernah kamu buka. Kamu yang pilih mana yang dibuang.",
-    "download": "Unduh untuk Mac",
     "guide": "Baca panduan",
-    "small": "Gratis dan open source, untuk macOS 14 atau lebih baru, Apple silicon dan Intel"
+    "small": "Gratis dan open source, untuk macOS 14 atau lebih baru"
+  },
+  "download": {
+    "mac": "Unduh untuk Mac",
+    "more": "Pilihan unduhan lain",
+    "macOnly": "Prune untuk Mac saja",
+    "getMac": "Ambil file Mac",
+    "silicon": "Mac dengan Apple silicon",
+    "intel": "Mac dengan Intel",
+    "oneFile": "Satu file untuk keduanya",
+    "homebrew": "Pasang dengan Homebrew",
+    "versions": "Semua versi",
+    "macName": "Mac",
+    "windows": "Windows",
+    "linux": "Linux",
+    "notYet": "Belum tersedia",
+    "notYetShort": "belum"
   },
   "demo": {
     "hint": "Coba: centang, hapus centang, jalankan rencana. Ini cuma demo, jadi tidak ada yang berubah di komputermu.",
@@ -177,7 +192,6 @@
   "get": {
     "title": "Saatnya beres-beres",
     "sub": "Gratis, open source, dalam bahasa Inggris dan Indonesia.",
-    "download": "Unduh untuk Mac",
     "source": "Lihat kodenya",
     "small": "macOS 14 atau lebih baru, Apple silicon dan Intel"
   },

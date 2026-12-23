@@ -6,7 +6,10 @@ const localePath = useLocalePath()
 
 const icon = useAsset('/img/prune-icon.svg')
 const guide = computed(() => localePath('/guide'))
-const download = computed(() => ({ path: localePath('/'), hash: '#download' }))
+
+// Windows and Linux wait, and say so in words, not only in a lighter colour.
+const waiting = ['windows', 'linux'] as const
+const mark = 'size-[15px] opacity-60'
 </script>
 
 <template>
@@ -21,15 +24,23 @@ const download = computed(() => ({ path: localePath('/'), hash: '#download' }))
       >
       <h1 class="text-[clamp(44px,7vw,92px)]">{{ t('hero.line1') }}<br>{{ t('hero.line2') }}</h1>
       <p class="mx-auto mt-5 max-w-[33em] text-[clamp(18px,1.7vw,21px)] text-balance text-muted-foreground">{{ t('hero.sub') }}</p>
-      <div class="mt-[34px] flex flex-wrap justify-center gap-3">
-        <Button as-child size="pill-lg">
-          <NuxtLink class="text-primary-foreground no-underline" :to="download">{{ t('hero.download') }}</NuxtLink>
-        </Button>
+      <div class="mt-[34px] flex flex-wrap items-center justify-center gap-3">
+        <DownloadButton />
         <Button as-child variant="secondary" size="pill-lg">
           <NuxtLink class="no-underline" :to="guide">{{ t('hero.guide') }}</NuxtLink>
         </Button>
       </div>
       <p class="mt-[18px] text-[14.5px] text-muted-foreground">{{ t('hero.small') }}</p>
+      <ul class="mt-3 flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 text-[13.5px] text-muted-foreground">
+        <li class="flex items-center gap-1.5">
+          <SystemMark system="mac" class="size-[15px] fill-current" />
+          {{ t('download.macName') }}
+        </li>
+        <li v-for="system in waiting" :key="system" class="flex items-center gap-1.5">
+          <SystemMark :system="system" :class="mark" />
+          <span>{{ t(`download.${system}`) }}, {{ t('download.notYetShort') }}</span>
+        </li>
+      </ul>
     </div>
 
     <HeroDemo />

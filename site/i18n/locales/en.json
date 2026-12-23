@@ -40,9 +40,24 @@
     "line1": "Your Mac grew wild.",
     "line2": "Prune it back.",
     "sub": "Prune finds finished git worktrees, caches, idle apps and apps you never open. You pick what goes.",
-    "download": "Download for Mac",
     "guide": "Read the guide",
-    "small": "Free and open source, for macOS 14 or later, Apple silicon and Intel"
+    "small": "Free and open source, for macOS 14 or later"
+  },
+  "download": {
+    "mac": "Download for Mac",
+    "more": "More download choices",
+    "macOnly": "Prune is for Mac only",
+    "getMac": "Get the Mac file",
+    "silicon": "Mac with Apple silicon",
+    "intel": "Mac with Intel",
+    "oneFile": "One file for both",
+    "homebrew": "Install with Homebrew",
+    "versions": "All versions",
+    "macName": "Mac",
+    "windows": "Windows",
+    "linux": "Linux",
+    "notYet": "Not available yet",
+    "notYetShort": "not yet"
   },
   "demo": {
     "hint": "Try it: tick, untick, run the plan. This is a demo, so nothing on your computer changes.",
@@ -177,7 +192,6 @@
   "get": {
     "title": "Make some room",
     "sub": "Free, open source, in English and Indonesian.",
-    "download": "Download for Mac",
     "source": "View the source",
     "small": "macOS 14 or later, Apple silicon and Intel"
   },

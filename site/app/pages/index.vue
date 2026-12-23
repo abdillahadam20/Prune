@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import { macFile } from '@/data/downloads'
+
 const { t } = useI18n()
 const url = usePageUrl()
-const download = 'https://github.com/abdillahadam20/Prune/releases/latest/download/Prune.dmg'
 
 usePageSeo({
   title: t('meta.title'),
@@ -18,7 +19,7 @@ useJsonLd(() => ({
   offers: { '@type': 'Offer', price: 0, priceCurrency: 'USD' },
   license: 'https://opensource.org/licenses/MIT',
   url: url.value,
-  downloadUrl: download,
+  downloadUrl: macFile,
 }))
 </script>
 

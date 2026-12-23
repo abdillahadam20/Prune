@@ -39,6 +39,13 @@ The address sits in two places, both environment variables:
 
 Do not write the address anywhere else.
 
+## The download button
+
+`app/data/downloads.ts` holds every system and its files. The button reads it, so
+a new system or a second file is added there only. The page is written for a Mac;
+after loading, the button looks at the browser and offers what fits. A file for
+Apple silicon and Intel is enough while one file runs on both.
+
 ## Add a guide page
 
 Create `content/en/guide/<name>.md` and `content/id/guide/<name>.md`. Both files
