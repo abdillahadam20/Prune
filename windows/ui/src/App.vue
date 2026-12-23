@@ -7,6 +7,7 @@ import DiskScreen from './screens/DiskScreen.vue'
 import GitScreen from './screens/GitScreen.vue'
 import OptimizeScreen from './screens/OptimizeScreen.vue'
 import OverviewScreen from './screens/OverviewScreen.vue'
+import UninstallScreen from './screens/UninstallScreen.vue'
 import WelcomeScreen from './screens/WelcomeScreen.vue'
 import WorkScreen from './screens/WorkScreen.vue'
 import { rescan, state, watchApps, watchUsage } from './state'
@@ -28,6 +29,7 @@ onMounted(() => {
       <WorkScreen v-else-if="state.section === 'work'" />
       <GitScreen v-else-if="state.section === 'git'" />
       <OptimizeScreen v-else-if="state.section === 'optimize'" />
+      <UninstallScreen v-else-if="state.section === 'uninstall'" />
       <DiskScreen v-else-if="state.section === 'disk'" />
       <CleanScreen v-else />
     </main>

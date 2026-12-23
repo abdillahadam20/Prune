@@ -1,13 +1,13 @@
 import { computed, reactive } from 'vue'
-import { openApps, readUsage, runPlan, scanClean, scanWork, type Cleanable, type OpenApp, type Outcome, type Reading, type Work, type WorkItem } from './api'
+import { openApps, readUsage, runPlan, scanClean, scanInstalled, scanWork, type Cleanable, type InstalledApp, type OpenApp, type Outcome, type Reading, type Work, type WorkItem } from './api'
 import { disk, measure } from './disk'
 import { tr } from './language'
 import { displayName } from './wording'
 
-export type Section = 'overview' | 'work' | 'git' | 'clean' | 'optimize' | 'disk'
+export type Section = 'overview' | 'work' | 'git' | 'clean' | 'optimize' | 'uninstall' | 'disk'
 
-/** One thing the plan can delete or close. For an app, `bytes` is memory. */
-export interface PlanItem { id: string; name: string; bytes: number; path: string; work: WorkItem | null; app?: OpenApp }
+/** One thing the plan can delete, close or uninstall. For an app, `bytes` is memory. */
+export interface PlanItem { id: string; name: string; bytes: number; path: string; work: WorkItem | null; app?: OpenApp; uninstall?: InstalledApp }
 export interface PlanResult { item: PlanItem; outcome: Outcome }
 
 export const state = reactive({
@@ -28,6 +28,12 @@ export const state = reactive({
   appsFailed: false,
   /** Runs of apps the user wants to close. Nothing is ticked for them. */
   ticked: new Set<string>(),
+  /** Null until the Uninstall screen was opened. */
+  installed: null as InstalledApp[] | null,
+  isScanningInstalled: false,
+  installedFailed: false,
+  /** Apps the user wants to uninstall. Nothing is ticked for them. */
+  uninstall: new Set<string>(),
   isRunningPlan: false,
   planFailed: false,
   results: null as PlanResult[] | null,
@@ -47,7 +53,10 @@ export const cleanItems = computed<PlanItem[]>(() => {
 })
 export const appItems = computed(() => (state.apps ?? []).filter((app) => !app.program && state.ticked.has(runOf(app)))
   .map((app): PlanItem => ({ id: `app:${app.pid}`, name: app.name, bytes: app.memory, path: '', work: null, app })))
-export const planItems = computed(() => [...cleanItems.value.filter((item) => !state.kept.has(item.id)), ...appItems.value])
+export const uninstallItems = computed(() => (state.installed ?? []).filter((app) => !app.blocker && state.uninstall.has(app.id)).map(uninstallItem))
+const uninstallItem = (app: InstalledApp): PlanItem => ({ id: `uninstall:${app.id}`, name: app.name, bytes: app.appBytes, path: '', work: null, uninstall: app })
+export const isDisk = (item: PlanItem) => !item.app && !item.uninstall
+export const planItems = computed(() => [...cleanItems.value.filter((item) => !state.kept.has(item.id)), ...appItems.value, ...uninstallItems.value])
 export const total = (items: PlanItem[]) => items.reduce((sum, item) => sum + item.bytes, 0)
 
 /** Windows gives pids out again, so the start belongs to it. */
@@ -57,6 +66,18 @@ export const isIdle = (app: OpenApp) => !app.program && app.idleSeconds >= IDLE_
 
 export function toggleApp(app: OpenApp) {
   if (!state.ticked.delete(runOf(app))) state.ticked.add(runOf(app))
+}
+
+export function toggleUninstall(app: InstalledApp) {
+  if (!state.uninstall.delete(app.id)) state.uninstall.add(app.id)
+}
+
+export async function refreshInstalled() {
+  if (state.isScanningInstalled || state.isRunningPlan) return
+  state.isScanningInstalled = true
+  state.installedFailed = false
+  try { state.installed = await scanInstalled() } catch { state.installedFailed = true }
+  state.isScanningInstalled = false
 }
 
 export function toggle(item: PlanItem) {
@@ -69,8 +90,8 @@ export async function runConfirmed(items: PlanItem[]) {
   state.isRunningPlan = true
   state.planFailed = false
   try {
-    const ran = await runPlan(items.filter((item) => item.work).map((item) => item.id), items.filter((item) => !item.work && !item.app).map((item) => item.id),
-      items.flatMap(({ app }) => app ? [{ pid: app.pid, startedAt: app.startedAt }] : []))
+    const ran = await runPlan(items.filter((item) => item.work).map((item) => item.id), items.filter((item) => !item.work && isDisk(item)).map((item) => item.id),
+      items.flatMap(({ app }) => app ? [{ pid: app.pid, startedAt: app.startedAt }] : []), items.flatMap(({ uninstall }) => uninstall ? [uninstall.id] : []))
     state.results = ran.flatMap(({ id, outcome }) => {
       const item = items.find((item) => item.id === id)
       return item ? [{ item, outcome }] : []
@@ -82,9 +103,11 @@ export async function runConfirmed(items: PlanItem[]) {
       state.cleanable.caches = state.cleanable.caches.filter((item) => !gone.has(item.id))
     }
     if (state.work) state.work.items = state.work.items.filter((item) => !gone.has(item.worktree.path))
+    if (state.installed) state.installed = state.installed.filter((app) => !gone.has(`uninstall:${app.id}`))
     if (state.apps) state.apps = state.apps.filter((app) => !gone.has(`app:${app.pid}`))
   } catch { state.planFailed = true }
   state.ticked.clear()
+  state.uninstall.clear()
   // Sizes on the map are old now.
   if (disk.folders) void measure()
   state.isRunningPlan = false

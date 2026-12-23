@@ -32,9 +32,9 @@ export interface DiskFolder { path: string; kind: DiskKind; parts: DiskPart[]; i
 export interface DiskContents { parts: DiskPart[]; isReadable: boolean }
 
 export type Reason = 'alreadyGone' | 'programsUnknown' | 'changedSinceScan' | 'inUseOrEmpty' | 'filesOpen' | 'gitRefused' | 'notPermitted'
-  | 'alreadyClosed' | 'offLimits' | 'programRunning' | 'notResponding' | 'stillOpen'
+  | 'alreadyClosed' | 'offLimits' | 'programRunning' | 'notResponding' | 'stillOpen' | 'stillRunning' | 'notRemoved' | 'notStarted'
 export type Outcome =
-  | { kind: 'done'; freed: number; note: { kind: 'branchKept' } | { kind: 'entriesKept'; count: number } | null }
+  | { kind: 'done'; freed: number; note: { kind: 'branchKept' } | { kind: 'entriesKept' | 'leftoversMoved' | 'leftoversKept'; count: number } | null }
   | { kind: 'skipped' | 'failed'; reason: Reason }
 export interface Ran { id: string; outcome: Outcome }
 
@@ -44,6 +44,19 @@ export interface OpenApp {
   /** False when it was not in front since Prune was opened. */
   wasUsed: boolean
   idleSeconds: number
+}
+
+export interface InstalledApp {
+  id: string; name: string; publisher: string | null
+  lastSign: number | null
+  evidence: 'opened' | 'dataChanged' | 'installed' | null
+  /** Folders in AppData that carry its name. */
+  leftovers: string[]
+  /** Zero when neither Windows nor its installer tells. */
+  appBytes: number
+  leftoverBytes: number
+  blocker: 'running' | 'noUninstaller' | null
+  isRare: boolean
 }
 
 export type RefKind = 'branch' | 'remote' | 'tag'
@@ -90,8 +103,11 @@ export const diskContents = (path: string) => ask<DiskContents>('read_disk_conte
 /** Null when Windows does not tell. */
 export const openApps = () => ask<OpenApp[] | null>('open_apps')
 export const openStartupList = () => ask<null>('open_startup_list')
-/** Deletes for good and closes apps. Only the plan calls this, after the question. */
-export const runPlan = (worktrees: string[], caches: string[], close: { pid: number; startedAt: number }[]) => ask<Ran[]>('run_plan', { worktrees, caches, close })
+export const scanInstalled = () => ask<InstalledApp[]>('scan_installed')
+export const openAppSettings = () => ask<null>('open_app_settings')
+/** Deletes for good, closes apps and starts uninstallers. Only the plan calls this, after the question. */
+export const runPlan = (worktrees: string[], caches: string[], close: { pid: number; startedAt: number }[], uninstall: string[]) =>
+  ask<Ran[]>('run_plan', { worktrees, caches, close, uninstall })
 
 /** Reads only. A project may be read only when the last scan found it. */
 export const gitHistory = (repo: string, limit?: number) => ask<GitHistory>('git_history', { repo, limit })

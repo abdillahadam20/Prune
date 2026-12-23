@@ -21,13 +21,13 @@ pub enum Outcome {
 /// What was kept on purpose, or could not be removed, although the rest worked.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase", tag = "kind")]
-pub enum Note { BranchKept, EntriesKept { count: usize } }
+pub enum Note { BranchKept, EntriesKept { count: usize }, LeftoversMoved { count: usize }, LeftoversKept { count: usize } }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Reason {
     AlreadyGone, ProgramsUnknown, ChangedSinceScan, InUseOrEmpty, FilesOpen, GitRefused, NotPermitted,
-    AlreadyClosed, OffLimits, ProgramRunning, NotResponding, StillOpen,
+    AlreadyClosed, OffLimits, ProgramRunning, NotResponding, StillOpen, StillRunning, NotRemoved, NotStarted,
 }
 
 /// Looks at the worktree again first: the scan the user saw may be minutes old.

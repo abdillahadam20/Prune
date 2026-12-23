@@ -57,6 +57,9 @@ const reasons: Record<Reason, () => string> = {
   offLimits: () => tr('Prune cannot do this', 'Tidak bisa dilakukan Prune'),
   programRunning: () => tr('A program is running in it, so it stays open', 'Ada program berjalan di dalamnya, jadi tidak ditutup'),
   notResponding: () => tr('The app cannot be asked to close', 'App-nya tidak bisa diminta menutup'),
+  stillRunning: () => tr('Still running. Close it first, then try again', 'Masih berjalan. Tutup dulu, lalu coba lagi'),
+  notRemoved: () => tr('Its uninstaller ended without removing it, so nothing else was touched', 'Uninstaller-nya selesai tanpa menghapus app ini, jadi yang lain tidak disentuh'),
+  notStarted: () => tr('Its uninstaller did not start', 'Uninstaller-nya tidak bisa dijalankan'),
   stillOpen: () => tr('Still open, it may be waiting for your answer', 'Masih terbuka, mungkin menunggu jawaban kamu'),
 }
 
@@ -64,5 +67,8 @@ export function remark(outcome: Outcome): string | null {
   if (outcome.kind !== 'done') return reasons[outcome.reason]()
   if (!outcome.note) return null
   if (outcome.note.kind === 'branchKept') return tr('Git kept the branch', 'Branch-nya disimpan oleh git')
-  return counted(outcome.note.count, 'item', 'item') + tr(' still in use, kept', ' masih dipakai, tidak dihapus')
+  const { kind, count } = outcome.note
+  if (kind === 'leftoversMoved') return tr('Its leftover files are in the Recycle Bin', 'Sisa filenya ada di Recycle Bin')
+  if (kind === 'leftoversKept') return counted(count, 'leftover folder', 'folder sisa') + tr(' could not be moved', ' tidak bisa dipindahkan')
+  return counted(count, 'item', 'item') + tr(' still in use, kept', ' masih dipakai, tidak dihapus')
 }

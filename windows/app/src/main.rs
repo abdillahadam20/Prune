@@ -4,12 +4,14 @@
 mod disk;
 mod git;
 mod git_write;
+mod installed;
 mod optimize;
 
 use prune_core::caches::{self, Places};
 use prune_core::cleaner::{self, Outcome};
 use prune_core::folder_size::FolderSize;
-use prune_core::{apps, health, paths, processes, usage, work};
+use prune_core::{apps, disk_map, health, paths, processes, uninstaller, usage, work};
+use installed::Installed;
 use optimize::{Activity, AppRun};
 use serde::Serialize;
 use std::path::PathBuf;
@@ -89,18 +91,25 @@ async fn scan_clean(scanned: State<'_, Scanned>) -> Result<Cleanable, String> {
     }).await.map_err(|error| error.to_string())
 }
 
-/// Closes apps and deletes. Called only from the plan, after the user confirmed.
+/// Closes apps, starts uninstallers and deletes. Called only from the plan, after the user confirmed.
 #[tauri::command]
-async fn run_plan(worktrees: Vec<PathBuf>, caches: Vec<String>, close: Vec<AppRun>, scanned: State<'_, Scanned>, activity: State<'_, Arc<Activity>>) -> Result<Vec<Ran>, String> {
+async fn run_plan(
+    worktrees: Vec<PathBuf>, caches: Vec<String>, close: Vec<AppRun>, uninstall: Vec<String>,
+    scanned: State<'_, Scanned>, activity: State<'_, Arc<Activity>>, installed: State<'_, Installed>,
+) -> Result<Vec<Ran>, String> {
     let items = scanned.0.lock().map_err(|error| error.to_string())?.items.clone();
     let places = Places::of_this_user().ok_or("no home folder")?;
     let close: Vec<_> = close.iter().filter_map(|run| activity.find(run)).collect();
+    let uninstall: Vec<_> = uninstall.iter().filter_map(|id| installed.find(id)).collect();
+    let app_places = disk_map::Places::of_this_user().ok_or("no home folder")?;
     spawn_blocking(move || {
         // Together, because one app may sit waiting for an answer from the user. Before the caches, which skip open apps.
         let mut results: Vec<Ran> = std::thread::scope(|scope| {
             let closing: Vec<_> = close.iter().map(|app| (app, scope.spawn(|| apps::close(app, Duration::from_secs(20))))).collect();
             closing.into_iter().filter_map(|(app, outcome)| Some(Ran { id: format!("app:{}", app.pid), outcome: outcome.join().ok()? })).collect()
         });
+        // One at a time, because each shows a window with questions.
+        for app in uninstall { results.push(Ran { id: format!("uninstall:{}", app.id), outcome: uninstaller::uninstall(&app, &app_places) }) }
         for path in worktrees {
             let Some(item) = items.iter().find(|item| paths::key(&item.worktree.path) == paths::key(&path)) else { continue };
             results.push(Ran { id: path.to_string_lossy().into_owned(), outcome: cleaner::remove_worktree(item) });
@@ -118,8 +127,9 @@ fn main() {
         .manage(Scanned::default())
         .manage(Activity::watch())
         .manage(disk::Listed::default())
+        .manage(Installed::default())
         .invoke_handler(tauri::generate_handler![
-            read_usage, scan_work, scan_clean, run_plan, optimize::open_apps, optimize::open_startup_list,
+            read_usage, scan_work, scan_clean, run_plan, optimize::open_apps, optimize::open_startup_list, installed::scan_installed, installed::open_app_settings,
             disk::read_disk_map, disk::read_disk_contents,
             git::git_history, git::git_commit, git::git_commit_diff, git::git_working_copy, git::git_file_diff, git::git_branches,
             git_write::git_commit_files, git_write::git_push, git_write::git_update, git_write::git_switch, git_write::git_create_branch,

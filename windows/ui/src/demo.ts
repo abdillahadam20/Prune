@@ -1,6 +1,6 @@
 import type {
   Category, Cleanable, CommitDetails, CommitFile, DiffLine, DiskContents, DiskFolder, DiskPart, GitBranch, GitCommit, GitCopy,
-  GitHistory, GitOutcome, GitRef, GraphRow, OpenApp, Ran, Reading, State, Work, WorkItem,
+  GitHistory, GitOutcome, GitRef, GraphRow, InstalledApp, OpenApp, Ran, Reading, State, Work, WorkItem,
 } from './api'
 
 const GB = 1_000_000_000
@@ -50,8 +50,19 @@ const apps = [
   open(14, 'Windows Terminal', 0.8, 12, { program: 'node' }), open(15, 'Slack', 0.62, 41), open(16, 'Spotify', 0.38, 185, { wasUsed: false }), open(17, 'Microsoft Word', 0.29, 8),
 ]
 
+const program = (name: string, appBytes: number, leftoverBytes: number, days: number, evidence: InstalledApp['evidence'], blocker: InstalledApp['blocker'] = null): InstalledApp => ({
+  id: `pc64:${name}`, name, publisher: null, lastSign: evidence && Date.now() / 1000 - days * day, evidence, leftovers: leftoverBytes ? [`C:\\Users\\dina\\AppData\\Roaming\\${name}`] : [],
+  appBytes: appBytes * GB, leftoverBytes: leftoverBytes * GB, blocker, isRare: days > 90 && !!evidence && blocker !== 'running',
+})
+const installed = [
+  program('Android Studio', 3.4, 1.1, 212, 'opened'), program('Blender', 1.3, 0.2, 154, 'opened'), program('OBS Studio', 0.5, 0.1, 131, 'dataChanged'), program('Google Chrome', 0.8, 0, 0, 'opened', 'running'),
+  program('Visual Studio Code', 0.5, 0.6, 1, 'opened'), program('VLC media player', 0.2, 0, 20, 'installed'), program('Printer tools', 0.09, 0, 0, null, 'noUninstaller'), program('Small tool', 0, 0, 40, 'installed'),
+]
+
 /** Deletes nothing: it only answers what the core would say. */
-const run = ({ worktrees, caches, close }: { worktrees: string[]; caches: string[]; close: { pid: number }[] }): Ran[] => [
+const run = ({ worktrees, caches, close, uninstall }: { worktrees: string[]; caches: string[]; close: { pid: number }[]; uninstall: string[] }): Ran[] => [
+  ...installed.filter((app) => uninstall.includes(app.id)).map((app): Ran => ({ id: `uninstall:${app.id}`, outcome: app.name === 'Blender'
+    ? { kind: 'skipped', reason: 'notRemoved' } : { kind: 'done', freed: app.appBytes, note: app.leftovers.length ? { kind: 'leftoversMoved', count: 1 } : null } })),
   ...apps.filter((app) => close.some(({ pid }) => pid === app.pid)).map((app): Ran => app.name === 'Microsoft Word'
     ? { id: `app:${app.pid}`, outcome: { kind: 'skipped', reason: 'stillOpen' } }
     : { id: `app:${app.pid}`, outcome: { kind: 'done', freed: app.memory, note: null } }),
@@ -301,6 +312,6 @@ export const answers: Record<string, unknown> = {
   git_push: gitDone((copy) => { copy.ahead = 0; copy.isPublished = true }), git_update: gitDone((copy) => { copy.behind = 0 }),
   git_switch: gitDone((copy, { branch }) => { copy.branch = branch }), git_create_branch: gitDone((copy, { text }) => { copy.branch = text.trim().toLowerCase().replaceAll(' ', '-').replace(/[^a-z0-9/-]/g, '') }),
   git_open_request: null,
-  open_apps: apps, open_startup_list: null,
+  open_apps: apps, open_startup_list: null, scan_installed: installed, open_app_settings: null,
   git_working_copy: gitWorkingCopy, git_file_diff: gitFileDiff, git_branches: ({ repo }: { repo: string }) => branchLists[repo] ?? [],
 }

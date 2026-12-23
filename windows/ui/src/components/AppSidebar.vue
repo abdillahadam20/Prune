@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { GitBranch, GitGraph, Grid2x2, House, MemoryStick, Trash2 } from 'lucide-vue-next'
+import { GitBranch, GitGraph, Grid2x2, House, MemoryStick, PackageX, Trash2 } from 'lucide-vue-next'
 import { computed } from 'vue'
 import { git, gitRepos, openGit } from '../git'
 import { gigabytes, memory, tr } from '../language'
-import { cleanItems, openWork, refreshApps, state, total, type Section } from '../state'
+import { cleanItems, openWork, refreshApps, refreshInstalled, state, total, type Section } from '../state'
 import LanguageSwitch from './LanguageSwitch.vue'
 import PruneMark from './PruneMark.vue'
 
@@ -14,6 +14,7 @@ const rows = computed(() => [
   { id: 'git' as Section, icon: GitGraph, title: 'Git', detail: '' },
   { id: 'clean' as Section, icon: Trash2, title: tr('Clean', 'Bersihkan'), detail: cleanItems.value.length ? gigabytes(total(cleanItems.value)) : '' },
   { id: 'optimize' as Section, icon: MemoryStick, title: tr('Optimize', 'Optimalkan'), detail: '' },
+  { id: 'uninstall' as Section, icon: PackageX, title: 'Uninstall', detail: '' },
   { id: 'disk' as Section, icon: Grid2x2, title: tr('Disk map', 'Jelajah disk'), detail: '' },
 ].filter((row) => row.id !== 'git' || state.section === 'git' || gitRepos.value.length > 0))
 
@@ -37,6 +38,7 @@ function go(section: Section) {
     if (first) openGit(first)
   }
   if (section === 'optimize') void refreshApps()
+  if (section === 'uninstall') void refreshInstalled()
   state.section = section
 }
 </script>
