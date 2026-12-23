@@ -165,7 +165,7 @@
     },
     "local": {
       "title": "It never leaves your Mac",
-      "text": "There is no account, no server and no tracking. Once a day Prune asks GitHub for a new version, and you can turn that off. Otherwise it goes online only when you ask: to push or get updates in Git, to update itself, or to show pull requests, which stays off until you turn it on. The source is open so you can check.",
+      "text": "The app has no account, no server and no tracking. Once a day Prune asks GitHub for a new version, and you can turn that off. Otherwise it goes online only when you ask: to push or get updates in Git, to update itself, or to show pull requests, which stays off until you turn it on. The source is open so you can check.",
       "picture": "Everything happens here"
     }
   },
@@ -238,6 +238,13 @@
     "license": "Prune is released under the MIT license.",
     "guide": "Guide",
     "source": "Source code",
-    "report": "Report a problem"
+    "report": "Report a problem",
+    "analytics": "Visitor statistics"
+  },
+  "analytics": {
+    "label": "Visitor statistics",
+    "text": "May this website count your visit with Google Analytics? It sets cookies. The Prune app itself never tracks you.",
+    "yes": "Allow",
+    "no": "No thanks"
   }
 }

@@ -15,4 +15,5 @@ useRouter().beforeResolve(async (to, from) => {
   <NuxtLayout>
     <NuxtPage />
   </NuxtLayout>
+  <AnalyticsQuestion />
 </template>

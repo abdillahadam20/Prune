@@ -45,6 +45,12 @@ Vercel builds the site from `main`. The project's root directory is `site`; the
 rest is in `vercel.json`, which also fixes the pnpm version. Every page is a static
 file, so there is no server to run.
 
+## Visitor statistics
+
+Google Analytics runs only when `NUXT_PUBLIC_GTAG_ID` is set at build time, and only
+for visitors who press Allow. Before that nothing is loaded from Google. A click on
+a download is the event `download_app`. The footer opens the question again.
+
 ## The download button
 
 `app/data/downloads.ts` holds every system and its files. The button reads it, so
