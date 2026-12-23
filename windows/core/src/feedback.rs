@@ -23,7 +23,13 @@ impl Kind {
 }
 
 #[derive(Debug, Deserialize)]
-pub struct Note { pub kind: Kind, pub text: String, pub email: String }
+pub struct Note {
+    pub kind: Kind,
+    pub text: String,
+    pub email: String,
+    /// One to five, or None when the user gave none.
+    pub stars: Option<u8>,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -54,7 +60,8 @@ pub fn send(note: &Note, version: &str) -> Sent {
 fn read(answer: &str) -> Sent { if answer.trim() == format!("200 {FORM}") { Sent::Sent } else { Sent::Refused } }
 
 fn body(note: &Note, version: &str) -> String {
-    [("1925272755", note.kind.answer()), ("1291145846", note.text.trim()), ("1269211061", "Windows"), ("1534132355", version), ("9136434", note.email.trim())]
+    let stars = note.stars.filter(|stars| (1..=5).contains(stars)).map(|stars| stars.to_string()).unwrap_or_default();
+    [("1925272755", note.kind.answer()), ("1291145846", note.text.trim()), ("1269211061", "Windows"), ("1534132355", version), ("9136434", note.email.trim()), ("595691737", &stars)]
         .iter()
         .filter(|(_, value)| !value.is_empty())
         .map(|(question, value)| format!("entry.{question}={}", encoded(value)))
@@ -75,10 +82,14 @@ mod tests {
 
     #[test]
     fn writes_the_note_as_the_form_expects_it() {
-        let mut note = Note { kind: Kind::Idea, text: "  a+b & c=d\né ".into(), email: String::new() };
+        let mut note = Note { kind: Kind::Idea, text: "  a+b & c=d\né ".into(), email: String::new(), stars: None };
         assert_eq!(body(&note, "0.1.1"), "entry.1925272755=An%20idea%20%2F%20Ide%20atau%20saran&entry.1291145846=a%2Bb%20%26%20c%3Dd%0A%C3%A9&entry.1269211061=Windows&entry.1534132355=0.1.1");
         note.email = "dina@example.com".into();
-        assert!(body(&note, "0.1.1").ends_with("&entry.9136434=dina%40example.com"));
+        note.stars = Some(4);
+        assert!(body(&note, "0.1.1").ends_with("&entry.9136434=dina%40example.com&entry.595691737=4"));
+        // The form knows five stars at most.
+        note.stars = Some(9);
+        assert!(!body(&note, "0.1.1").contains("595691737"));
     }
 
     #[test]

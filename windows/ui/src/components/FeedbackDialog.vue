@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { Check, MessageSquare } from 'lucide-vue-next'
+import { Check, MessageSquare, Star } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import { openFeedback, sendFeedback, type FeedbackKind } from '../api'
 import { feedback } from '../feedback'
-import { language, tr } from '../language'
+import { counted, language, tr } from '../language'
 import AskDialog from './AskDialog.vue'
 
 const emit = defineEmits<{ close: [] }>()
@@ -19,8 +19,8 @@ const field = 'block w-full rounded-lg border border-line bg-white px-[11px] py-
 async function send() {
   if (!feedback.kind) return
   step.value = 'sending'
-  try { step.value = await sendFeedback({ kind: feedback.kind, text: feedback.text, email: feedback.email }) } catch { step.value = 'offline' }
-  if (step.value === 'sent') Object.assign(feedback, { kind: null, text: '', email: '' })
+  try { step.value = await sendFeedback({ kind: feedback.kind, text: feedback.text, email: feedback.email, stars: feedback.stars }) } catch { step.value = 'offline' }
+  if (step.value === 'sent') Object.assign(feedback, { kind: null, text: '', email: '', stars: null })
 }
 </script>
 
@@ -34,6 +34,13 @@ async function send() {
         <button v-for="kind in kinds" :key="kind.id" type="button" :aria-pressed="feedback.kind === kind.id" class="h-8 flex-1 rounded-lg text-[12.5px]" :class="feedback.kind === kind.id ? 'bg-brand font-semibold text-white' : 'bg-selected text-ink'" @click="feedback.kind = kind.id">{{ kind.name }}</button>
       </div>
       <textarea v-model="feedback.text" rows="5" maxlength="5000" :aria-label="tr('Tell us more', 'Ceritakan')" :placeholder="tr('Tell us more', 'Ceritakan')" :class="field" class="resize-none" />
+      <div class="flex items-center gap-0.5 text-[13px] text-ink">
+        <span class="mr-auto">{{ tr('Your rating (optional)', 'Nilai kamu (boleh kosong)') }}</span>
+        <!-- A second click on the same star takes the rating back. -->
+        <button v-for="star in 5" :key="star" type="button" :aria-label="counted(star, 'star', 'bintang')" :aria-pressed="feedback.stars === star" class="grid size-7 place-items-center" :class="star <= (feedback.stars ?? 0) ? 'text-brand' : 'text-faint'" @click="feedback.stars = feedback.stars === star ? null : star">
+          <Star :size="18" :fill="star <= (feedback.stars ?? 0) ? 'currentColor' : 'none'" />
+        </button>
+      </div>
       <input v-model="feedback.email" type="email" maxlength="200" :aria-label="tr('Email, if you want a reply', 'Email, kalau mau dibalas')" :placeholder="tr('Email, if you want a reply', 'Email, kalau mau dibalas')" :class="field" />
       <div v-if="step === 'offline' || step === 'refused'" role="alert" class="text-[12.5px]">
         <p class="text-amber">{{ step === 'offline' ? tr('Not sent: no connection. Your text is still here.', 'Belum terkirim: tidak ada koneksi. Tulisanmu masih ada.') : tr('Not sent: the form did not accept it. Your text is still here.', 'Belum terkirim: formulirnya menolak. Tulisanmu masih ada.') }}</p>
