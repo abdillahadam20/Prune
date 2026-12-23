@@ -1,0 +1,9 @@
+//! What Prune for Windows knows and does, without any screen.
+//! Names and rules follow `Sources/PruneCore`, so a fix in one is easy to find in the other.
+
+pub mod folder_size;
+pub mod health;
+pub mod paths;
+pub mod shell;
+pub mod usage;
+pub mod work;

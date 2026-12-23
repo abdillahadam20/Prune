@@ -1,0 +1,69 @@
+//! Windows paths differ in case and in slashes without being different.
+
+use std::path::Path;
+
+/// For comparing only, never for opening: git writes `C:/Work`, Windows `C:\work`.
+pub fn key(path: &Path) -> String {
+    let text = path.to_string_lossy().replace('\\', "/");
+    let text = text.strip_prefix("//?/").unwrap_or(&text).trim_end_matches('/').to_string();
+    if cfg!(windows) { text.to_lowercase() } else { text }
+}
+
+/// True for the folder itself and everything in it.
+pub fn is_inside(path: &Path, folder: &Path) -> bool {
+    let (path, folder) = (key(path), key(folder));
+    path == folder || path.starts_with(&format!("{folder}/"))
+}
+
+/// Symlinks, junctions and anything else that leads somewhere else. Prune never goes through one.
+pub fn is_link(meta: &std::fs::Metadata) -> bool {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        const DIRECTORY: u32 = 0x10;
+        const REPARSE_POINT: u32 = 0x400;
+        // Files kept in the cloud are reparse points too, but they lead nowhere.
+        let is_reparse = meta.file_attributes() & REPARSE_POINT != 0;
+        meta.file_type().is_symlink() || (is_reparse && meta.file_attributes() & DIRECTORY != 0 && !is_cloud(meta))
+    }
+    #[cfg(not(windows))]
+    {
+        meta.file_type().is_symlink()
+    }
+}
+
+/// OneDrive and others: listed here, stored elsewhere. Opening one would download it.
+pub fn is_cloud(meta: &std::fs::Metadata) -> bool {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        const OFFLINE: u32 = 0x1000;
+        const RECALL_ON_OPEN: u32 = 0x4_0000;
+        const RECALL_ON_DATA_ACCESS: u32 = 0x40_0000;
+        meta.file_attributes() & (OFFLINE | RECALL_ON_OPEN | RECALL_ON_DATA_ACCESS) != 0
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = meta;
+        false
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_folder_is_not_inside_one_with_a_similar_name() {
+        assert!(is_inside(Path::new("/r/app/x"), Path::new("/r/app")));
+        assert!(is_inside(Path::new("/r/app/"), Path::new("/r/app")));
+        assert!(!is_inside(Path::new("/r/app-two"), Path::new("/r/app")));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn case_and_slashes_do_not_matter() {
+        assert!(is_inside(Path::new("C:/Work/App/x"), Path::new(r"c:\work\app")));
+        assert!(is_inside(Path::new(r"\\?\C:\Work\x"), Path::new("C:/work")));
+    }
+}
