@@ -15,3 +15,9 @@ design/figcraft/import.json
 
 # Claude Code: personal settings stay local
 .claude/settings.local.json
+
+# The website: packages, build output and the content cache
+site/node_modules/
+site/.nuxt/
+site/.output/
+site/.data/

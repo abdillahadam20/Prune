@@ -1,0 +1,31 @@
+{
+  "name": "prune-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "nuxt dev",
+    "generate": "nuxt generate",
+    "preview": "nuxt preview",
+    "typecheck": "nuxt typecheck",
+    "check": "node scripts/check.mjs"
+  },
+  "dependencies": {
+    "@lucide/vue": "^1.94.0",
+    "@nuxt/content": "3.17.1",
+    "@nuxtjs/i18n": "10.8.0",
+    "@nuxtjs/sitemap": "9.4.1",
+    "@vueuse/core": "^15.1.0",
+    "class-variance-authority": "^0.7.1",
+    "cn": "^0.5.2",
+    "nuxt": "4.7.1",
+    "reka-ui": "^2.12.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "shadcn-nuxt": "^2.9.0",
+    "tailwindcss": "^4.3.5",
+    "tw-animate-css": "^1.5.0",
+    "typescript": "^5.9.3",
+    "vue-tsc": "^3.1.4"
+  }
+}

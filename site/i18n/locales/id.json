@@ -1,0 +1,174 @@
+{
+  "meta": {
+    "title": "Prune: free Mac cleaner and git worktree manager",
+    "description": "A free, open source Mac app that finds finished git worktrees, caches, idle apps and apps you never open, and cleans them up after you confirm."
+  },
+  "nav": {
+    "screens": "Screens",
+    "safety": "Safety",
+    "questions": "Questions",
+    "guide": "Guide",
+    "github": "GitHub",
+    "download": "Download"
+  },
+  "lang": {
+    "current": "English",
+    "other": "Indonesia"
+  },
+  "hero": {
+    "line1": "Your Mac grew wild.",
+    "line2": "Prune it back.",
+    "sub": "Prune finds finished git worktrees, caches, idle apps and apps you never open. You pick what goes.",
+    "download": "Download for Mac",
+    "guide": "Read the guide",
+    "small": "Free and open source, for macOS 14 or later, Apple silicon and Intel"
+  },
+  "demo": {
+    "hint": "Try it: tick, untick, run the plan. This is a demo, so nothing on your computer changes.",
+    "plan": "Plan",
+    "result": "Result",
+    "ofDiskFreed": "of disk freed",
+    "deleted": "deleted",
+    "movedToTrash": "moved to the Trash",
+    "nothingSelected": "Nothing selected yet",
+    "plusTrash": ", plus {size} to the Trash",
+    "cannotUndoDisk": "Tasks and caches cannot be brought back.",
+    "cannotUndoTrash": "You can still put it back from the Trash.",
+    "delete": "Delete {size}…",
+    "deleteNow": "Delete now",
+    "uninstallNow": "Uninstall now",
+    "cleanUpNow": "Clean up now…",
+    "uninstallOne": "Uninstall 1 app…",
+    "nothingToRun": "Nothing to run",
+    "startOver": "Start over",
+    "cancel": "Cancel",
+    "items": {
+      "filters": { "label": "Search filters", "note": "Finished task, 0.4 GB" },
+      "invoice": { "label": "Invoice total", "note": "Finished task, 0.3 GB" },
+      "checkout": { "label": "Checkout", "note": "In progress, so it stays" },
+      "gradle": { "label": "Gradle", "note": "Cache, 0.7 GB" },
+      "caches": { "label": "App caches", "note": "Cache, 0.5 GB" },
+      "editor": { "label": "Old Video Editor", "note": "Unused app, 0.4 GB" }
+    }
+  },
+  "screens": {
+    "title": "See what is taking up room",
+    "tablist": "Prune's screens",
+    "tabAlt": "Prune's {tab} screen",
+    "tabs": {
+      "overview": {
+        "label": "Overview",
+        "text": "One score for how much room your Mac has left, and where the rest went."
+      },
+      "work": {
+        "label": "Work",
+        "text": "Every copy of a project your AI agents left open, sorted by what is merged, in progress, or still holding something you would lose."
+      },
+      "clean": {
+        "label": "Clean",
+        "text": "Finished tasks and caches that rebuild themselves. Caches of apps you have open are skipped."
+      },
+      "optimize": {
+        "label": "Optimize",
+        "text": "How full your memory is, how much spilled to the disk, and which open apps you can quit to get it back."
+      },
+      "uninstall": {
+        "label": "Uninstall",
+        "text": "Apps with no sign of use for three months, removed together with the files they leave behind."
+      }
+    }
+  },
+  "promises": {
+    "title": "It would rather leave something behind",
+    "asks": {
+      "title": "It asks before it cuts",
+      "text": "Scanning never changes anything. The button names what will happen, and a second step tells you what cannot be brought back.",
+      "dialogTitle": "Delete 1.9 GB?",
+      "dialogWhat": "2 finished tasks: Search filters, Invoice total.",
+      "dialogWarn": "Tasks and temporary files do not go to the Trash and cannot be brought back.",
+      "cancel": "Cancel",
+      "confirm": "Delete now"
+    },
+    "keeps": {
+      "title": "It keeps what exists only once",
+      "text": "A task stays if it has uncommitted files, commits that are not merged, a program running in it, or a local file such as .env that is nowhere else.",
+      "coupon": { "label": "Coupon codes", "note": "Local files not copied: .env" },
+      "checkout": { "label": "One page checkout", "note": "2 uncommitted files" },
+      "dark": { "label": "Dark mode", "note": "1 change not merged" }
+    },
+    "local": {
+      "title": "It never leaves your Mac",
+      "text": "There is no account, no server and no tracking. Prune goes online only when you ask: to push or get updates in Git, or to show pull requests, which stays off until you turn it on. The source is open so you can check.",
+      "picture": "Everything happens here"
+    }
+  },
+  "install": {
+    "title": "Two ways to install",
+    "app": {
+      "title": "Download the app",
+      "step1Before": "Open ",
+      "step1File": "Prune.dmg",
+      "step1After": ".",
+      "step2": "Drag Prune to Applications.",
+      "step3": "Open it, then allow it once in System Settings.",
+      "download": "Download Prune.dmg"
+    },
+    "brew": {
+      "title": "Use Homebrew",
+      "textBefore": "Paste this into your terminal. Later, ",
+      "code": "brew upgrade",
+      "textAfter": " updates Prune too.",
+      "copy": "Copy",
+      "copied": "Copied",
+      "copyBlocked": "Press ⌘C"
+    },
+    "small": {
+      "before": "For macOS 14 or later, on Apple silicon and Intel. macOS asks you to allow Prune the first time. ",
+      "link": "See how",
+      "after": "."
+    }
+  },
+  "faq": {
+    "title": "Questions",
+    "notDeveloper": {
+      "question": "I am not a developer. Is it useful for me?",
+      "answer": "Yes. Every screen works without git. Work lists the folders in Desktop, Documents and Downloads that you changed in the last 30 days, with their size and latest files. You can also choose other folders, on an external disk for example. Prune only shows them. It never deletes them."
+    },
+    "finished": {
+      "question": "What is a finished task?",
+      "answer": "AI coding agents often work in a separate copy of your project, called a git worktree. Once its changes are merged into the main version, the copy only takes up space. Prune calls that a finished task."
+    },
+    "undo": {
+      "question": "Can I undo a clean-up?",
+      "answer": "Uninstalled apps go to the Trash, so you can put them back. Finished tasks and caches are deleted for good. The work itself is safe in your main version, and caches are built again when needed."
+    },
+    "warning": {
+      "question": "Why does macOS warn me the first time?",
+      "answerBefore": "Prune is not signed with a paid Apple developer account yet. You allow it once in System Settings. ",
+      "link": "The guide shows how",
+      "answerAfter": "."
+    },
+    "finishedYet": {
+      "question": "Is it finished?",
+      "answer": "No, it is young. Everything shown on this page works, but few people have tried it yet. Read the confirmation before you accept it."
+    }
+  },
+  "get": {
+    "title": "Make some room",
+    "sub": "Free, open source, in English and Indonesian.",
+    "download": "Download for Mac",
+    "source": "View the source",
+    "small": "macOS 14 or later, Apple silicon and Intel"
+  },
+  "error": {
+    "title": "This page is not here",
+    "description": "The address may have changed, or the page was never written. The guide and the start page are still where they were.",
+    "back": "Back to the start"
+  },
+  "footer": {
+    "license": "Prune is released under the MIT license.",
+    "guide": "Guide",
+    "source": "Source code",
+    "report": "Report a problem"
+  }
+}
