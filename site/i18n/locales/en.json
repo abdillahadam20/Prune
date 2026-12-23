@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Prune: free Mac cleaner and git worktree manager",
-    "description": "A free, open source Mac app that finds finished git worktrees, caches, idle apps and apps you never open, and cleans them up after you confirm.",
+    "description": "Free, open source Mac app that clears caches, finished git worktrees and unused apps. Nothing goes until you confirm.",
     "guideTitle": "Prune guide: {title}"
   },
   "nav": {
