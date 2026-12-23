@@ -10,6 +10,9 @@ struct AskDialog<Content: View>: View {
     /// Red, and Return does not press it: deleting takes a click.
     var isDestructive = false
     var isReady = true
+    var hasCancel = true
+    /// For an action that takes a moment and can fail: the caller shows how it went.
+    var staysOpen = false
     let onAction: () -> Void
     @ViewBuilder let content: Content
 
@@ -31,10 +34,12 @@ struct AskDialog<Content: View>: View {
                 .font(.system(size: 13.5)).foregroundStyle(Theme.dim)
                 .padding(.top, 8)
             HStack(spacing: 10) {
-                button(tr("Cancel", "Batal"), ink: Theme.ink, fill: Theme.selected) { dismiss() }
-                    .keyboardShortcut(.cancelAction)
+                if hasCancel {
+                    button(tr("Cancel", "Batal"), ink: Theme.ink, fill: Theme.selected) { dismiss() }
+                        .keyboardShortcut(.cancelAction)
+                }
                 button(action, ink: .white, fill: tone) {
-                    dismiss()
+                    if !staysOpen { dismiss() }
                     onAction()
                 }
                 .keyboardShortcut(isDestructive ? nil : .defaultAction)

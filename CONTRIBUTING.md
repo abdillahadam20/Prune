@@ -52,7 +52,7 @@ These keep Prune safe and simple. A PR that breaks one of them will not be merge
 - Test destructive code on a throwaway repo or folder, never on your real data.
 
 **Privacy**
-- No network requests, analytics or telemetry. Two exceptions: the opt-in GitHub check through the `gh` CLI, and `git fetch` or `git push` when the user clicks for them.
+- No network requests, analytics or telemetry. Exceptions: the opt-in GitHub check through the `gh` CLI, the check for a new version, feedback the user wrote and pressed Send for, and `git fetch` or `git push` when the user clicks for them.
 - No code that assumes a specific machine, user name, folder layout or account.
 
 **Structure**

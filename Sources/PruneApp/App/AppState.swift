@@ -190,6 +190,7 @@ final class AppState {
     }
 
     let updates = UpdateState()
+    var isGivingFeedback = false
 
     // MARK: Git
 

@@ -2,32 +2,124 @@ import AppKit
 import PruneCore
 import SwiftUI
 
-/// A page on the website that says where feedback goes. Prune itself sends nothing: it only opens the browser,
-/// with its version in the address so nobody has to look it up.
-enum Feedback {
-    @MainActor static func open(language: Language, version: String?) {
-        var page = URLComponents(string: "https://getprune.web.id" + (language == .indonesian ? "/id/feedback" : "/feedback"))!
-        page.queryItems = [URLQueryItem(name: "system", value: "Mac")] + (version.map { [URLQueryItem(name: "version", value: $0)] } ?? [])
-        NSWorkspace.shared.open(page.url!)
-    }
-}
-
 struct FeedbackRow: View {
     @Environment(AppState.self) private var state
+    /// Kept here, so closing the dialog by accident loses nothing.
+    @State private var note = FeedbackNote()
 
     var body: some View {
-        Button { Feedback.open(language: state.language, version: state.updates.version) } label: {
+        Button { state.isGivingFeedback = true } label: {
             HStack(spacing: 7) {
                 Image(systemName: "bubble.left").font(.system(size: 12, weight: .medium)).frame(width: 14)
                 Text(tr("Send feedback", "Kirim masukan"))
                 Spacer(minLength: 4)
-                Image(systemName: "arrow.up.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.dim)
             }
             .font(.system(size: 12.5)).foregroundStyle(Theme.ink)
             .frame(height: 20)
             .contentShape(Rectangle())
         }
         .buttonStyle(RowStyle())
-        .help(tr("Opens a page in your browser. Prune sends nothing by itself.", "Membuka halaman di browser. Prune sendiri tidak mengirim apa pun."))
+        .sheet(isPresented: Bindable(state).isGivingFeedback) { FeedbackDialog(note: $note) }
+    }
+}
+
+struct FeedbackDialog: View {
+    enum Step: Equatable { case writing, sending, sent, failed(FeedbackSender.Problem) }
+
+    @Environment(AppState.self) private var state
+    @Binding var note: FeedbackNote
+    @State var step = Step.writing
+
+    var body: some View {
+        if step == .sent {
+            AskDialog(symbol: "checkmark", title: tr("Thank you", "Terima kasih"), action: tr("Done", "Selesai"), hasCancel: false, onAction: {}) {
+                Text(tr("Your note has arrived.", "Masukanmu sudah masuk."))
+            }
+        } else {
+            AskDialog(symbol: "bubble.left", title: tr("What should be better?", "Apa yang perlu diperbaiki?"),
+                      action: step == .sending ? tr("Sending…", "Mengirim…") : tr("Send", "Kirim"),
+                      isReady: note.isReady && step != .sending, staysOpen: true, onAction: send) { form }
+        }
+    }
+
+    private var form: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 6) {
+                ForEach(FeedbackNote.Kind.allCases, id: \.self) { kind in
+                    let selected = note.kind == kind
+                    Button { note.kind = kind } label: {
+                        Text(name(kind)).font(.system(size: 12.5, weight: selected ? .semibold : .regular))
+                            .foregroundStyle(selected ? .white : Theme.ink)
+                            .frame(maxWidth: .infinity).frame(height: 32)
+                            .background(selected ? Theme.brand : Theme.selected, in: RoundedRectangle(cornerRadius: 8))
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(RowStyle())
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                }
+            }
+            field(tr("Tell us more", "Ceritakan"), text: $note.text, lines: 5...9)
+            field(tr("Email, if you want a reply", "Email, kalau mau dibalas"), text: $note.email)
+            if case .failed(let problem) = step { failure(problem) }
+            Text(tr("Goes to a Google Form that only the people who make Prune can read, together with: \(extras). Leave out passwords and private file names.",
+                    "Masuk ke Google Form yang hanya bisa dibaca pembuat Prune, bersama: \(extras). Jangan tulis kata sandi atau nama file pribadi."))
+                .font(.system(size: 12)).fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.top, 6)
+        .disabled(step == .sending)
+    }
+
+    private var extras: String { state.updates.version.map { "Mac, Prune \($0)" } ?? "Mac" }
+
+    private func failure(_ problem: FeedbackSender.Problem) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(problem == .offline
+                ? tr("Not sent: no connection. Your text is still here.", "Belum terkirim: tidak ada koneksi. Tulisanmu masih ada.")
+                : tr("Not sent: the form did not accept it. Your text is still here.", "Belum terkirim: formulirnya menolak. Tulisanmu masih ada."))
+                .foregroundStyle(Theme.amber).fixedSize(horizontal: false, vertical: true)
+            Button(tr("Send it on the website instead", "Kirim lewat website saja")) { openPage() }
+                .buttonStyle(RowStyle()).fontWeight(.medium).foregroundStyle(Theme.brand)
+        }
+        .font(.system(size: 12.5))
+    }
+
+    private func name(_ kind: FeedbackNote.Kind) -> String {
+        switch kind {
+        case .broken: tr("Broken", "Ada yang rusak")
+        case .idea: tr("An idea", "Ide")
+        case .other: tr("Other", "Lainnya")
+        }
+    }
+
+    private func send() {
+        guard note.isReady, step != .sending else { return }
+        step = .sending
+        Task {
+            do throws(FeedbackSender.Problem) {
+                try await FeedbackSender.send(note, version: state.updates.version)
+                note = FeedbackNote()
+                step = .sent
+            } catch { step = .failed(error) }
+        }
+    }
+
+    private func openPage() {
+        var page = URLComponents(string: "https://getprune.web.id" + (state.language == .indonesian ? "/id/feedback" : "/feedback"))!
+        page.queryItems = [URLQueryItem(name: "system", value: "Mac")] + (state.updates.version.map { [URLQueryItem(name: "version", value: $0)] } ?? [])
+        NSWorkspace.shared.open(page.url!)
+    }
+
+    private func field(_ prompt: String, text: Binding<String>, lines: ClosedRange<Int> = 1...1) -> some View {
+        TextField("", text: text, axis: lines.upperBound > 1 ? .vertical : .horizontal)
+            .lineLimit(lines)
+            .textFieldStyle(.plain).font(.system(size: 13.5)).foregroundStyle(Theme.ink)
+            .accessibilityLabel(prompt)
+            // macOS draws its own hint as dark as typed text.
+            .background(alignment: .topLeading) {
+                if text.wrappedValue.isEmpty { Text(prompt).font(.system(size: 13.5)).foregroundStyle(Theme.faint).allowsHitTesting(false) }
+            }
+            .padding(.horizontal, 11).padding(.vertical, 9)
+            .background(.white, in: RoundedRectangle(cornerRadius: 8))
+            .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.line) }
     }
 }
