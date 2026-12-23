@@ -1,13 +1,11 @@
 //! Against real git, in folders made for the test.
 
+mod common;
+
+use common::Sandbox;
 use prune_core::folder_size::FolderSize;
 use prune_core::work::{inspect_repo, now, parse, scan, WorkCategory, WorkState};
 use std::path::{Path, PathBuf};
-#[cfg(windows)]
-use std::process::Command;
-
-mod common;
-use common::Sandbox;
 
 fn state(repo: &Path) -> (WorkState, WorkCategory) {
     let item = inspect_repo(repo, &[]).into_iter().find(|item| !item.worktree.is_main).unwrap();
@@ -99,6 +97,8 @@ fn counts_hard_links_once_and_only_frees_files_linked_nowhere_else() {
 #[cfg(windows)]
 #[test]
 fn does_not_go_through_a_junction() {
+    use std::process::Command;
+
     let sandbox = Sandbox::new();
     sandbox.write("real/big.txt", &"x".repeat(1_000_000));
     std::fs::create_dir_all(sandbox.0.join("box")).unwrap();

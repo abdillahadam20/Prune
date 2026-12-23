@@ -1,10 +1,11 @@
+//! A folder made for one test, with git kept quiet and local.
+
 #![allow(dead_code)]
 
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::atomic::{AtomicU32, Ordering};
 
-/// A folder of its own for each test, gone afterwards.
 pub struct Sandbox(pub PathBuf);
 
 impl Sandbox {
@@ -15,6 +16,8 @@ impl Sandbox {
         Sandbox(root)
     }
 
+    pub fn path(&self, folder: &str) -> PathBuf { self.0.join(folder) }
+
     pub fn write(&self, path: &str, text: &str) {
         let path = self.0.join(path);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -22,10 +25,19 @@ impl Sandbox {
     }
 
     pub fn git(&self, folder: &str, arguments: &[&str]) {
+        let output = self.run(folder, arguments);
+        assert!(output.status.success(), "{arguments:?}: {}", String::from_utf8_lossy(&output.stderr));
+    }
+
+    /// For a command that is expected to fail, such as a merge that stops on a conflict.
+    pub fn git_may_fail(&self, folder: &str, arguments: &[&str]) {
+        let _ = self.run(folder, arguments);
+    }
+
+    fn run(&self, folder: &str, arguments: &[&str]) -> std::process::Output {
         let identity = ["-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false",
                         "-c", "maintenance.auto=false", "-c", "gc.auto=0"];
-        let output = Command::new("git").args(identity).args(arguments).current_dir(self.0.join(folder)).output().unwrap();
-        assert!(output.status.success(), "{arguments:?}: {}", String::from_utf8_lossy(&output.stderr));
+        Command::new("git").args(identity).args(arguments).current_dir(self.0.join(folder)).output().unwrap()
     }
 
     /// A repo with one commit, and a worktree next to it on its own branch.

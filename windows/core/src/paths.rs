@@ -49,6 +49,11 @@ pub fn is_cloud(meta: &std::fs::Metadata) -> bool {
     }
 }
 
+/// The one full name of a folder. Windows also knows it by a short name such as "DINAPU~1", and through links.
+pub fn real(path: &Path) -> std::path::PathBuf {
+    std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

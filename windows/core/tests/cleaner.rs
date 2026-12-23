@@ -75,9 +75,11 @@ fn keeps_a_folder_a_program_works_in() {
     let (program, arguments): (_, &[&str]) = if cfg!(windows) { ("ping", &["-n", "30", "127.0.0.1"]) } else { ("sleep", &["30"]) };
     let mut running = std::process::Command::new(program).args(arguments).current_dir(sandbox.0.join("fix")).stdout(std::process::Stdio::null()).spawn().unwrap();
     std::thread::sleep(Duration::from_millis(500));
+    let seen = inspect_repo(&item.repo, &prune_core::processes::all().unwrap()).into_iter().find(|item| !item.worktree.is_main).unwrap().running_program;
     let outcome = remove_worktree(&item);
     running.kill().unwrap();
     running.wait().unwrap();
+    assert_eq!(seen.as_deref(), Some(program));
     assert_eq!(outcome, CHANGED);
     assert!(sandbox.0.join("fix/a.txt").exists());
 }

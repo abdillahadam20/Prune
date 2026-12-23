@@ -1,4 +1,4 @@
-use crate::paths::is_inside;
+use crate::paths::{is_inside, real};
 use std::path::{Path, PathBuf};
 use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
 
@@ -18,12 +18,12 @@ pub fn all() -> Option<Vec<RunningProcess>> {
     system.refresh_processes_specifics(ProcessesToUpdate::All, true, what);
     let own = std::process::id();
     let found: Vec<RunningProcess> = system.processes().values().filter(|process| process.pid().as_u32() != own).map(|process| {
-        let program = process.exe().filter(|path| !path.as_os_str().is_empty()).map(Path::to_path_buf);
+        let program = process.exe().filter(|path| !path.as_os_str().is_empty()).map(real);
         let name = process.name().to_string_lossy().to_lowercase();
         RunningProcess {
             name: name.strip_suffix(".exe").unwrap_or(&name).to_string(),
             program,
-            folder: process.cwd().filter(|path| path.parent().is_some()).map(Path::to_path_buf),
+            folder: process.cwd().filter(|path| path.parent().is_some()).map(real),
         }
     }).collect();
     (!found.is_empty()).then_some(found)
@@ -35,6 +35,7 @@ fn is_shell(name: &str) -> bool {
 
 /// The most telling program inside `folder`: Claude first, a bare shell last.
 pub fn main_in(folder: &Path, processes: &[RunningProcess]) -> Option<String> {
+    let folder = &real(folder);
     let inside: Vec<&String> = processes.iter()
         .filter(|process| process.folder.as_ref().is_some_and(|place| is_inside(place, folder)))
         .map(|process| &process.name).collect();
@@ -45,5 +46,6 @@ pub fn main_in(folder: &Path, processes: &[RunningProcess]) -> Option<String> {
 
 /// Anything that works in the folder or was started from it.
 pub fn is_busy(folder: &Path, processes: &[RunningProcess]) -> bool {
+    let folder = &real(folder);
     processes.iter().any(|process| [&process.folder, &process.program].into_iter().flatten().any(|place| is_inside(place, folder)))
 }
