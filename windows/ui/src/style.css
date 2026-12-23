@@ -1,0 +1,26 @@
+@import "tailwindcss";
+
+/* The colours of the Mac app, from Theme.swift. */
+@theme {
+  --color-ink: #2e3036;
+  --color-dim: #6f7177;
+  --color-faint: #a3a49f;
+  --color-line: #e7e6e1;
+  --color-rail: #f5f5f2;
+  --color-paper: #fafaf8;
+  --color-selected: #e6e5e0;
+  --color-track: #e0e0db;
+  --color-brand: #267a4c;
+  --color-green: #2e8b57;
+  --color-amber: #b9770e;
+  --color-red: #c4432b;
+  --color-blue: #2f6fde;
+  --color-violet: #7a5ad6;
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+}
+
+html, body, #app { height: 100%; }
+body { color: var(--color-ink); background: white; overflow: hidden; cursor: default; }
+button { cursor: pointer; }
+button:active { opacity: 0.6; }
+:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }

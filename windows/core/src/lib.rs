@@ -4,6 +4,7 @@
 pub mod folder_size;
 pub mod health;
 pub mod paths;
+pub mod repo_finder;
 pub mod shell;
 pub mod usage;
 pub mod work;

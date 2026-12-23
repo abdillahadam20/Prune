@@ -1,0 +1,46 @@
+import { Check, GitBranch, Lock } from 'lucide-vue-next'
+import type { Category, WorkItem } from './api'
+import { ago, counted, tr } from './language'
+
+export const folderName = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() ?? path
+
+/** "fix/invoice-total" reads as "Invoice total". */
+export function displayName(item: WorkItem) {
+  const words = (item.worktree.branch?.split('/').pop() ?? folderName(item.worktree.path)).replace(/[-_]/g, ' ')
+  return words.charAt(0).toUpperCase() + words.slice(1)
+}
+
+export const subtitle = (item: WorkItem) =>
+  folderName(item.repo) + (item.lastCommit ? tr(', last commit ', ', commit terakhir ') + ago(item.lastCommit) : '')
+
+export const groups: Record<Category, { title: () => string; icon: typeof Check; tint: string }> = {
+  active: { title: () => tr('In progress', 'Sedang dikerjakan'), icon: GitBranch, tint: 'text-blue bg-blue/12' },
+  done: { title: () => tr('Finished, safe to delete', 'Selesai, aman dihapus'), icon: Check, tint: 'text-green bg-green/12' },
+  needsCheck: { title: () => tr('Needs a look', 'Perlu dicek dulu'), icon: Lock, tint: 'text-amber bg-amber/12' },
+}
+
+export function reason(item: WorkItem): string {
+  const files = item.uncommittedFiles
+  const unsaved = files === null ? tr('changes cannot be read', 'perubahan tidak bisa dibaca')
+    : files > 0 ? counted(files, 'uncommitted file', 'file belum disimpan') : null
+  const isStale = item.category === 'needsCheck'
+  if (item.runningProgram) return tr('In use by ', 'Sedang dipakai ') + item.runningProgram
+  switch (item.state.kind) {
+    case 'missing': return tr('The folder is gone', 'Foldernya sudah tidak ada')
+    case 'main': return unsaved ?? tr('Everything is committed', 'Semua sudah di-commit')
+    case 'noCommits': return unsaved ?? tr('Just made, no changes yet', 'Baru dibuat, belum ada perubahan')
+    case 'detached': return isStale ? tr('Not on any branch, untouched for long', 'Tidak di branch mana pun, lama tidak disentuh') : tr('Not on any branch', 'Tidak di branch mana pun')
+    case 'merged': {
+      if (unsaved) return tr(`Merged, ${unsaved}`, `Sudah digabung, ${unsaved}`)
+      if (item.worktree.isLocked) return tr('Merged, but locked', 'Sudah digabung, tapi dikunci')
+      if (!item.localOnlyFiles) return tr('Merged, local files cannot be read', 'Sudah digabung, file lokal tidak bisa dibaca')
+      const [first, ...rest] = item.localOnlyFiles
+      if (!first) return tr('Merged into the main version', 'Sudah digabung ke versi utama')
+      return tr('Local files not copied: ', 'File lokal belum disalin: ') + first + (rest.length ? tr(` and ${rest.length} more`, ` dan ${rest.length} lagi`) : '')
+    }
+    case 'unmerged':
+      if (isStale) return tr('Not merged, untouched for long', 'Belum digabung, lama tidak disentuh')
+      if (unsaved) return unsaved
+      return item.state.ahead === null ? tr('Not merged', 'Belum digabung') : counted(item.state.ahead, 'change', 'perubahan') + tr(' not merged', ' belum digabung')
+  }
+}

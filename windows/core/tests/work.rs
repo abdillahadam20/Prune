@@ -1,7 +1,7 @@
 //! Against real git, in folders made for the test.
 
 use prune_core::folder_size::FolderSize;
-use prune_core::work::{inspect_repo, now, parse, WorkCategory, WorkState};
+use prune_core::work::{inspect_repo, now, parse, scan, WorkCategory, WorkState};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -96,6 +96,22 @@ fn a_locked_worktree_is_never_done() {
 }
 
 #[test]
+fn finds_projects_but_not_the_ones_inside_dependencies() {
+    let sandbox = Sandbox::new();
+    sandbox.repo();
+    for folder in ["code/shop", "code/shop/node_modules/lib", "AppData/tool"] {
+        std::fs::create_dir_all(sandbox.0.join(folder)).unwrap();
+        sandbox.git(folder, &["init", "-q", "-b", "main"]);
+    }
+    // The same folder twice must not list its projects twice.
+    let found = scan(&[sandbox.0.clone(), sandbox.0.join("code")]);
+    let names: Vec<_> = found.repos.iter().map(|repo| repo.file_name().unwrap().to_string_lossy().into_owned()).collect();
+    assert_eq!(names, ["app", "shop"]);
+    // The repo's own folder and its worktree, plus the shop.
+    assert_eq!(found.items.len(), 3);
+}
+
+#[test]
 fn reads_what_git_for_windows_prints() {
     let list = parse("worktree C:/Work/app\r\nHEAD abc\r\nbranch refs/heads/main\r\n\r\nworktree C:/Work/my fix\r\nHEAD def\r\nbranch refs/heads/feat/one\r\nlocked\r\n\r\n");
     assert_eq!(list.len(), 2);
@@ -128,7 +144,7 @@ fn does_not_go_through_a_junction() {
     let sandbox = Sandbox::new();
     sandbox.write("real/big.txt", &"x".repeat(1_000_000));
     std::fs::create_dir_all(sandbox.0.join("box")).unwrap();
-    let made = Command::new("cmd").args(["/C", "mklink", "/J"]).arg(sandbox.0.join("box/link")).arg(sandbox.0.join("real")).output().unwrap();
+    let made = Command::new("cmd").args(["/C", "mklink", "/J"]).arg(sandbox.0.join("box").join("link")).arg(sandbox.0.join("real")).output().unwrap();
     assert!(made.status.success());
     assert!(FolderSize::measure(&sandbox.0.join("box")).total() < 100_000);
 }

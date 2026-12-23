@@ -27,3 +27,37 @@ jobs:
         with: { persist-credentials: false }
       - run: cargo test --locked -p prune-core
       - run: cargo clippy --locked -p prune-core --all-targets -- -D warnings
+
+  app:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - run: npm install --global pnpm@12.9.1 && pnpm --dir ui install --frozen-lockfile
+      - run: ../ui/node_modules/.bin/tauri build --ci
+        working-directory: windows/app
+        shell: bash
+      # Does it start, and does the first screen show?
+      - name: Open the app and take a picture
+        shell: pwsh
+        run: |
+          $app = Start-Process target/release/prune.exe -PassThru
+          Start-Sleep 12
+          if ($app.HasExited) { throw "Prune closed by itself, code $($app.ExitCode)" }
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $picture = New-Object System.Drawing.Bitmap $screen.Width, $screen.Height
+          [System.Drawing.Graphics]::FromImage($picture).CopyFromScreen(0, 0, 0, 0, $picture.Size)
+          $picture.Save("$pwd/first-screen.png")
+          Stop-Process $app
+      - uses: actions/upload-artifact@v7
+        with:
+          name: prune-windows
+          path: |
+            windows/target/release/bundle/nsis/*.exe
+            windows/first-screen.png
+          if-no-files-found: error
+          retention-days: 14

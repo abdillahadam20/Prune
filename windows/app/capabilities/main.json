@@ -1,0 +1,6 @@
+{
+  "identifier": "main",
+  "description": "The one window, with Prune's own commands only",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

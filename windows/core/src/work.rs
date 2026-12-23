@@ -109,6 +109,33 @@ pub fn parse(porcelain: &str) -> Vec<Worktree> {
     blocks.enumerate().map(|(index, tree)| Worktree { is_main: index == 0, ..tree }).collect()
 }
 
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct WorkScan { pub repos: Vec<PathBuf>, pub items: Vec<WorkItem> }
+
+/// Finds every repo under the given folders and inspects each of their worktrees.
+pub fn scan(roots: &[PathBuf]) -> WorkScan {
+    // A chosen folder can sit inside another root.
+    let mut repos: Vec<PathBuf> = roots.iter().flat_map(|root| crate::repo_finder::repos(root)).collect();
+    repos.sort_by_key(|repo| paths::key(repo));
+    repos.dedup_by_key(|repo| paths::key(repo));
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let items = std::sync::Mutex::new(vec![]);
+    // Git waits for the disk most of the time, but too many at once would slow the PC down.
+    std::thread::scope(|threads| {
+        for _ in 0..repos.len().min(6) {
+            threads.spawn(|| {
+                while let Some(repo) = repos.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
+                    let found = inspect_repo(repo);
+                    items.lock().unwrap().extend(found);
+                }
+            });
+        }
+    });
+    let mut items: Vec<WorkItem> = items.into_inner().unwrap();
+    items.sort_by(|a, b| a.worktree.path.cmp(&b.worktree.path));
+    WorkScan { repos, items }
+}
+
 /// Every worktree of one repo.
 pub fn inspect_repo(repo: &Path) -> Vec<WorkItem> {
     let Some(list) = git(&["worktree", "list", "--porcelain"], repo) else { return vec![] };
