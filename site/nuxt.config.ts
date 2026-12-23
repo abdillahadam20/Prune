@@ -23,6 +23,8 @@ export default defineNuxtConfig({
   runtimeConfig: {
     public: {
       siteUrl,
+      // Google Analytics, for example G-XXXXXXXXXX. Override with NUXT_PUBLIC_GTAG_ID; empty means no analytics.
+      gtagId: '',
     },
   },
 
