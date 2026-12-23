@@ -27,7 +27,7 @@ Done with a folder? Open it and click **Mark as finished**. It moves to its own 
 
 Click a task to see its branch, folder, size, running programs, uncommitted files and commits. From there you can open the folder in Finder or in your terminal.
 
-![A task that is merged but kept, because its .env file exists only there.](/img/kept.png){width="782" height="640" loading="lazy"}
+![A task that is merged but kept, because its .env file exists only there.](/img/kept.webp){width="782" height="640" loading="lazy"}
 
 ## When a finished task will not go
 

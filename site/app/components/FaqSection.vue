@@ -8,7 +8,7 @@ const guideInstall = computed(() => localePath('/guide/install'))
 
 const questions = ['notDeveloper', 'finished', 'undo', 'warning', 'finishedYet']
 const trigger = 'group px-0 py-[22px] text-[19px] font-semibold hover:no-underline'
-const answer = 'max-w-[60ch] pb-6 text-[17px] text-muted-foreground data-[state=closed]:hidden'
+const answer = 'max-w-[60ch] pb-6 text-[17px] text-muted-foreground'
 </script>
 
 <template>

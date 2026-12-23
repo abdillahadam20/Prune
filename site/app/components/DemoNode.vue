@@ -40,7 +40,7 @@ const tones = {
       <small class="block text-[13.5px] text-muted-foreground max-sm:text-[12.5px]">{{ note }}</small>
     </span>
     <span
-      class="grid size-[21px] place-items-center rounded-md border-2 border-input [&_svg]:size-[13px] [&_svg]:stroke-white [&_svg]:stroke-[3]"
+      class="grid size-[21px] place-items-center rounded-[6px] border-2 border-input [&_svg]:size-[13px] [&_svg]:stroke-white [&_svg]:stroke-[3]"
       :class="checked ? 'border-primary bg-primary' : ''"
     >
       <AppIcon v-if="checked" name="check" />

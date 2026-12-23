@@ -5,11 +5,11 @@ order: 4
 section: Screens
 ---
 
-Layar **Git** bekerja pada satu folder proyek dalam satu waktu. Klik nama proyeknya untuk pindah proyek, dan branch di bawahnya untuk berpindah di antara tugas-tugasnya.
+Layar **Git** bekerja pada satu folder proyek dalam satu waktu. Klik nama proyeknya untuk pindah proyek, dan branch di bawahnya untuk berpindah di antara pekerjaannya.
 
-## Membuka tugas di app lain
+## Membuka pekerjaan di app lain
 
-Untuk hal yang tidak dilakukan Prune, klik **Buka di** pada sebuah tugas untuk melanjutkan di app yang kamu punya, misalnya SourceGit, GitKraken, Fork, Sourcetree, atau VS Code.
+Untuk hal yang tidak dilakukan Prune, klik **Buka di** pada sebuah pekerjaan untuk melanjutkan di app yang kamu punya, misalnya SourceGit, GitKraken, Fork, Sourcetree, atau VS Code.
 
 ## Commit, push, dan membuka pull request
 

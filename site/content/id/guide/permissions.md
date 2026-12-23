@@ -5,7 +5,7 @@ order: 2
 section: Start
 ---
 
-macOS mungkin meminta dua hal. Prune tetap jalan kalau kamu bilang tidak, tapi yang dia lihat jadi lebih sedikit.
+macOS mungkin meminta dua hal. Prune tetap jalan kalau kamu bilang tidak, tapi yang terlihat jadi lebih sedikit.
 
 | macOS minta izin untuk | Kenapa Prune butuh |
 | --- | --- |

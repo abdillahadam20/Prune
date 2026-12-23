@@ -15,4 +15,4 @@ Prune only looks until you tell it to act. You can open it, click around and sca
 4. Click the green button. It names the action, for example “Delete 2.8 GB…”.
 5. Read the confirmation and accept it. The plan then shows what was freed and what was skipped, with the reason.
 
-![The Clean screen with finished tasks and temporary files ticked.](/img/clean.png){width="782" height="631" loading="lazy"}
+![The Clean screen with finished tasks and temporary files ticked.](/img/clean.webp){width="782" height="631" loading="lazy"}

@@ -16,7 +16,7 @@ const step = 'py-[3px] text-muted-foreground marker:font-semibold marker:text-pr
     <div class="mt-12 grid grid-cols-2 gap-5 max-md:grid-cols-1">
       <article :class="card">
         <h3 class="mb-3.5 text-[26px]">{{ t('install.app.title') }}</h3>
-        <ol class="mb-7 pl-[1.3em]">
+        <ol class="mb-7 list-decimal pl-[1.3em]">
           <li :class="step">{{ t('install.app.step1Before') }}<b class="text-foreground">{{ t('install.app.step1File') }}</b>{{ t('install.app.step1After') }}</li>
           <li :class="step">{{ t('install.app.step2') }}</li>
           <li :class="step">{{ t('install.app.step3') }}</li>

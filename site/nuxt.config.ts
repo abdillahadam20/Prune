@@ -6,7 +6,6 @@ const baseURL = env?.NUXT_APP_BASE_URL || '/'
 // The address, in one place. Override with NUXT_PUBLIC_SITE_URL.
 const siteUrl = env?.NUXT_PUBLIC_SITE_URL || 'https://getprune.web.id'
 
-
 export default defineNuxtConfig({
   compatibilityDate: '2025-08-01',
   telemetry: false,
@@ -44,6 +43,8 @@ export default defineNuxtConfig({
     head: {
       charset: 'utf-8',
       viewport: 'width=device-width, initial-scale=1',
+      // Without JavaScript nothing can be opened, so everything is shown.
+      noscript: [{ innerHTML: '<style>[data-slot=accordion-content],[data-slot=tabs-content]{display:block!important}</style>' }],
     },
   },
 
@@ -62,6 +63,8 @@ export default defineNuxtConfig({
     prerender: {
       crawlLinks: true,
       failOnError: true,
+      // /guide is guide.html, so the host answers without a redirect to /guide/.
+      autoSubfolderIndex: false,
       routes: ['/robots.txt'],
     },
   },

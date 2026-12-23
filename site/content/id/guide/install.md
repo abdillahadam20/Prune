@@ -24,8 +24,8 @@ brew install --cask abdillahadam20/prune/prune
 macOS bilang tidak bisa memeriksa Prune, karena Prune belum ditandatangani dengan akun developer Apple berbayar. Ini terjadi di kedua cara memasang, sekali untuk tiap versi.
 
 1. Buka Prune lalu tutup peringatannya.
-2. Buka Pengaturan Sistem, masuk ke Privasi & Keamanan, gulir ke bawah, dan klik **Buka Saja** di samping Prune.
+2. Buka Pengaturan Sistem, masuk ke Privasi & Keamanan, gulir ke bawah, dan klik **Tetap Buka** di samping Prune.
 
 ## Saat pertama kali dibuka
 
-Prune menanyakan di mana dia boleh mencari pekerjaanmu, dan belum memindai apa pun sebelum kamu menjawab. **Carikan otomatis** mencari di folder home kamu. **Saya pilih foldernya** hanya mencari pekerjaan di folder yang kamu pilih. Kamu bisa menggantinya nanti di bagian bawah layar Pekerjaan, setelah memilih folder.
+Prune menanyakan di mana ia boleh mencari pekerjaanmu, dan belum memindai apa pun sebelum kamu menjawab. **Carikan otomatis** mencari di folder home kamu. **Saya pilih foldernya** hanya mencari pekerjaan di folder yang kamu pilih. Kamu bisa menggantinya nanti di bagian bawah layar Pekerjaan, setelah memilih folder.

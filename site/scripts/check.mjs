@@ -21,9 +21,6 @@ if (!base.endsWith('/')) base += '/'
 const problems = []
 const fail = (file, message) => problems.push(`${file}: ${message}`)
 
-// A missing sharing picture is allowed until the files are added.
-const optional = path => /^og\/.*\.png$/.test(path)
-
 function htmlFiles(dir) {
   const found = []
   for (const name of readdirSync(dir)) {
@@ -114,6 +111,7 @@ for (const file of htmlFiles(out)) {
   if (descriptions.length !== 1 || !descriptions[0]?.attrs.content) fail(show, `needs one description, found ${count(descriptions, 'descriptions')}`)
   if (canonicals.length !== 1) fail(show, `needs one canonical, found ${count(canonicals, 'canonicals')}`)
   if (shares.length !== 1) fail(show, `needs one og:image, found ${count(shares, 'og:images')}`)
+  else if (!isFile(addressOf(localPath(shares[0].attrs.content)?.internal ?? '') ?? '')) fail(show, `og:image is not there: ${shares[0].attrs.content}`)
 
   // Both languages of every page, and the address search engines fall back to.
   const alternates = all.filter(tag => tag.name === 'link' && tag.attrs.rel === 'alternate').map(tag => tag.attrs)
@@ -151,7 +149,7 @@ for (const file of htmlFiles(out)) {
       }
       const target = fileFor(path)
       if (!target) {
-        if (!optional(path)) fail(show, `links to something that is not there: ${href}`)
+        fail(show, `links to something that is not there: ${href}`)
         continue
       }
       if (fragment) wantAnchor(show, href, join(out, target), fragment)
@@ -183,7 +181,7 @@ for (const file of htmlFiles(out)) {
         continue
       }
       const target = fileFor(path) ?? (isFile(path) ? path : null)
-      if (!target && !optional(path)) fail(show, `loads a file that is not there: ${value}`)
+      if (!target) fail(show, `loads a file that is not there: ${value}`)
     }
   }
 }

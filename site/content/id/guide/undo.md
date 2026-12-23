@@ -7,7 +7,7 @@ section: More
 
 | Tindakan | Bisa dibatalkan? |
 | --- | --- |
-| Hapus tugas selesai | Tidak. Foldernya dihapus dan tidak masuk Trash. Commit-nya aman di versi utama. |
+| Hapus pekerjaan selesai | Tidak. Foldernya dihapus dan tidak masuk Trash. Commit-nya aman di versi utama. |
 | Hapus cache | Tidak, tapi alat pemiliknya akan membangunnya lagi. |
 | Tutup app | Bisa. Buka lagi app-nya. |
 | Uninstall app | Bisa, sampai kamu mengosongkan Trash. Ruang disknya baru kembali setelah itu. |

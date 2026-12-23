@@ -1,6 +1,6 @@
 ---
 title: Jelajah disk
-description: Folder tersembunyi, besar ukurannya, dan mana yang bisa dibersihkan Prune.
+description: Folder tersembunyi, ukurannya, dan mana yang bisa dibersihkan Prune.
 order: 9
 section: Screens
 ---

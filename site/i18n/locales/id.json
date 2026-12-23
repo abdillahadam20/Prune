@@ -37,8 +37,8 @@
     "all": "Semua tulisan"
   },
   "hero": {
-    "line1": "Mac kamu makin liar.",
-    "line2": "Pangkas lagi.",
+    "line1": "Mac kamu mulai penuh?",
+    "line2": "Rapikan dengan Prune.",
     "sub": "Prune menemukan worktree git yang sudah selesai, cache, app yang menganggur, dan app yang tidak pernah kamu buka. Kamu yang pilih mana yang dibuang.",
     "download": "Unduh untuk Mac",
     "guide": "Baca panduan",
@@ -48,46 +48,46 @@
     "hint": "Coba: centang, hapus centang, jalankan rencana. Ini cuma demo, jadi tidak ada yang berubah di komputermu.",
     "plan": "Rencana",
     "result": "Hasil",
-    "ofDiskFreed": "disk lega",
+    "ofDiskFreed": "disk dibebaskan",
     "deleted": "dihapus",
     "movedToTrash": "dipindah ke Trash",
     "nothingSelected": "Belum ada yang dipilih",
     "plusTrash": ", plus {size} ke Trash",
-    "cannotUndoDisk": "Tugas dan cache tidak bisa dikembalikan.",
+    "cannotUndoDisk": "Pekerjaan dan cache tidak bisa dikembalikan.",
     "cannotUndoTrash": "Masih bisa kamu kembalikan dari Trash.",
     "delete": "Hapus {size}…",
     "deleteNow": "Hapus sekarang",
     "uninstallNow": "Uninstall sekarang",
     "cleanUpNow": "Bersihkan sekarang…",
     "uninstallOne": "Uninstall 1 app…",
-    "nothingToRun": "Tidak ada yang dijalankan",
+    "nothingToRun": "Belum ada yang dijalankan",
     "startOver": "Mulai lagi",
     "cancel": "Batal",
     "items": {
-      "filters": { "label": "Filter pencarian", "note": "Tugas selesai, 0,4 GB" },
-      "invoice": { "label": "Total invoice", "note": "Tugas selesai, 0,3 GB" },
-      "checkout": { "label": "Checkout", "note": "Sedang dikerjakan, jadi tetap disimpan" },
+      "filters": { "label": "Filter pencarian", "note": "Pekerjaan selesai, 0,4 GB" },
+      "invoice": { "label": "Total invoice", "note": "Pekerjaan selesai, 0,3 GB" },
+      "checkout": { "label": "Checkout", "note": "Masih dikerjakan, tidak dihapus" },
       "gradle": { "label": "Gradle", "note": "Cache, 0,7 GB" },
       "caches": { "label": "Cache app", "note": "Cache, 0,5 GB" },
       "editor": { "label": "Editor Video Lama", "note": "App tidak terpakai, 0,4 GB" }
     }
   },
   "screens": {
-    "title": "Lihat apa yang makan tempat",
+    "title": "Lihat apa yang memenuhi Mac kamu",
     "tablist": "Layar Prune",
     "tabAlt": "Layar {tab} Prune",
     "tabs": {
       "overview": {
         "label": "Ringkasan",
-        "text": "Satu skor untuk sisa tempat di Mac kamu, dan ke mana sisanya pergi."
+        "text": "Satu skor untuk kondisi Mac kamu, dan apa saja yang memakan tempat."
       },
       "work": {
         "label": "Pekerjaan",
-        "text": "Setiap salinan proyek yang dibiarkan terbuka oleh agen AI kamu, dipisah menurut yang sudah di-merge, sedang dikerjakan, atau masih menyimpan sesuatu yang sayang kalau hilang."
+        "text": "Setiap salinan proyek yang dibiarkan terbuka oleh agen AI kamu, dipisah menurut yang sudah digabung, sedang dikerjakan, atau masih menyimpan sesuatu yang sayang kalau hilang."
       },
       "clean": {
         "label": "Bersihkan",
-        "text": "Tugas yang sudah selesai dan cache yang bisa dibangun ulang. Cache app yang sedang kamu buka dilewati."
+        "text": "Pekerjaan yang sudah selesai dan cache yang bisa dibangun ulang. Cache app yang sedang kamu buka dilewati."
       },
       "optimize": {
         "label": "Optimalkan",
@@ -100,26 +100,26 @@
     }
   },
   "promises": {
-    "title": "Prune lebih memilih menyisakan sesuatu",
+    "title": "Kalau ragu, Prune tidak menghapus",
     "asks": {
-      "title": "Bertanya dulu sebelum memotong",
+      "title": "Bertanya dulu sebelum menghapus",
       "text": "Memindai tidak pernah mengubah apa pun. Tombolnya menyebut apa yang akan terjadi, dan langkah kedua memberi tahu apa yang tidak bisa dikembalikan.",
       "dialogTitle": "Hapus 1,9 GB?",
-      "dialogWhat": "2 tugas selesai: Filter pencarian, Total invoice.",
-      "dialogWarn": "Tugas dan file sementara tidak masuk Trash dan tidak bisa dikembalikan.",
+      "dialogWhat": "2 pekerjaan selesai: Filter pencarian, Total invoice.",
+      "dialogWarn": "Pekerjaan dan file sementara tidak masuk Trash dan tidak bisa dikembalikan.",
       "cancel": "Batal",
       "confirm": "Hapus sekarang"
     },
     "keeps": {
       "title": "Yang cuma ada satu tetap disimpan",
-      "text": "Tugas tetap disimpan kalau ada file yang belum di-commit, commit yang belum di-merge, program yang sedang berjalan di dalamnya, atau file lokal seperti .env yang tidak ada di tempat lain.",
+      "text": "Pekerjaan tetap disimpan kalau ada file yang belum di-commit, commit yang belum digabung, program yang sedang berjalan di dalamnya, atau file lokal seperti .env yang tidak ada di tempat lain.",
       "coupon": { "label": "Kode kupon", "note": "File lokal yang tidak disalin: .env" },
       "checkout": { "label": "Checkout satu halaman", "note": "2 file belum di-commit" },
-      "dark": { "label": "Mode gelap", "note": "1 perubahan belum di-merge" }
+      "dark": { "label": "Mode gelap", "note": "1 perubahan belum digabung" }
     },
     "local": {
       "title": "Tidak pernah keluar dari Mac kamu",
-      "text": "Tidak ada akun, server, atau pelacakan. Prune online hanya saat kamu minta: untuk push atau mengambil update di layar Git, atau untuk menampilkan pull request, yang tetap mati sampai kamu nyalakan. Sumbernya terbuka, jadi kamu bisa cek sendiri.",
+      "text": "Tidak ada akun, server, atau pelacakan. Prune online hanya saat kamu minta: untuk push atau mengambil update di layar Git, atau untuk menampilkan pull request, yang tetap mati sampai kamu nyalakan. Kodenya terbuka, jadi kamu bisa cek sendiri.",
       "picture": "Semua terjadi di sini"
     }
   },
@@ -156,12 +156,12 @@
       "answer": "Iya. Semua layar jalan tanpa git. Layar Pekerjaan mendaftar folder di Desktop, Documents, dan Downloads yang kamu ubah dalam 30 hari terakhir, dengan ukuran dan file terbarunya. Kamu juga bisa memilih folder lain, misalnya di disk eksternal. Prune hanya menampilkannya. Tidak pernah menghapusnya."
     },
     "finished": {
-      "question": "Apa itu tugas selesai?",
-      "answer": "Agen AI sering bekerja di salinan terpisah dari proyekmu, namanya worktree git. Setelah perubahannya di-merge ke versi utama, salinan itu cuma makan tempat. Prune menyebutnya tugas selesai."
+      "question": "Apa itu pekerjaan selesai?",
+      "answer": "Agen AI sering bekerja di salinan terpisah dari proyekmu, namanya worktree git. Setelah perubahannya digabung ke versi utama, salinan itu cuma makan tempat. Prune menyebutnya pekerjaan selesai."
     },
     "undo": {
       "question": "Bisa dibatalkan setelah dibersihkan?",
-      "answer": "App yang di-uninstall masuk Trash, jadi bisa kamu kembalikan. Tugas selesai dan cache dihapus permanen. Pekerjaannya sendiri aman di versi utamamu, dan cache akan dibangun lagi saat dibutuhkan."
+      "answer": "App yang di-uninstall masuk Trash, jadi bisa kamu kembalikan. Pekerjaan selesai dan cache dihapus permanen. Pekerjaannya sendiri aman di versi utamamu, dan cache akan dibangun lagi saat dibutuhkan."
     },
     "warning": {
       "question": "Kenapa macOS memberi peringatan saat pertama kali?",
@@ -175,10 +175,10 @@
     }
   },
   "get": {
-    "title": "Buat sedikit ruang",
+    "title": "Saatnya beres-beres",
     "sub": "Gratis, open source, dalam bahasa Inggris dan Indonesia.",
     "download": "Unduh untuk Mac",
-    "source": "Lihat sumbernya",
+    "source": "Lihat kodenya",
     "small": "macOS 14 atau lebih baru, Apple silicon dan Intel"
   },
   "error": {

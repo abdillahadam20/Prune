@@ -26,13 +26,13 @@ onMounted(() => {
           v-for="name in screens"
           :key="name"
           :value="name"
-          class="h-auto min-h-11 flex-none rounded-[22px] border-0 bg-night-soft px-5 text-[17px] font-[550] text-white transition-none hover:bg-night-hover data-[state=active]:bg-white! data-[state=active]:text-night! data-[state=active]:shadow-none max-sm:px-[15px] max-sm:text-[15px]"
+          class="h-auto min-h-11 flex-none rounded-[22px] border-0 bg-night-soft px-5 text-[17px] font-[550] text-white! transition-none hover:bg-night-hover data-[state=active]:bg-white! data-[state=active]:text-night! data-[state=active]:shadow-none max-sm:px-[15px] max-sm:text-[15px]"
         >{{ label(name) }}</TabsTrigger>
       </TabsList>
-      <TabsContent v-for="name in screens" :key="name" :value="name">
+      <TabsContent v-for="name in screens" :key="name" :value="name" force-mount class="data-[state=inactive]:hidden">
         <p class="mx-auto mt-5 min-h-[3em] max-w-[33em] text-[clamp(18px,1.7vw,21px)] text-night-dim max-sm:min-h-[6em]">{{ t(`screens.tabs.${name}.text`) }}</p>
         <div class="relative mx-auto mt-7 max-w-[1120px] overflow-hidden rounded-t-2xl bg-white before:absolute before:top-4 before:left-[18px] before:size-3 before:rounded-full before:bg-mac-red before:shadow-[20px_0_var(--color-mac-yellow),40px_0_var(--color-mac-green)] max-sm:mr-[calc(var(--gutter)*-1)] max-sm:rounded-tl-xl max-sm:rounded-tr-none">
-          <img :src="images[name]" width="2240" height="863" :alt="t('screens.tabAlt', { tab: label(name) })" class="max-sm:w-[210%] max-sm:max-w-none">
+          <img :src="images[name]" width="2240" height="863" loading="lazy" :alt="t('screens.tabAlt', { tab: label(name) })" class="max-sm:w-[210%] max-sm:max-w-none">
         </div>
       </TabsContent>
     </Tabs>

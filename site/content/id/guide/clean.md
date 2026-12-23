@@ -1,11 +1,11 @@
 ---
 title: Bersihkan
-description: Tugas selesai dan empat jenis cache yang bisa dihapus layar Bersihkan.
+description: Pekerjaan selesai dan empat jenis cache yang bisa dihapus layar Bersihkan.
 order: 6
 section: Screens
 ---
 
-Bersihkan mencakup tugas selesai dan empat jenis cache:
+Bersihkan mencakup pekerjaan selesai dan empat jenis cache:
 
 | Cache | Folder |
 | --- | --- |
