@@ -348,7 +348,18 @@ final class AppState {
         (installed ?? []).filter { $0.blocker == nil }.map { PlanItem(target: .uninstall($0), bytes: $0.bytes) }
     }
 
-    var planItems: [PlanItem] { (cleanItems + appItems + uninstallItems).filter(isPlanned) }
+    /// Work that is not finished. What a program uses or git locked cannot be picked.
+    var ownItems: [PlanItem] {
+        openWork.filter { $0.category() != .done && $0.canBeRemoved }.map(planItem) + allFolders.map(planItem)
+    }
+
+    func planItem(_ item: WorkItem) -> PlanItem {
+        PlanItem(target: item.category() == .done ? .worktree(item) : .task(item), bytes: storage?.worktrees[item.worktree.path] ?? 0)
+    }
+
+    func planItem(_ folder: FolderWork) -> PlanItem { PlanItem(target: .folder(folder), bytes: folder.bytes) }
+
+    var planItems: [PlanItem] { (cleanItems + ownItems + appItems + uninstallItems).filter(isPlanned) }
 
     func isPlanned(_ item: PlanItem) -> Bool {
         if case .app(let app) = item.target { return app.program == nil && tickedApps.contains(item.id) }
@@ -364,7 +375,8 @@ final class AppState {
     func dismissResults() { planResults = nil }
 
     /// Quits apps and deletes for good. Only the confirmation in PlanPanel calls this.
-    func runPlan() async {
+    /// `way` is for work that is not finished. The rest has only one way to go.
+    func runPlan(_ way: Remover.Way) async {
         guard !isRunningPlan, !isScanningWork, !isLoadingPullRequests else { return }
         isRunningPlan = true
         let items = planItems
@@ -379,10 +391,12 @@ final class AppState {
             for await (id, outcome) in group { outcomes[id] = outcome }
         }
         // Before the caches, so an app's cache goes to the Trash with it.
-        for item in items.filter(\.isUninstall) + items.filter(\.startsTicked) {
+        for item in items.filter(\.isUninstall) + items.filter(\.isCleanup) + items.filter(\.isOwnWork) {
             outcomes[item.id] = await Task.detached(priority: .userInitiated) {
                 switch item.target {
                 case .worktree(let work): Cleaner.removeWorktree(work)
+                case .task(let work): Remover.remove(work, way)
+                case .folder(let folder): Remover.remove(folder, way)
                 case .cache(let kind): Cleaner.clean(kind, openApps: openApps)
                 case .uninstall(let app): Uninstaller.uninstall(app)
                 case .app: .skipped(.offLimits)
@@ -390,7 +404,7 @@ final class AppState {
             }.value
             if let outcome = outcomes[item.id] { takeOffLists(item, outcome) }
         }
-        planResults = items.compactMap { item in outcomes[item.id].map { PlanResult(item: item, outcome: $0) } }
+        planResults = items.compactMap { item in outcomes[item.id].map { PlanResult(item: item, outcome: $0, isInTrash: item.isUninstall || (item.isOwnWork && way == .trash)) } }
         tickedApps = []
         isRunningPlan = false
         // Sizes on the map are old now.
@@ -403,9 +417,13 @@ final class AppState {
     private func takeOffLists(_ item: PlanItem, _ outcome: ActionOutcome) {
         guard case .done(let freed, let note) = outcome else { return }
         switch item.target {
-        case .worktree(let gone):
+        case .worktree(let gone), .task(let gone):
             work?.items.removeAll { $0.worktree.path == gone.worktree.path }
             storage?.worktrees[gone.worktree.path] = nil
+        case .folder(let gone):
+            let isGone = { (folder: FolderWork) in folder.url == gone.url && folder.isLoose == gone.isLoose }
+            folders.removeAll(where: isGone)
+            for root in chosen.keys { chosen[root]?.folders.removeAll(where: isGone) }
         case .cache(let kind): storage?.cleaned(kind, freed: freed, isComplete: note == nil)
         case .uninstall(let app): installed?.removeAll { $0.url == app.url }
         case .app: break

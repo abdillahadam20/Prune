@@ -129,25 +129,9 @@ private struct WorkRow: View {
         state.storage?.worktrees[item.worktree.path].map(ByteFormat.gigabytes)
     }
 
-    /// Only finished work can go. The plan on the right deletes it, after asking.
-    private var planned: PlanItem? {
-        guard category == .done, let bytes = state.storage?.worktrees[item.worktree.path] else { return nil }
-        return PlanItem(target: .worktree(item), bytes: bytes)
-    }
-
     var body: some View {
         HStack(spacing: 4) {
-            if let planned {
-                let ticked = state.isPlanned(planned)
-                Button { state.toggle(planned) } label: {
-                    CheckBox(isOn: ticked).padding(.vertical, 12).padding(.trailing, 10).contentShape(Rectangle())
-                }
-                .buttonStyle(RowStyle())
-                .disabled(state.isRunningPlan)
-                .help(ticked ? tr("In the plan. Click to keep it.", "Ada di rencana. Klik untuk menyimpannya.") : tr("Add to plan", "Masukkan ke rencana"))
-                .accessibilityLabel(tr("Delete \(item.displayName)", "Hapus \(item.displayName)"))
-                .accessibilityAddTraits(ticked ? .isSelected : [])
-            }
+            PlanTick(item: state.planItem(item), blocker: category == .done ? nil : item.removalBlocker)
             row
         }
     }
@@ -178,6 +162,27 @@ private struct WorkRow: View {
     private func copy(_ text: String) {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
+    }
+}
+
+/// The check box in front of a row. The plan on the right removes what is ticked, after asking.
+struct PlanTick: View {
+    @Environment(AppState.self) private var state
+    let item: PlanItem
+    /// Why it cannot be picked now.
+    var blocker: String?
+
+    var body: some View {
+        let ticked = blocker == nil && state.storage != nil && state.isPlanned(item)
+        Button { state.toggle(item) } label: {
+            CheckBox(isOn: ticked).opacity(blocker == nil ? 1 : 0.35)
+                .padding(.vertical, 12).padding(.trailing, 10).contentShape(Rectangle())
+        }
+        .buttonStyle(RowStyle())
+        .disabled(blocker != nil || state.storage == nil || state.isRunningPlan)
+        .help(blocker ?? (ticked ? tr("In the plan. Click to keep it.", "Ada di rencana. Klik untuk menyimpannya.") : tr("Add to plan", "Masukkan ke rencana")))
+        .accessibilityLabel(tr("Delete \(item.name)", "Hapus \(item.name)"))
+        .accessibilityAddTraits(ticked ? .isSelected : [])
     }
 }
 
@@ -300,6 +305,14 @@ extension WorkItem {
             text += (short ? ", " : tr(", last commit ", ", commit terakhir ")) + ago(lastCommit)
         }
         return text
+    }
+
+    /// Nil when the user may pick it by hand.
+    var removalBlocker: String? {
+        if canBeRemoved { return nil }
+        if worktree.isMain { return tr("This is the project itself", "Ini proyeknya sendiri") }
+        if let program = runningProgram { return tr("Close \(ProgramName.friendly(program)) first", "Tutup dulu \(ProgramName.friendly(program))") }
+        return worktree.isLocked ? tr("Locked with git worktree lock", "Dikunci dengan git worktree lock") : tr("The folder is gone", "Foldernya sudah tidak ada")
     }
 
     var reason: String {

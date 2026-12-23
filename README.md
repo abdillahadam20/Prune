@@ -29,7 +29,7 @@ Everything runs on your Mac. No account, no server, no telemetry. Once a day Pru
 
 ## What it will do
 
-- **Work:** every git worktree on your Mac, grouped into in progress, merged and safe to remove, and needs a look. Folders without git that you changed in the last 30 days are listed too, to look at only. You can also choose which folders to check, open a task in your git app or editor, and see its pull request. Git shows what changed in any project, lets you commit and push it and start a pull request, and lists the commits on every branch.
+- **Work:** every git worktree on your Mac, grouped into in progress, merged and safe to remove, and needs a look. Folders without git that you changed in the last 30 days are listed too. Finished tasks start ticked. Anything else you tick yourself, and you choose between the Trash and deleting it for good. You can also choose which folders to check, open a task in your git app or editor, and see its pull request. Git shows what changed in any project, lets you commit and push it and start a pull request, and lists the commits on every branch.
 - **Clean:** merged worktrees and regenerable caches (`~/Library/Caches`, Gradle, npm, pnpm and others).
 - **Optimize:** memory over the last five minutes, swap, and apps that are open but unused. Apps are asked to quit like Cmd-Q, never forced, and a terminal that is running something is left alone.
 - **Uninstall:** apps with no sign of use for three months, together with the files they leave behind. Apps installed by Homebrew are recognised and left to `brew uninstall`; command line formulae are not listed.
@@ -43,8 +43,8 @@ The interface is in English and Indonesian. It follows your macOS language, and 
 Prune is built around rules that contributions must keep:
 
 - Nothing is deleted without going through the Plan and a confirmation.
-- Worktrees are removed with `git worktree remove`, never `--force`, so git refuses when there are unsaved changes.
-- A worktree is left alone while a program works in it, or when it holds ignored files such as `.env` that exist nowhere else.
+- Finished worktrees are removed with `git worktree remove`, never `--force`, so git refuses when there are unsaved changes.
+- A worktree is left alone while a program works in it. One with work that exists nowhere else, such as uncommitted changes or an ignored `.env`, is never ticked for you. If you tick it yourself, the Trash is the first choice, its branch stays, and deleting it for good is up to you.
 - Only caches that rebuild themselves can be cleaned, and never those of open apps or macOS. Settings folders are read-only.
 - Apps are quit normally, never force-killed. Uninstalled apps go to the Trash.
 

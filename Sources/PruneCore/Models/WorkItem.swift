@@ -62,6 +62,11 @@ public struct WorkItem: Equatable, Sendable {
         return now.timeIntervalSince(lastCommit) > Self.staleAfter
     }
 
+    /// Whether the user may still remove it by hand when it is not finished. Never pre-ticked, always asked.
+    public var canBeRemoved: Bool {
+        !worktree.isMain && state != .missing && !worktree.isLocked && runningProgram == nil
+    }
+
     /// The three groups on the Pekerjaan screen. "Done" means safe to remove:
     /// merged with nothing that exists only there, or a folder that no longer exists.
     public func category(now: Date = Date()) -> WorkCategory {

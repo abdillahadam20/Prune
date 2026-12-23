@@ -37,25 +37,17 @@ struct PlanPanel: View {
         .frame(maxHeight: .infinity, alignment: .topLeading)
         .background(Theme.paper)
         .sheet(isPresented: $isConfirming) {
-            PlanQuestion(items: items, title: question, action: confirmLabel) { Task { await state.runPlan() } }
+            PlanQuestion(items: items) { way in Task { await state.runPlan(way) } }
         }
     }
 
     private var items: [PlanItem] { state.planItems }
     private var worktrees: [PlanItem] { items.filter(\.isWorktree) }
     private var caches: [PlanItem] { items.filter(\.isCache) }
-    private var disk: [PlanItem] { items.filter(\.startsTicked) }
+    private var own: [PlanItem] { items.filter(\.isOwnWork) }
+    private var disk: [PlanItem] { items.filter { $0.isCleanup || $0.isOwnWork } }
     private var uninstalls: [PlanItem] { items.filter(\.isUninstall) }
     private var apps: [PlanItem] { items.filter(\.isApp) }
-
-    private var question: String {
-        var steps: [String] = []
-        if !disk.isEmpty { steps.append(tr("delete ", "hapus ") + ByteFormat.gigabytes(disk.total)) }
-        if !apps.isEmpty { steps.append(tr("quit ", "tutup ") + counted(apps.count, "app", "app")) }
-        if !uninstalls.isEmpty { steps.append("uninstall " + counted(uninstalls.count, "app", "app")) }
-        let text = steps.count > 1 ? steps.dropLast().joined(separator: ", ") + tr(" and ", " dan ") + steps.last! : steps.first ?? ""
-        return text.prefix(1).uppercased() + text.dropFirst() + "?"
-    }
 
     /// Names what happens, because "run" alone could be read as a scan.
     private var actionLabel: String {
@@ -66,11 +58,6 @@ struct PlanPanel: View {
         case (true, true, false): "Uninstall " + counted(uninstalls.count, "app", "app") + "…"
         default: tr("Clean up now…", "Bersihkan sekarang…")
         }
-    }
-
-    private var confirmLabel: String {
-        if !disk.isEmpty { return tr("Delete now", "Hapus sekarang") }
-        return uninstalls.isEmpty ? tr("Quit apps", "Tutup app") : tr("Uninstall now", "Uninstall sekarang")
     }
 
     private var caption: String {
@@ -99,8 +86,16 @@ struct PlanPanel: View {
         }
         ScrollView {
             VStack(spacing: 22) {
-                if !disk.isEmpty {
-                    group(.clean, ByteFormat.gigabytes(disk.total)) {
+                if !own.isEmpty {
+                    group(.work, ByteFormat.gigabytes(own.total)) {
+                        ForEach(own) { row($0.name, $0.size) }
+                        Text(tr("You choose next: the Trash, or delete for good.", "Nanti kamu pilih: ke Trash atau hapus permanen."))
+                            .font(.system(size: 12.5)).foregroundStyle(Theme.dim)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                if !worktrees.isEmpty || !caches.isEmpty {
+                    group(.clean, ByteFormat.gigabytes((worktrees + caches).total)) {
                         if !worktrees.isEmpty { row(counted(worktrees.count, "finished task", "pekerjaan selesai"), ByteFormat.gigabytes(worktrees.total)) }
                         ForEach(caches) { row($0.name, $0.size) }
                     }
@@ -174,13 +169,13 @@ struct PlanPanel: View {
 private struct ResultList: View {
     let results: [PlanResult]
 
-    private func freed(_ belongs: (PlanItem) -> Bool) -> Int64 {
-        results.filter { belongs($0.item) }.reduce(0) { $0 + $1.freed }
+    private func freed(_ belongs: (PlanResult) -> Bool) -> Int64 {
+        results.filter(belongs).reduce(0) { $0 + $1.freed }
     }
 
     /// What happened, most important first. The first one is the big number.
     private var totals: [(size: String, label: String)] {
-        let disk = freed(\.startsTicked), trash = freed(\.isUninstall), memory = freed(\.isApp)
+        let disk = freed { !$0.isInTrash && !$0.item.isApp }, trash = freed(\.isInTrash), memory = freed(\.item.isApp)
         var totals: [(String, String)] = []
         if disk > 0 { totals.append((ByteFormat.gigabytes(disk), tr("deleted", "dihapus"))) }
         if trash > 0 { totals.append((ByteFormat.gigabytes(trash), tr("to the Trash", "ke Trash"))) }

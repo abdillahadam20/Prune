@@ -6,6 +6,9 @@ import PruneCore
 struct PlanItem: Identifiable, Equatable {
     enum Target: Equatable {
         case worktree(WorkItem)
+        /// Not finished: the user picks it, and chooses between the Trash and deleting for good.
+        case task(WorkItem)
+        case folder(FolderWork)
         case cache(CacheKind)
         case app(OpenApp)
         case uninstall(InstalledApp)
@@ -19,13 +22,26 @@ struct PlanItem: Identifiable, Equatable {
     var isWorktree: Bool { if case .worktree = target { true } else { false } }
     var isCache: Bool { if case .cache = target { true } else { false } }
     var isUninstall: Bool { if case .uninstall = target { true } else { false } }
+    var isCleanup: Bool { isWorktree || isCache }
+    var isOwnWork: Bool {
+        switch target {
+        case .task, .folder: true
+        default: false
+        }
+    }
     /// Cleaning is safe and starts ticked; everything else is the user's own choice.
-    var startsTicked: Bool { isWorktree || isCache }
+    /// A folder that is gone may be in the Trash, and needs git's record when it is put back.
+    var startsTicked: Bool {
+        if case .worktree(let item) = target { return item.state != .missing }
+        return isCache
+    }
     var size: String { isApp ? ByteFormat.appMemory(bytes) : ByteFormat.gigabytes(bytes) }
 
     var id: String {
         switch target {
         case .worktree(let item): "worktree:" + item.worktree.path
+        case .task(let item): "task:" + item.worktree.path
+        case .folder(let folder): (folder.isLoose ? "loose:" : "folder:") + folder.url.path
         case .cache(let kind): "cache:" + kind.rawValue
         case .app(let app): "app:\(app.pid)"
         case .uninstall(let app): "uninstall:" + app.url.path
@@ -34,7 +50,8 @@ struct PlanItem: Identifiable, Equatable {
 
     var name: String {
         switch target {
-        case .worktree(let item): item.displayName
+        case .worktree(let item), .task(let item): item.displayName
+        case .folder(let folder): folder.name
         case .cache(let kind): kind.name
         case .app(let app): app.name
         case .uninstall(let app): app.name
@@ -45,6 +62,7 @@ struct PlanItem: Identifiable, Equatable {
 struct PlanResult: Identifiable {
     let item: PlanItem
     let outcome: ActionOutcome
+    let isInTrash: Bool
     var id: String { item.id }
 
     var freed: Int64 {

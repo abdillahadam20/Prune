@@ -65,6 +65,16 @@ public enum FolderScanner {
         return chosen
     }
 
+    /// The same folder as it is now; nil when it is empty or gone.
+    static func again(_ work: FolderWork, now: Date = Date()) -> FolderWork? {
+        work.isLoose ? loose(in: work.url, children: children(of: work.url), now: now) : folder(work.url, now: now)
+    }
+
+    /// Everything lying directly in a place, without its folders and hidden files.
+    static func looseFiles(in place: URL) -> [URL] {
+        children(of: place).filter { !isPlainFolder($0) }
+    }
+
     private static func sorted(_ group: TaskGroup<FolderWork?>) async -> [FolderWork] {
         await group.reduce(into: []) { if let found = $1 { $0.append(found) } }
             .sorted { $0.latest.changedAt > $1.latest.changedAt }

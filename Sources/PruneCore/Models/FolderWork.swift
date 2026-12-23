@@ -1,7 +1,7 @@
 import Foundation
 
 /// Work that is not under git: a folder whose files changed recently.
-/// Nothing here says when it is finished, so Prune shows it and never deletes it.
+/// Nothing here says when it is finished, so Prune never picks it: only the user can.
 public struct FolderWork: Equatable, Sendable {
     public struct RecentFile: Equatable, Sendable {
         /// Relative to the folder.

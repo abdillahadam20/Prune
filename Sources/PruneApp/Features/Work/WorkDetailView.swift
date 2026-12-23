@@ -105,14 +105,7 @@ struct WorkDetailView: View {
     }
 
     @ViewBuilder private var planButton: some View {
-        if category == .done {
-            let row = PlanItem(target: .worktree(item), bytes: bytes ?? 0)
-            let planned = state.isPlanned(row)
-            ActionButton(title: planned ? tr("In the plan", "Ada di rencana") : tr("Add to plan", "Masukkan ke rencana"),
-                         symbol: planned ? "checkmark" : "plus", prominent: !planned) { state.toggle(row) }
-                .disabled(state.isRunningPlan)
-                .help(planned ? tr("Click to take it out of the plan", "Klik untuk mengeluarkannya dari rencana") : "")
-        }
+        if category == .done || item.canBeRemoved { PlanButton(item: state.planItem(item), prominent: category == .done) }
     }
 
     /// The app the user chose for shell scripts, which is their own terminal, or else Terminal.
@@ -120,6 +113,21 @@ struct WorkDetailView: View {
         let app = NSWorkspace.shared.urlForApplication(toOpen: .unixExecutable)
             ?? URL(fileURLWithPath: "/System/Applications/Utilities/Terminal.app")
         NSWorkspace.shared.open([folder], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
+    }
+}
+
+struct PlanButton: View {
+    @Environment(AppState.self) private var state
+    let item: PlanItem
+    /// Only for what is safe to delete.
+    var prominent = false
+
+    var body: some View {
+        let planned = state.isPlanned(item)
+        ActionButton(title: planned ? tr("In the plan", "Ada di rencana") : tr("Add to plan", "Masukkan ke rencana"),
+                     symbol: planned ? "checkmark" : "plus", prominent: prominent && !planned) { state.toggle(item) }
+            .disabled(state.isRunningPlan)
+            .help(planned ? tr("Click to take it out of the plan", "Klik untuk mengeluarkannya dari rencana") : "")
     }
 }
 
@@ -173,8 +181,8 @@ private extension WorkItem {
                       "Menghapusnya tidak menghilangkan apa pun, dan membebaskan \(size) setelah rencana dijalankan.")
         }
         if uncommittedFiles != 0 {
-            return tr("It has changes that are not committed, so Prune will not delete it. Commit or discard them first.",
-                      "Masih ada perubahan yang belum di-commit, jadi Prune tidak akan menghapusnya. Commit atau buang dulu perubahannya.")
+            return tr("It has changes that are not committed, so Prune does not tick it for you. Commit them first, or add it to the plan if they may go.",
+                      "Masih ada perubahan yang belum di-commit, jadi Prune tidak mencentangnya sendiri. Commit dulu, atau masukkan ke rencana kalau boleh hilang.")
         }
         if worktree.isLocked {
             return tr("Someone locked it with git worktree lock. Unlock it there first.", "Dikunci dengan git worktree lock. Buka dulu kuncinya di git.")
@@ -183,6 +191,6 @@ private extension WorkItem {
             return tr("The code is merged, but the files below are not in git and differ from your main folder. Deleting the task would lose them. Copy what you need to the main folder, then scan again.",
                       "Kodenya sudah digabung, tapi file di bawah ini tidak ada di git dan berbeda dengan yang di folder utama. Kalau pekerjaan ini dihapus, file itu hilang. Salin yang kamu butuhkan ke folder utama, lalu pindai ulang.")
         }
-        return tr("Its commits are not in the main version yet, so Prune will not delete it.", "Isinya belum masuk ke versi utama, jadi Prune tidak akan menghapusnya.")
+        return tr("Its commits are not in the main version yet, so Prune does not tick it for you. If you delete it, the branch stays.", "Isinya belum masuk ke versi utama, jadi Prune tidak mencentangnya sendiri. Kalau kamu hapus, branch-nya tetap ada.")
     }
 }
