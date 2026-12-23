@@ -252,7 +252,7 @@ struct FolderDetailView: View {
                            lines: (folder.files.isEmpty ? [folder.latest] : folder.files).map { .init(text: $0.path, note: ago($0.changedAt)) })
             }
             .padding(.horizontal, layout.gutter)
-            .padding(.top, 56)
+            .padding(.top, 30)
             .padding(.bottom, 48)
             .frame(maxWidth: .infinity, alignment: .leading)
         }

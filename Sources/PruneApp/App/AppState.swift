@@ -3,12 +3,12 @@ import Observation
 import PruneCore
 
 enum Section: String, CaseIterable, Identifiable {
-    case overview, work, git, clean, optimize, uninstall, diskMap
+    case overview, clean, optimize, uninstall, diskMap, work, git
     var id: Self { self }
 
     var title: String {
         switch self {
-        case .overview: tr("Overview", "Ringkasan")
+        case .overview: tr("Home", "Beranda")
         case .work: tr("Work", "Pekerjaan")
         case .git: "Git"
         case .clean: tr("Clean", "Bersihkan")
@@ -23,9 +23,9 @@ enum Section: String, CaseIterable, Identifiable {
         case .overview: "house"
         case .work: "arrow.triangle.branch"
         case .git: "point.3.connected.trianglepath.dotted"
-        case .clean: "sparkles"
-        case .optimize: "bolt"
-        case .uninstall: "trash"
+        case .clean: "trash"
+        case .optimize: "memorychip"
+        case .uninstall: "xmark.app"
         case .diskMap: "square.split.2x2"
         }
     }
@@ -92,6 +92,13 @@ final class AppState {
     func open(_ folder: FolderWork) {
         openedWork = folder.url.path
         section = .work
+    }
+
+    func go(to section: Section) {
+        openedWork = nil
+        openedDiskFolder = nil
+        if section == .git, git.repo == nil, let first = gitRepos.first { git.open(repo: first, folder: first) }
+        self.section = section
     }
 
     /// Recently used folders that are not under git.

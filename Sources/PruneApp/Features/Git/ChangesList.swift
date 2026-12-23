@@ -181,7 +181,7 @@ struct ChangedFileView: View {
                     .id(modified)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 28).padding(.top, 62).padding(.bottom, 40)
+            .padding(.horizontal, 28).padding(.top, 30).padding(.bottom, 40)
         }
         // Draws again when the file is saved elsewhere.
         .task(id: file) {

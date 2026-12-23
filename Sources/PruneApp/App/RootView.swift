@@ -7,7 +7,7 @@ struct RootView: View {
         GeometryReader { window in
             let layout = Layout(width: window.size.width)
             Group {
-                if state.hasStarted { main(layout) } else { OnboardingView() }
+                if state.hasStarted { main() } else { OnboardingView() }
             }
             .environment(\.layout, layout)
             .textSelection(.enabled)
@@ -15,7 +15,9 @@ struct RootView: View {
             .id(state.language)
         }
         .background(.white)
-        .overlay(alignment: .top) { TitleBar().frame(height: TitleBar.height) }
+        .overlay(alignment: .top) {
+            if !state.hasStarted { TitleBar().frame(height: TitleBar.height) }
+        }
         .ignoresSafeArea()
         .preferredColorScheme(.light)
         .task(id: state.hasStarted) { await state.scanOnLaunch() }
@@ -25,16 +27,18 @@ struct RootView: View {
         .task { await state.watchApps() }
     }
 
-    private func main(_ layout: Layout) -> some View {
-        HStack(spacing: 0) {
-            Sidebar().frame(width: Layout.sidebar)
-            Rectangle().fill(Theme.line).frame(width: 1)
+    private var showsPlan: Bool {
+        // Git has its own buttons and needs the room.
+        if state.section == .git { return false }
+        if state.section == .overview { return state.isRunningPlan || state.planResults != nil }
+        return true
+    }
+
+    private func main() -> some View {
+        VStack(spacing: 0) {
+            TopBar()
             content.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            // Git has its own buttons and needs the room.
-            if state.section != .git {
-                Rectangle().fill(Theme.line).frame(width: 1)
-                PlanPanel().frame(width: layout.plan)
-            }
+            if showsPlan { PlanBar() }
         }
     }
 

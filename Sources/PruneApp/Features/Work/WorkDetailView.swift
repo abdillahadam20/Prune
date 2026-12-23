@@ -41,7 +41,7 @@ struct WorkDetailView: View {
                 }
             }
             .padding(.horizontal, layout.gutter)
-            .padding(.top, 56)
+            .padding(.top, 30)
             .padding(.bottom, 48)
             .frame(maxWidth: .infinity, alignment: .leading)
         }

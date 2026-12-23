@@ -19,7 +19,7 @@ struct GitView: View {
                     tabs
                 }
                 .padding(.horizontal, layout.gutter)
-                .padding(.top, 58)
+                .padding(.top, 30)
                 .padding(.bottom, 14)
                 if git.tab == .changes { ChangesList() } else { HistoryList() }
             }

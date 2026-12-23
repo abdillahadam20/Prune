@@ -1,0 +1,251 @@
+import PruneCore
+import SwiftUI
+
+/// The window's top bar: the logo, the section notch, the meters and the two controls at the right.
+struct TopBar: View {
+    @Environment(AppState.self) private var state
+    @Environment(\.layout) private var layout
+    @State private var note = FeedbackNote()
+    @State private var showsSettings = false
+    @State private var notchWidth: CGFloat = 480
+
+    private var updates: UpdateState { state.updates }
+
+    private var sections: [Section] {
+        Section.allCases.filter { $0 != .git || state.section == .git || !state.gitRepos.isEmpty }
+    }
+
+    var body: some View {
+        GeometryReader { box in
+            ZStack(alignment: .top) {
+                Color.white
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .allowsHitTesting(false)
+                    .sheet(isPresented: Bindable(updates).isAsking) { updateQuestion }
+
+                VStack(spacing: 0) {
+                    Spacer(minLength: 0)
+                    Rectangle().fill(Theme.line).frame(height: 1)
+                }
+                .allowsHitTesting(false)
+
+                HStack(spacing: 0) {
+                    brand
+                    Spacer(minLength: 0)
+                    // The meters step aside when the window is too narrow for them and the notch.
+                    ViewThatFits(in: .horizontal) {
+                        rightGroup(showMeters: true)
+                        rightGroup(showMeters: false)
+                    }
+                    .frame(width: maxRightWidth(for: box.size.width), alignment: .trailing)
+                }
+                .padding(.trailing, 24)
+                .frame(maxHeight: .infinity)
+
+                notch
+            }
+            .frame(width: box.size.width, height: 60)
+            .background(TitleBar())
+            .sheet(isPresented: Bindable(state).isGivingFeedback) { FeedbackDialog(note: $note) }
+            .onChange(of: updates.isAsking) { _, isAsking in
+                if isAsking { showsSettings = false }
+            }
+            .onPreferenceChange(NotchWidthKey.self) { width in
+                if width > 0 { notchWidth = width }
+            }
+        }
+        .frame(height: 60)
+    }
+
+    private var brand: some View {
+        HStack(spacing: 8) {
+            PruneMark().frame(height: 26)
+            Text("Prune").font(.system(size: 16, weight: .bold)).foregroundStyle(Theme.ink)
+        }
+        .padding(.leading, 88)
+        .allowsHitTesting(false)
+    }
+
+    private var notch: some View {
+        HStack(spacing: 2) {
+            ForEach(sections) { section in
+                NotchButton(section: section)
+            }
+        }
+        .padding(.horizontal, 38)
+        .frame(height: 48)
+        .background {
+            NotchShape().fill(Theme.logo).allowsHitTesting(false)
+        }
+        .background(GeometryReader { box in
+            Color.clear.preference(key: NotchWidthKey.self, value: box.size.width)
+        })
+        .animation(.easeInOut(duration: 0.2), value: state.section)
+    }
+
+    private func maxRightWidth(for windowWidth: CGFloat) -> CGFloat {
+        max(windowWidth / 2 - 24 - notchWidth / 2 - 8, 0)
+    }
+
+    private func rightGroup(showMeters: Bool) -> some View {
+        HStack(spacing: 18) {
+            if showMeters, state.section != .overview, let usage = state.usage {
+                TopMeter(label: tr("Memory", "Memori"), value: ByteFormat.memory(usage.memoryUsed),
+                         share: share(usage.memoryUsed, usage.memoryTotal), width: layout.isCompact ? 88 : 110)
+                TopMeter(label: "Disk", value: ByteFormat.gigabytes(usage.diskFree),
+                         share: share(usage.diskTotal - usage.diskFree, usage.diskTotal), width: layout.isCompact ? 88 : 110)
+            }
+            feedbackButton
+            settingsButton
+        }
+    }
+
+    private func share(_ part: Int64, _ total: Int64) -> Double {
+        guard total > 0 else { return 0 }
+        return min(max(Double(part) / Double(total), 0), 1)
+    }
+
+    private var feedbackButton: some View {
+        Button { state.isGivingFeedback = true } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "bubble.left.fill")
+                Text(tr("Feedback", "Masukan"))
+            }
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(Theme.brand)
+            .padding(.horizontal, 11)
+            .frame(height: 32)
+            .background(Theme.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 9))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(RowStyle())
+        .help(tr("Send feedback to the people who make Prune.", "Kirim masukan ke pembuat Prune."))
+        .accessibilityLabel(tr("Feedback", "Masukan"))
+    }
+
+    private var settingsButton: some View {
+        Button { showsSettings.toggle() } label: {
+            Image(systemName: "gearshape")
+                .font(.system(size: 16))
+                .foregroundStyle(Theme.ink)
+                .frame(width: 32, height: 32)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(RowStyle())
+        .help(tr("Settings", "Pengaturan"))
+        .accessibilityLabel(tr("Settings", "Pengaturan"))
+        .overlay(alignment: .topTrailing) {
+            if case .found = updates.step {
+                Circle().fill(Theme.green).frame(width: 8, height: 8).accessibilityHidden(true)
+            }
+        }
+        .popover(isPresented: $showsSettings, arrowEdge: .bottom) { settings }
+    }
+
+    private var settings: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            UpdateRow()
+            Toggle(tr("Check for Updates Every Day", "Cek Pembaruan Tiap Hari"), isOn: Bindable(updates).checksDaily)
+                .font(.system(size: 13))
+            LanguageSwitch()
+        }
+        .padding(18)
+        .frame(width: 280)
+        .background(.white)
+        .preferredColorScheme(.light)
+    }
+
+    @ViewBuilder private var updateQuestion: some View {
+        if case .found(let update) = updates.step {
+            UpdateQuestion(new: update.version, current: updates.version ?? "") {
+                Task { await updates.install { state.isRunningPlan || state.git.running != nil } }
+            }
+        }
+    }
+}
+
+private struct NotchButton: View {
+    @Environment(AppState.self) private var state
+    let section: Section
+    @State private var isHovered = false
+
+    var body: some View {
+        let selected = state.section == section
+        Button { state.go(to: section) } label: {
+            HStack(spacing: 6) {
+                Image(systemName: section.symbol).font(.system(size: 15))
+                if selected {
+                    Text(section.title).font(.system(size: 13.5, weight: .semibold)).lineLimit(1)
+                }
+            }
+            .foregroundStyle(selected || isHovered ? .white : Theme.notch)
+            .frame(width: selected ? nil : 42, height: 32)
+            .padding(.horizontal, selected ? 15 : 0)
+            .background(selected ? Theme.green : Color.clear, in: Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(RowStyle())
+        .onHover { isHovered = $0 }
+        .help(section.title)
+        .accessibilityLabel(section.title)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// A notch hanging from the top edge: flared ends above, rounded bottom corners.
+struct NotchShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        let flare: CGFloat = 15
+        let radius: CGFloat = 19
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+        path.addQuadCurve(to: CGPoint(x: rect.maxX - flare, y: rect.minY + flare),
+                          control: CGPoint(x: rect.maxX - flare, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX - flare, y: rect.maxY - radius))
+        path.addQuadCurve(to: CGPoint(x: rect.maxX - flare - radius, y: rect.maxY),
+                          control: CGPoint(x: rect.maxX - flare, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.minX + flare + radius, y: rect.maxY))
+        path.addQuadCurve(to: CGPoint(x: rect.minX + flare, y: rect.maxY - radius),
+                          control: CGPoint(x: rect.minX + flare, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.minX + flare, y: rect.minY + flare))
+        path.addQuadCurve(to: CGPoint(x: rect.minX, y: rect.minY),
+                          control: CGPoint(x: rect.minX + flare, y: rect.minY))
+        path.closeSubpath()
+        return path
+    }
+}
+
+private struct TopMeter: View {
+    let label: String
+    let value: String
+    let share: Double
+    let width: CGFloat
+
+    var body: some View {
+        VStack(spacing: 5) {
+            HStack(spacing: 4) {
+                Text(label).foregroundStyle(Theme.dim)
+                Spacer(minLength: 0)
+                Text(value).fontWeight(.semibold).foregroundStyle(Theme.ink)
+                    .lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .font(.system(size: 12))
+            GeometryReader { box in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Theme.track)
+                    Capsule().fill(share > 0.85 ? Theme.red : Theme.ink)
+                        .frame(width: box.size.width * share)
+                }
+            }
+            .frame(height: 4)
+        }
+        .frame(width: width)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct NotchWidthKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+}

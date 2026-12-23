@@ -7,17 +7,37 @@ struct ScreenHeader<Buttons: View>: View {
     @ViewBuilder var buttons: Buttons
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        ViewThatFits(in: .horizontal) {
             HStack(spacing: 16) {
-                Text(title).font(.system(size: layout.titleSize, weight: .bold)).foregroundStyle(Theme.ink)
-                    .lineLimit(2).fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    titleText
+                        .lineLimit(1).fixedSize(horizontal: true, vertical: false)
+                    subtitleText
+                        .lineLimit(1).fixedSize(horizontal: true, vertical: false)
+                }
+                Spacer(minLength: 12)
                 buttons.fixedSize()
             }
-            Text(subtitle).font(.system(size: 15)).foregroundStyle(Theme.dim)
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .firstTextBaseline, spacing: 16) {
+                    Text(title).font(.system(size: layout.titleSize, weight: .bold)).foregroundStyle(Theme.ink)
+                        .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    buttons.fixedSize()
+                }
+                subtitleText
+            }
         }
         .padding(.horizontal, layout.gutter)
-        .padding(.top, 62)
+        .padding(.top, 30)
+    }
+
+    private var titleText: some View {
+        Text(title).font(.system(size: layout.titleSize, weight: .bold)).foregroundStyle(Theme.ink)
+    }
+
+    private var subtitleText: some View {
+        Text(subtitle).font(.system(size: 15)).foregroundStyle(Theme.dim)
     }
 }
 

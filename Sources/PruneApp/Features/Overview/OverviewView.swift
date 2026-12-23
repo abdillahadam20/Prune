@@ -27,7 +27,7 @@ struct OverviewView: View {
                 ActiveWorkSection().padding(.top, 28)
             }
             .padding(.horizontal, layout.gutter)
-            .padding(.top, 60)
+            .padding(.top, 30)
             .padding(.bottom, 40)
             .animation(.easeInOut(duration: 0.35), value: state.isScanningSystem)
         }

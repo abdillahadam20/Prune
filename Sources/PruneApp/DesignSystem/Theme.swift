@@ -10,6 +10,7 @@ enum Theme {
     static let selected = Color(hex: 0xE6E5E0)
     static let track = Color(hex: 0xE0E0DB)
     static let logo = Color(hex: 0x17181C)
+    static let notch = Color(hex: 0xB4B6BB)
     static let brand = Color(hex: 0x267A4C)
     static let green = Color(hex: 0x2E8B57)
     static let amber = Color(hex: 0xB9770E)

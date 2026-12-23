@@ -6,11 +6,8 @@ struct Layout: Equatable, Sendable {
 
     init(width: CGFloat = 1440) { isCompact = width < 1320 }
 
-    static let sidebar: CGFloat = 232
-    var plan: CGFloat { isCompact ? 300 : 360 }
-    var planPadding: CGFloat { isCompact ? 24 : 32 }
-    var gutter: CGFloat { isCompact ? 32 : 56 }
-    var titleSize: CGFloat { isCompact ? 26 : 32 }
+    var gutter: CGFloat { isCompact ? 32 : 48 }
+    var titleSize: CGFloat { isCompact ? 26 : 30 }
     var reason: CGFloat { isCompact ? 212 : 260 }
 }
 

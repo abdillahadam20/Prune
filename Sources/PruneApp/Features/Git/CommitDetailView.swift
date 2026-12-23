@@ -23,7 +23,7 @@ struct CommitDetailView: View {
                 }
             }
             .padding(.horizontal, 28)
-            .padding(.top, 62)
+            .padding(.top, 30)
             .padding(.bottom, 40)
             .frame(maxWidth: .infinity, alignment: .leading)
         }

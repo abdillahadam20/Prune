@@ -2,27 +2,6 @@ import AppKit
 import PruneCore
 import SwiftUI
 
-struct FeedbackRow: View {
-    @Environment(AppState.self) private var state
-    /// Kept here, so closing the dialog by accident loses nothing.
-    @State private var note = FeedbackNote()
-
-    var body: some View {
-        Button { state.isGivingFeedback = true } label: {
-            HStack(spacing: 8) {
-                Image(systemName: "bubble.left.fill").font(.system(size: 12.5))
-                Text(tr("Send feedback", "Kirim masukan"))
-            }
-            .font(.system(size: 13.5, weight: .semibold)).foregroundStyle(Theme.brand)
-            .frame(maxWidth: .infinity).frame(height: 38)
-            .background(Theme.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 9))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(RowStyle())
-        .sheet(isPresented: Bindable(state).isGivingFeedback) { FeedbackDialog(note: $note) }
-    }
-}
-
 struct FeedbackDialog: View {
     enum Step: Equatable { case writing, sending, sent, failed(FeedbackSender.Problem) }
 
