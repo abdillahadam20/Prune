@@ -166,7 +166,7 @@
     },
     "local": {
       "title": "It never leaves your Mac",
-      "text": "The app has no account, no server and no tracking. Once a day Prune asks GitHub for a new version, and you can turn that off. Otherwise it goes online only when you ask: to push or get updates in Git, to update itself, or to show pull requests, which stays off until you turn it on. The source is open so you can check.",
+      "text": "The app has no account, no server and no tracking. Once a day Prune asks GitHub for a new version, and you can turn that off. Otherwise it goes online only when you ask: to push or get updates in Git, to update itself, to send feedback, or to show pull requests, which stays off until you turn it on. The source is open so you can check.",
       "picture": "Everything happens here"
     }
   },
@@ -251,15 +251,24 @@
   "feedback": {
     "title": "What should be better?",
     "description": "Tell us what is broken, confusing or missing in Prune. A short note is fine.",
-    "form": "Fill in the form",
-    "formText": "No account needed. Only the people who make Prune can read it. The form is from Google and loads when you open it.",
-    "open": "Open the form",
-    "close": "Close the form",
-    "tab": "Open it in a new tab",
-    "frame": "Feedback form",
-    "github": "Report it on GitHub",
-    "githubText": "For people with a GitHub account. Everyone can read it, so leave out private file names.",
-    "issue": "Go to GitHub",
-    "private": "Prune never sends feedback by itself. You only share what you write here."
+    "kind": "What is it about?",
+    "broken": "Something is broken",
+    "idea": "An idea",
+    "other": "Something else",
+    "text": "Tell us more",
+    "system": "Your computer",
+    "email": "Email, if you want a reply",
+    "send": "Send",
+    "sending": "Sending…",
+    "where": "No account needed. Your note goes to a Google Form that only the people who make Prune can read. Leave out passwords and private file names.",
+    "along": "Prune {version} is sent along.",
+    "failed": "Not sent. Check your connection and try again. Your text is still here.",
+    "direct": "Open the Google Form instead",
+    "thanks": "Thank you",
+    "thanksText": "Your note is on its way to the people who make Prune.",
+    "another": "Write another one",
+    "github": "Prefer GitHub?",
+    "githubText": "You need an account, and everyone can read it.",
+    "issue": "Report it on GitHub"
   }
 }
