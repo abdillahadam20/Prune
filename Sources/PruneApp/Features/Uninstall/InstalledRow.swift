@@ -4,39 +4,42 @@ import SwiftUI
 
 struct InstalledRow: View {
     @Environment(AppState.self) private var state
-    @Environment(\.layout) private var layout
     let app: InstalledApp
     let largest: Int64
 
     var body: some View {
         let item = PlanItem(target: .uninstall(app), bytes: app.bytes)
         let ticked = app.blocker == nil && state.isPlanned(item)
-        HStack(spacing: 14) {
-            Button { state.toggle(item) } label: {
-                HStack(spacing: 14) {
-                    CheckBox(isOn: ticked).opacity(app.blocker == nil ? 1 : 0.35)
-                    Image(nsImage: NSWorkspace.shared.icon(forFile: app.url.path)).resizable().frame(width: 36, height: 36)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(app.name).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.ink)
-                        Text(app.signOfUse).font(.system(size: 12.5)).foregroundStyle(Theme.dim)
+        GeometryReader { box in
+            let showsSizes = box.size.width >= 900
+            HStack(spacing: 14) {
+                Button { state.toggle(item) } label: {
+                    HStack(spacing: 14) {
+                        CheckBox(isOn: ticked).opacity(app.blocker == nil ? 1 : 0.35)
+                        Image(nsImage: NSWorkspace.shared.icon(forFile: app.url.path)).resizable().frame(width: 36, height: 36)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(app.name).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.ink)
+                            Text(app.signOfUse).font(.system(size: 12.5)).foregroundStyle(Theme.dim)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
-                .contentShape(Rectangle())
+                .buttonStyle(RowStyle(fadesWhenDisabled: false))
+                .disabled(app.blocker != nil)
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(ticked ? [.isButton, .isSelected] : .isButton)
+                if let blocker = app.blocker {
+                    BlockerHint(app: app, blocker: blocker).frame(width: 170, alignment: .leading)
+                } else if showsSizes {
+                    sizes.frame(width: 170, alignment: .leading)
+                }
+                Text(ByteFormat.gigabytes(app.bytes)).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.ink)
+                    .frame(width: 62, alignment: .trailing)
             }
-            .buttonStyle(RowStyle(fadesWhenDisabled: false))
-            .disabled(app.blocker != nil)
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(ticked ? [.isButton, .isSelected] : .isButton)
-            if let blocker = app.blocker {
-                BlockerHint(app: app, blocker: blocker).frame(width: layout.isCompact ? 132 : 170, alignment: .leading)
-            } else if !layout.isCompact {
-                sizes.frame(width: 170, alignment: .leading)
-            }
-            Text(ByteFormat.gigabytes(app.bytes)).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.ink)
-                .frame(width: 62, alignment: .trailing)
+            .lineLimit(1)
+            .frame(width: box.size.width, height: 62, alignment: .leading)
         }
-        .lineLimit(1)
         .frame(height: 62)
     }
 
