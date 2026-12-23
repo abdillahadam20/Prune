@@ -52,6 +52,12 @@ a new system or a second file is added there only. The page is written for a Mac
 after loading, the button looks at the browser and offers what fits. A file for
 Apple silicon and Intel is enough while one file runs on both.
 
+## The download count
+
+The line under the button asks GitHub's public API how often the files of all releases
+were downloaded. Updates and repeat downloads count too, so it says downloads, not users.
+When GitHub does not answer, the line leaves the number out.
+
 ## Add a guide page
 
 Create `content/en/guide/<name>.md` and `content/id/guide/<name>.md`. Both files
