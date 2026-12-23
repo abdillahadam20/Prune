@@ -8,17 +8,17 @@ struct OverviewView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 14) {
-                    Spacer(minLength: 0)
-                    ScanStatus()
+                ZStack(alignment: .topTrailing) {
+                    if state.isScanningSystem {
+                        ScanSection().transition(.opacity)
+                    } else if let usage = state.usage {
+                        ScoreRow(score: HealthScore(usage), usage: usage)
+                            .frame(maxWidth: .infinity, alignment: .leading).transition(.opacity)
+                    }
+                    HStack(spacing: 14) { ScanStatus() }
+                        .font(.system(size: 14)).foregroundStyle(Theme.dim).lineLimit(1)
                 }
-                .font(.system(size: 14)).foregroundStyle(Theme.dim).lineLimit(1)
-                .frame(height: 32)
-                if state.isScanningSystem {
-                    ScanSection().padding(.top, 8).transition(.opacity)
-                } else if let usage = state.usage {
-                    ScoreRow(score: HealthScore(usage), usage: usage).transition(.opacity)
-                }
+                .frame(maxWidth: .infinity, alignment: .topTrailing)
                 VStack(spacing: 14) {
                     GeometryReader { box in
                         let room = max(box.size.width - 14, 0)
@@ -41,7 +41,7 @@ struct OverviewView: View {
                     }
                     .frame(height: 168)
                 }
-                .padding(.top, 26)
+                .padding(.top, 20)
             }
             .padding(.horizontal, layout.gutter)
             .padding(.top, 26)
@@ -98,7 +98,8 @@ private struct ScoreRow: View {
                     number
                     summary
                     Spacer(minLength: 0)
-                    meters
+                    // Below the scan button, which sits in the corner above.
+                    meters.padding(.top, 48)
                 }
             }
         }
@@ -125,9 +126,9 @@ private struct ScoreRow: View {
         HStack(spacing: 18) {
             Meter(label: tr("Memory", "Memori"), value: memoryValue,
                   share: share(usage.memoryUsed, usage.memoryTotal))
-            Meter(label: tr("Swap", "Swap"), value: swapValue,
+            Meter(label: "Swap", value: swapValue,
                   share: share(usage.swapUsed, usage.swapTotal))
-            Meter(label: tr("Disk", "Disk"),
+            Meter(label: "Disk",
                   value: ByteFormat.gigabytes(usage.diskFree) + " " + tr("free", "kosong"),
                   share: share(usage.diskTotal - usage.diskFree, usage.diskTotal))
         }
@@ -182,7 +183,7 @@ private struct Meter: View {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text(label).font(.system(size: 12.5)).foregroundStyle(Theme.dim).lineLimit(1)
                 Spacer(minLength: 0)
-                Text(value).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
+                Text(value).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.ink)
                     .lineLimit(1).minimumScaleFactor(0.75)
             }
             GeometryReader { box in
@@ -194,7 +195,7 @@ private struct Meter: View {
             }
             .frame(height: 4)
         }
-        .frame(width: 150)
+        .frame(width: 160)
         .accessibilityElement(children: .combine)
     }
 }

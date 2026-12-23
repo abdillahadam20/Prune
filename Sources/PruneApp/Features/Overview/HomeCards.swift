@@ -69,26 +69,27 @@ struct CleanHomeCard: View {
     }
 
     private func ready(_ cleanable: Int64) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(ByteFormat.gigabytes(cleanable))
-                .font(.system(size: 64, weight: .bold))
-                .foregroundStyle(.white)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-            Text(tr("safe to delete now. You see the list before anything goes.",
-                    "aman dihapus sekarang. Kamu lihat dulu daftarnya sebelum ada yang hilang."))
-                .font(.system(size: 12.5))
-                .lineSpacing(1)
-                .foregroundStyle(.white.opacity(0.8))
-                .frame(maxWidth: 230, alignment: .leading)
-                .fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .center, spacing: 20) {
+                Text(ByteFormat.gigabytes(cleanable))
+                    .font(.system(size: 64, weight: .bold))
+                    .foregroundStyle(.white)
+                    .fixedSize()
+                Text(tr("safe to delete now. You see the list before anything goes.",
+                        "aman dihapus sekarang. Kamu lihat dulu daftarnya sebelum ada yang hilang."))
+                    .font(.system(size: 14))
+                    .lineSpacing(2)
+                    .foregroundStyle(.white.opacity(0.85))
+                    .frame(maxWidth: 270, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Text(tr("See and clean", "Lihat dan bersihkan"))
-                .font(.system(size: 12.5, weight: .semibold))
+                .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(Theme.brand)
-                .padding(.horizontal, 12)
-                .frame(height: 26)
+                .padding(.horizontal, 18)
+                .frame(height: 36)
                 .background(.white, in: Capsule())
-                .padding(.top, 2)
+                .padding(.top, 8)
             Spacer(minLength: 4)
             if let storage = state.storage {
                 CleanShareBar(storage: storage, doneBytes: state.doneWorkSize)
@@ -185,7 +186,7 @@ struct DiskHomeCard: View {
     }
 
     var body: some View {
-        HomeCard(section: .diskMap, symbol: Section.diskMap.symbol, title: tr("Disk", "Disk"),
+        HomeCard(section: .diskMap, symbol: Section.diskMap.symbol, title: "Disk",
                  background: Theme.rail, symbolColor: Theme.ink, titleColor: Theme.ink) {
             VStack(alignment: .leading, spacing: 10) {
                 if let usage = state.usage {
@@ -250,7 +251,10 @@ struct DiskHomeCard: View {
                                             .lineLimit(1)
                                             .fixedSize()
                                     }
-                                    EmptyView()
+                                    Text(part.name)
+                                        .font(.system(size: 12, weight: .semibold))
+                                        .foregroundStyle(Theme.ink)
+                                        .lineLimit(1)
                                 }
                                 .padding(7)
                             }
@@ -312,14 +316,10 @@ struct OptimizeHomeCard: View {
                         .fill(Theme.amber.opacity(0.35))
                         .frame(width: max(room * Double(app.memory) / total, 0), height: 44)
                         .overlay {
-                            ViewThatFits(in: .horizontal) {
-                                Text(app.name)
-                                    .font(.system(size: 12, weight: .semibold))
-                                    .foregroundStyle(Theme.ink)
-                                    .lineLimit(1)
-                                    .fixedSize()
-                                EmptyView()
-                            }
+                            Text(app.name)
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(Theme.ink)
+                                .lineLimit(1)
                             .padding(.horizontal, 6)
                         }
                 }
@@ -464,7 +464,7 @@ struct GitHomeCard: View {
                 HStack(spacing: 10) {
                     StatBox(count: changedCount, label: tr("with changes", "ada perubahan"), tint: Theme.red)
                     if state.showsPullRequests, let requests = state.ownPullRequests {
-                        StatBox(count: requests.count, label: tr("pull requests", "pull request"), tint: Theme.red)
+                        StatBox(count: requests.filter { $0.stage != .merged }.count, label: tr("pull requests", "pull request"), tint: Theme.red)
                     }
                 }
             }
