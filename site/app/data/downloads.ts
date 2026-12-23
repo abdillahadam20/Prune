@@ -16,6 +16,7 @@ export type Platform = {
 }
 
 export const releasesUrl = 'https://github.com/abdillahadam20/Prune/releases'
+export const releasesApi = 'https://api.github.com/repos/abdillahadam20/Prune/releases?per_page=100'
 
 // One file runs on both Apple silicon and Intel. Browsers do not say which chip.
 export const macFile = `${releasesUrl}/latest/download/Prune.dmg`

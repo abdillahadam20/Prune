@@ -41,7 +41,8 @@
     "line2": "Prune it back.",
     "sub": "Prune finds finished git worktrees, caches, idle apps and apps you never open. You pick what goes.",
     "guide": "Read the guide",
-    "small": "Free and open source, for macOS 14 or later"
+    "small": "Free and open source, for macOS 14 or later",
+    "downloads": "Downloaded {count} times"
   },
   "download": {
     "mac": "Download for Mac",

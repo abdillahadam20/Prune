@@ -31,7 +31,7 @@ const mark = 'size-[15px] opacity-60'
           <NuxtLink class="no-underline" :to="guide">{{ t('hero.guide') }}</NuxtLink>
         </Button>
       </div>
-      <p class="mt-[18px] text-[14.5px] text-muted-foreground">{{ t('hero.small') }}</p>
+      <p class="mt-[18px] text-[14.5px] text-muted-foreground">{{ t('hero.small') }}<DownloadCount /></p>
       <ul class="mt-3 flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 text-[13.5px] text-muted-foreground">
         <li class="flex items-center gap-1.5">
           <SystemMark system="mac" class="size-[15px] fill-current" />

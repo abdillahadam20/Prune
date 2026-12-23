@@ -41,7 +41,8 @@
     "line2": "Rapikan dengan Prune.",
     "sub": "Prune menemukan worktree git yang sudah selesai, cache, app yang menganggur, dan app yang tidak pernah kamu buka. Kamu yang pilih mana yang dibuang.",
     "guide": "Baca panduan",
-    "small": "Gratis dan open source, untuk macOS 14 atau lebih baru"
+    "small": "Gratis dan open source, untuk macOS 14 atau lebih baru",
+    "downloads": "Sudah diunduh {count} kali"
   },
   "download": {
     "mac": "Unduh untuk Mac",
