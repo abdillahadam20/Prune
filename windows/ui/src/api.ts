@@ -104,6 +104,7 @@ export const diskContents = (path: string) => ask<DiskContents>('read_disk_conte
 export const openApps = () => ask<OpenApp[] | null>('open_apps')
 export const openStartupList = () => ask<null>('open_startup_list')
 export const scanInstalled = () => ask<InstalledApp[]>('scan_installed')
+export const openFeedback = (isIndonesian: boolean) => ask<null>('open_feedback', { isIndonesian })
 export const openAppSettings = () => ask<null>('open_app_settings')
 /** Deletes for good, closes apps and starts uninstallers. Only the plan calls this, after the question. */
 export const runPlan = (worktrees: string[], caches: string[], close: { pid: number; startedAt: number }[], uninstall: string[]) =>

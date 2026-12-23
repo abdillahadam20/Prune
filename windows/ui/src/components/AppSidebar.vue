@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { GitBranch, GitGraph, Grid2x2, House, MemoryStick, PackageX, Trash2 } from 'lucide-vue-next'
+import { ArrowUpRight, GitBranch, GitGraph, Grid2x2, House, MemoryStick, MessageSquare, PackageX, Trash2 } from 'lucide-vue-next'
 import { computed } from 'vue'
+import { openFeedback } from '../api'
 import { git, gitRepos, openGit } from '../git'
-import { gigabytes, memory, tr } from '../language'
+import { gigabytes, language, memory, tr } from '../language'
 import { cleanItems, openWork, refreshApps, refreshInstalled, state, total, type Section } from '../state'
 import LanguageSwitch from './LanguageSwitch.vue'
 import PruneMark from './PruneMark.vue'
@@ -60,6 +61,9 @@ function go(section: Section) {
           <div class="h-full rounded-full" :class="meter.share > 0.85 ? 'bg-red' : 'bg-ink'" :style="{ width: `${meter.share * 100}%` }" />
         </div>
       </div>
+      <button type="button" class="flex w-full items-center gap-2 hover:text-brand" :title="tr('Opens a page in your browser. Prune sends nothing by itself.', 'Membuka halaman di browser. Prune sendiri tidak mengirim apa pun.')" @click="openFeedback(language === 'id')">
+        <MessageSquare :size="14" /><span class="flex-1 text-left">{{ tr('Send feedback', 'Kirim masukan') }}</span><ArrowUpRight :size="12" class="text-dim" />
+      </button>
       <LanguageSwitch />
     </div>
   </nav>

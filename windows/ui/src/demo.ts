@@ -312,6 +312,6 @@ export const answers: Record<string, unknown> = {
   git_push: gitDone((copy) => { copy.ahead = 0; copy.isPublished = true }), git_update: gitDone((copy) => { copy.behind = 0 }),
   git_switch: gitDone((copy, { branch }) => { copy.branch = branch }), git_create_branch: gitDone((copy, { text }) => { copy.branch = text.trim().toLowerCase().replaceAll(' ', '-').replace(/[^a-z0-9/-]/g, '') }),
   git_open_request: null,
-  open_apps: apps, open_startup_list: null, scan_installed: installed, open_app_settings: null,
+  open_apps: apps, open_startup_list: null, scan_installed: installed, open_app_settings: null, open_feedback: null,
   git_working_copy: gitWorkingCopy, git_file_diff: gitFileDiff, git_branches: ({ repo }: { repo: string }) => branchLists[repo] ?? [],
 }

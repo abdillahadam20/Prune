@@ -2,10 +2,9 @@
 //! files and branches are looked up here again, so nothing the window sends reaches git as it is.
 
 use crate::git::{accepted, background};
-use crate::Scanned;
+use crate::{browser, Scanned};
 use prune_core::branches::{self, branches};
 use prune_core::git_writer::{self, GitOutcome};
-use prune_core::shell::command;
 use prune_core::working_copy::{self, WorkingCopy};
 use serde::Deserialize;
 use std::path::{Path, PathBuf};
@@ -67,9 +66,6 @@ pub async fn git_open_request(scanned: State<'_, Scanned>, folder: PathBuf) -> R
     let folder = accepted(&scanned, &folder)?;
     background(move || {
         let page = working_copy::read(&folder).and_then(|copy| copy.request_page).filter(|page| page.starts_with("https://")).ok_or("no page for this branch")?;
-        // Hands the address straight to the browser, without a shell that would read it.
-        let mut browser = if cfg!(windows) { command("rundll32") } else { command("open") };
-        if cfg!(windows) { browser.arg("url.dll,FileProtocolHandler"); }
-        browser.arg(page).spawn().map(|_| ()).map_err(|error| error.to_string())
+        browser::open(&page)
     }).await?
 }
