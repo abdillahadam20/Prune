@@ -25,7 +25,7 @@ const hiddenLinks = computed(() => [
 </script>
 
 <template>
-  <header class="sticky top-3.5 z-10 px-gutter">
+  <header class="[view-transition-name:header] sticky top-3.5 z-10 px-gutter">
     <div class="mx-auto mt-3.5 flex h-[58px] max-w-[1120px] items-center gap-3 rounded-[29px] bg-muted/[.88] px-2 text-[15.5px] backdrop-blur-lg md:grid md:grid-cols-[1fr_auto_1fr]">
       <NuxtLink class="mr-auto ml-3 flex items-center gap-[9px] justify-self-start text-[19px] font-bold text-foreground no-underline" :to="home">
         <img :src="mark" alt="" class="h-[30px] w-auto">
@@ -59,7 +59,8 @@ const hiddenLinks = computed(() => [
         <Button as-child size="pill" variant="outline" class="hidden md:inline-flex">
           <a class="gap-2 text-foreground no-underline" href="https://github.com/abdillahadam20/Prune"><SystemMark system="github" class="size-[18px]" /><span class="max-[1100px]:sr-only">{{ t('nav.github') }}</span></a>
         </Button>
-        <Button as-child size="pill">
+        <!-- As wide in both languages, so the language switch stays under the pointer. -->
+        <Button as-child size="pill" class="md:min-w-[148px]">
           <NuxtLink :to="{ path: home, hash: '#download' }" class="text-primary-foreground no-underline"><Download class="size-[18px]" aria-hidden="true" />{{ t('nav.download') }}</NuxtLink>
         </Button>
       </div>

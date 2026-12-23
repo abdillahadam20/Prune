@@ -140,6 +140,12 @@
   }
 }
 
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: .18s;
+}
+
 /* The page's column, from the old site's .wrap. */
 @utility wrap {
   max-width: 1216px;

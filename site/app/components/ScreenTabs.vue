@@ -7,7 +7,8 @@ const { t, locale } = useI18n()
 const screens = ['overview', 'work', 'git', 'clean', 'optimize', 'uninstall'] as const
 type Screen = (typeof screens)[number]
 
-const active = ref<Screen>('overview')
+// Kept when the language changes.
+const active = useState<Screen>('screen', () => 'overview')
 const images = Object.fromEntries(screens.map(name => [name, useAsset(`/img/${locale.value}/screen-${name}.webp`)])) as Record<Screen, string>
 
 const label = (name: Screen) => t(`screens.tabs.${name}.label`)

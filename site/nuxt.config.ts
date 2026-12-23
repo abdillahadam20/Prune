@@ -10,6 +10,9 @@ export default defineNuxtConfig({
   compatibilityDate: '2025-08-01',
   telemetry: false,
 
+  // Pages fade into each other. Nuxt leaves it out for people who prefer less motion.
+  experimental: { viewTransition: true },
+
   modules: ['@nuxtjs/i18n', 'shadcn-nuxt', '@nuxt/content', '@nuxtjs/sitemap'],
 
   css: ['~/assets/css/tailwind.css'],
@@ -53,6 +56,8 @@ export default defineNuxtConfig({
     defaultLocale: 'en',
     // No redirect by browser language, and no cookie.
     detectBrowserLanguage: false,
+    // The old page keeps its language until the new one is there. app.vue finishes it.
+    skipSettingLocaleOnNavigate: true,
     locales: [
       { code: 'en', language: 'en-US', file: 'en.json', name: 'English' },
       { code: 'id', language: 'id-ID', file: 'id.json', name: 'Indonesia' },

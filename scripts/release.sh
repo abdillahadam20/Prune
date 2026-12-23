@@ -14,12 +14,16 @@ trap 'rm -rf "$STAGE"' EXIT
 cp -R dist/Prune.app "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
 cp packaging/Prune.icns "$STAGE/.VolumeIcon.icns"
+# The window with the arrow. See packaging/dmg-layout.py.
+mkdir "$STAGE/.background"
+cp packaging/dmg-background.tiff "$STAGE/.background/background.tiff"
+cp packaging/dmg-DS_Store "$STAGE/.DS_Store"
 
 # The opened disk shows Prune's icon, which can only be switched on while the disk is writable.
 # The .dmg file itself cannot have one: a download loses a file's own icon.
 WORK="$(mktemp -d)"
 trap 'rm -rf "$STAGE" "$WORK"' EXIT
-hdiutil create -volname Prune -srcfolder "$STAGE" -format UDRW -ov -quiet "$WORK/rw.dmg"
+hdiutil create -volname Prune -fs HFS+ -srcfolder "$STAGE" -format UDRW -ov -quiet "$WORK/rw.dmg"
 mkdir "$WORK/disk"
 hdiutil attach -quiet -nobrowse -mountpoint "$WORK/disk" "$WORK/rw.dmg"
 SetFile -a C "$WORK/disk" || { hdiutil detach -quiet "$WORK/disk"; exit 1; }
