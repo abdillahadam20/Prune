@@ -62,7 +62,8 @@ fn lists_what_is_inside_one_folder() {
     let sandbox = Sandbox::new();
     let big = "x".repeat(400_000);
     sandbox.write("Downloads/big/deep/a", &big);
-    sandbox.write("Downloads/small.txt", "hello");
+    // Windows keeps files below 700 bytes in its own list, where they take no space.
+    sandbox.write("Downloads/small.txt", &big[..5_000]);
 
     let found = disk_map::contents(&sandbox.path("Downloads"));
     assert!(found.is_readable);
