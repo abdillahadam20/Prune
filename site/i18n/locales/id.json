@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Prune: pembersih Mac gratis dan pengelola git worktree",
-    "description": "App Mac gratis dan open source yang menemukan worktree git yang sudah selesai, cache, app yang menganggur, dan app yang tidak pernah kamu buka, lalu membersihkannya setelah kamu setujui.",
+    "description": "App Mac gratis dan open source untuk membersihkan cache, worktree git yang sudah selesai, dan app yang tidak dipakai. Semua menunggu persetujuanmu.",
     "guideTitle": "Panduan Prune: {title}"
   },
   "nav": {
