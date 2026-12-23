@@ -9,6 +9,11 @@ struct ChangesList: View {
     private var git: GitState { state.git }
 
     var body: some View {
+        content
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    @ViewBuilder private var content: some View {
         if let copy = git.copy {
             if copy.files.isEmpty {
                 note(tr("Nothing changed since the last commit.", "Tidak ada yang berubah sejak commit terakhir."))

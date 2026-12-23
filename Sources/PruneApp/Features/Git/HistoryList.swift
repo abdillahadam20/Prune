@@ -1,6 +1,17 @@
 import PruneCore
 import SwiftUI
 
+/// Reads commits and their graph off the main thread, for the full history and the short one.
+enum CommitHistory {
+    static func load(repo: URL, limit: Int) async -> [HistoryRow.Content]? {
+        await Task.detached(priority: .userInitiated) { () -> [HistoryRow.Content]? in
+            guard let commits = HistoryScanner.commits(in: repo, limit: limit) else { return nil }
+            let graph = CommitGraph.rows(commits.map { ($0.hash, $0.parents) })
+            return zip(commits, graph).map { HistoryRow.Content(commit: $0, graph: $1) }
+        }.value
+    }
+}
+
 /// All commits of one project, on every branch.
 struct HistoryList: View {
     @Environment(AppState.self) private var state
@@ -60,12 +71,8 @@ struct HistoryList: View {
         }
         isLoading = true
         let limit = limit
-        let read = await Task.detached(priority: .userInitiated) { () -> [HistoryRow.Content]? in
-            // One more than needed tells whether there are older ones.
-            guard let commits = HistoryScanner.commits(in: repo, limit: limit + 1) else { return nil }
-            let graph = CommitGraph.rows(commits.map { ($0.hash, $0.parents) })
-            return zip(commits, graph).map { HistoryRow.Content(commit: $0, graph: $1) }
-        }.value
+        // One more than needed tells whether there are older ones.
+        let read = await CommitHistory.load(repo: repo, limit: limit + 1)
         // Another project may have been chosen in the meantime.
         guard !Task.isCancelled else { return }
         isUnreadable = read == nil
