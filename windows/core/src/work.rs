@@ -1,6 +1,7 @@
 //! Git worktrees and how far along each of them is. Only reads.
 
 use crate::paths;
+use crate::processes::{self, RunningProcess};
 use crate::shell::{git, git_succeeds};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
@@ -118,6 +119,7 @@ pub fn scan(roots: &[PathBuf]) -> WorkScan {
     let mut repos: Vec<PathBuf> = roots.iter().flat_map(|root| crate::repo_finder::repos(root)).collect();
     repos.sort_by_key(|repo| paths::key(repo));
     repos.dedup_by_key(|repo| paths::key(repo));
+    let processes = processes::all().unwrap_or_default();
     let next = std::sync::atomic::AtomicUsize::new(0);
     let items = std::sync::Mutex::new(vec![]);
     // Git waits for the disk most of the time, but too many at once would slow the PC down.
@@ -125,7 +127,7 @@ pub fn scan(roots: &[PathBuf]) -> WorkScan {
         for _ in 0..repos.len().min(6) {
             threads.spawn(|| {
                 while let Some(repo) = repos.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
-                    let found = inspect_repo(repo);
+                    let found = inspect_repo(repo, &processes);
                     items.lock().unwrap().extend(found);
                 }
             });
@@ -137,10 +139,10 @@ pub fn scan(roots: &[PathBuf]) -> WorkScan {
 }
 
 /// Every worktree of one repo.
-pub fn inspect_repo(repo: &Path) -> Vec<WorkItem> {
+pub fn inspect_repo(repo: &Path, processes: &[RunningProcess]) -> Vec<WorkItem> {
     let Some(list) = git(&["worktree", "list", "--porcelain"], repo) else { return vec![] };
     let bases = base_refs(repo);
-    parse(&list).into_iter().map(|tree| inspect(tree, repo, &bases)).collect()
+    parse(&list).into_iter().map(|tree| inspect(tree, repo, &bases, processes)).collect()
 }
 
 /// The refs a finished branch ends up in: origin's default branch and its local twin,
@@ -158,7 +160,7 @@ pub fn base_refs(repo: &Path) -> Vec<String> {
     ["origin/main", "origin/master", "main", "master"].into_iter().filter(|name| exists(name)).map(String::from).collect()
 }
 
-fn inspect(tree: Worktree, repo: &Path, bases: &[String]) -> WorkItem {
+fn inspect(tree: Worktree, repo: &Path, bases: &[String], processes: &[RunningProcess]) -> WorkItem {
     let exists = tree.path.exists();
     let is_base = |branch: &String| bases.iter().any(|base| base.strip_prefix("origin/").unwrap_or(base) == branch);
     let state = if tree.is_prunable || !exists {
@@ -175,7 +177,7 @@ fn inspect(tree: Worktree, repo: &Path, bases: &[String]) -> WorkItem {
         uncommitted_files: if exists { uncommitted_files(&tree.path) } else { Some(0) },
         last_commit: git(&["log", "-1", "--format=%ct", &tree.head], repo).and_then(|text| text.trim().parse().ok()),
         local_only_files: if exists && !tree.is_main { local_only_files(&tree.path, repo) } else { Some(vec![]) },
-        running_program: None,
+        running_program: processes::main_in(&tree.path, processes),
         worktree: tree,
         state,
     }

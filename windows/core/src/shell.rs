@@ -16,6 +16,8 @@ pub fn command(program: &str) -> Command {
 
 fn run_git(arguments: &[&str], folder: &Path) -> Option<Output> {
     command("git")
+        // Without this, Git for Windows stops at paths over 260 characters, which node_modules is full of.
+        .args(["-c", "core.longpaths=true"])
         .args(arguments)
         .current_dir(folder)
         // Git must never take the index lock behind the user's back or wait for a password.

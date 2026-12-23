@@ -24,10 +24,10 @@ Goal: everything the Mac app does, on Windows 10 (22H2) and 11, with the same lo
 
 ## What must not be copied blindly
 
-1. **Deleting a worktree that is in use.** Windows refuses to delete open files, so `git worktree remove` can stop halfway. Before calling git, rename the folder and rename it back: Windows refuses that when anything inside is open, and then nothing has been touched. Never `--force`.
+1. **Deleting a worktree that is in use.** Windows refuses to delete open files, so `git worktree remove` can stop halfway. Before calling git, Prune renames the folder and renames it back: Windows refuses that when anything inside is open, and then nothing has been touched. Never `--force`.
 2. **Links.** Junctions and symlinks are never followed, neither when measuring nor when deleting. Check the reparse attribute, not only "is symlink".
 3. **OneDrive.** Files that are only in the cloud take no space. Read attributes only: opening one would download it.
-4. **App caches.** Windows has no folder that holds only caches; `AppData\Local` also holds real data. So there is a fixed list: the user's `Temp` (only entries older than a day), and the `Cache`, `Code Cache` and `GPUCache` folders of known browsers and Electron apps, only while that app is closed.
+4. **App caches.** Windows has no folder that holds only caches; `AppData\Local` also holds real data. So there is a fixed list: the user's `Temp` (only entries untouched for a week, like Windows' own Disk Cleanup), and the `Cache`, `Code Cache` and `GPUCache` folders of known browsers and Electron apps, only while that app is closed.
 5. **Uninstall cannot be undone.** Mac apps go to the Trash; Windows apps have their own uninstaller. The dialog must say so. Leftover folders go to the Recycle Bin, and only on an exact name match. Prune never runs a silent uninstall and never edits the registry.
 6. **Paths.** Compare without case, accept paths over 260 characters, and expect `/` from git and `\` from Windows.
 7. **Admin rights.** Prune never asks for them. What needs them is shown with the reason.
