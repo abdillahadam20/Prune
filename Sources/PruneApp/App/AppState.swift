@@ -385,6 +385,7 @@ final class AppState {
                 case .app: .skipped(.offLimits)
                 }
             }.value
+            if let outcome = outcomes[item.id] { takeOffLists(item, outcome) }
         }
         planResults = items.compactMap { item in outcomes[item.id].map { PlanResult(item: item, outcome: $0) } }
         tickedApps = []
@@ -393,6 +394,19 @@ final class AppState {
         if diskMap != nil { Task { await mapDisk() } }
         await refreshApps()
         await scanWork()
+    }
+
+    /// The full scan after a plan takes a while. Until it is done, what is gone must not look like it is still there.
+    private func takeOffLists(_ item: PlanItem, _ outcome: ActionOutcome) {
+        guard case .done(let freed, let note) = outcome else { return }
+        switch item.target {
+        case .worktree(let gone):
+            work?.items.removeAll { $0.worktree.path == gone.worktree.path }
+            storage?.worktrees[gone.worktree.path] = nil
+        case .cache(let kind): storage?.cleaned(kind, freed: freed, isComplete: note == nil)
+        case .uninstall(let app): installed?.removeAll { $0.url == app.url }
+        case .app: break
+        }
     }
 
     // MARK: Memory

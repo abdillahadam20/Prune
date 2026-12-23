@@ -52,3 +52,17 @@ import Testing
     let full = score(free: 0, swap: 20, memory: 16)
     #expect(full.value == 5 && full.level == .troubled)
 }
+
+@Test func aCleanedCacheLeavesTheListAtOnce() {
+    var scan = StorageScan(worktrees: [:], caches: [CacheItem(kind: .npm, bytes: 100), CacheItem(kind: .pnpm, bytes: 50)], projects: 0, applications: 0)
+    // Freed less than was listed, but nothing was left behind.
+    scan.cleaned(.npm, freed: 90, isComplete: true)
+    #expect(scan.caches.map(\.kind) == [.pnpm])
+    #expect(scan.cacheTotal == 50)
+}
+
+@Test func aPartlyCleanedCacheKeepsWhatIsLeft() {
+    var scan = StorageScan(worktrees: [:], caches: [CacheItem(kind: .apps, bytes: 100)], projects: 0, applications: 0)
+    scan.cleaned(.apps, freed: 70, isComplete: false)
+    #expect(scan.cacheTotal == 30)
+}

@@ -137,13 +137,16 @@ struct PlanPanel: View {
 
     private var button: some View {
         let done = state.planResults != nil
-        let enabled = done || (!items.isEmpty && !state.isRunningPlan && !state.isScanningWork && !state.isLoadingPullRequests)
+        // The sizes may still change, so nothing can be deleted until the scan is done.
+        let isChecking = !done && !state.isRunningPlan && (state.isScanningWork || state.isLoadingPullRequests)
+        let enabled = done || (!items.isEmpty && !state.isRunningPlan && !isChecking)
         return Button {
             if done { state.dismissResults() } else { isConfirming = true }
         } label: {
             HStack(spacing: 10) {
-                if state.isRunningPlan { ProgressView().controlSize(.small) }
-                Text(state.isRunningPlan ? tr("Running…", "Menjalankan…") : done ? tr("Done", "Selesai") : actionLabel)
+                if state.isRunningPlan || isChecking { ProgressView().controlSize(.small) }
+                Text(state.isRunningPlan ? tr("Running…", "Menjalankan…") : done ? tr("Done", "Selesai")
+                    : isChecking ? tr("Checking your Mac…", "Memeriksa Mac kamu…") : actionLabel)
             }
             .font(.system(size: 15, weight: .semibold))
             .foregroundStyle(enabled ? .white : Theme.dim)
