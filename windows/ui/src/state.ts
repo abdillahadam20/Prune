@@ -1,12 +1,12 @@
 import { computed, reactive } from 'vue'
-import { readUsage, runPlan, scanClean, scanWork, type Cleanable, type Outcome, type Reading, type Work, type WorkItem } from './api'
+import { openApps, readUsage, runPlan, scanClean, scanWork, type Cleanable, type OpenApp, type Outcome, type Reading, type Work, type WorkItem } from './api'
 import { tr } from './language'
 import { displayName } from './wording'
 
-export type Section = 'overview' | 'work' | 'git' | 'clean'
+export type Section = 'overview' | 'work' | 'git' | 'clean' | 'optimize'
 
-/** One thing the plan can delete. */
-export interface PlanItem { id: string; name: string; bytes: number; path: string; work: WorkItem | null }
+/** One thing the plan can delete or close. For an app, `bytes` is memory. */
+export interface PlanItem { id: string; name: string; bytes: number; path: string; work: WorkItem | null; app?: OpenApp }
 export interface PlanResult { item: PlanItem; outcome: Outcome }
 
 export const state = reactive({
@@ -20,6 +20,13 @@ export const state = reactive({
   cleanable: null as Cleanable | null,
   /** What the user wants to keep. Everything else on the Clean screen is in the plan. */
   kept: new Set<string>(),
+  /** Memory over the last five minutes, from when Prune was opened. */
+  memoryHistory: [] as { at: number; used: number }[],
+  /** Biggest first; null until the first reading. */
+  apps: null as OpenApp[] | null,
+  appsFailed: false,
+  /** Runs of apps the user wants to close. Nothing is ticked for them. */
+  ticked: new Set<string>(),
   isRunningPlan: false,
   planFailed: false,
   results: null as PlanResult[] | null,
@@ -37,20 +44,32 @@ export const cleanItems = computed<PlanItem[]>(() => {
   const caches = state.cleanable.caches.map((cache): PlanItem => ({ ...cache, name: cache.id === 'temp' ? tr('Old temporary files', 'File sementara lama') : cache.name, work: null }))
   return [...worktrees, ...caches].sort((a, b) => b.bytes - a.bytes)
 })
-export const planItems = computed(() => cleanItems.value.filter((item) => !state.kept.has(item.id)))
+export const appItems = computed(() => (state.apps ?? []).filter((app) => !app.program && state.ticked.has(runOf(app)))
+  .map((app): PlanItem => ({ id: `app:${app.pid}`, name: app.name, bytes: app.memory, path: '', work: null, app })))
+export const planItems = computed(() => [...cleanItems.value.filter((item) => !state.kept.has(item.id)), ...appItems.value])
 export const total = (items: PlanItem[]) => items.reduce((sum, item) => sum + item.bytes, 0)
+
+/** Windows gives pids out again, so the start belongs to it. */
+export const runOf = (app: OpenApp) => `${app.pid} ${app.startedAt}`
+const IDLE_AFTER = 30 * 60
+export const isIdle = (app: OpenApp) => !app.program && app.idleSeconds >= IDLE_AFTER
+
+export function toggleApp(app: OpenApp) {
+  if (!state.ticked.delete(runOf(app))) state.ticked.add(runOf(app))
+}
 
 export function toggle(item: PlanItem) {
   if (!state.kept.delete(item.id)) state.kept.add(item.id)
 }
 
-/** Deletes exactly the given items: the ones the question named. */
+/** Deletes and closes exactly the given items: the ones the question named. */
 export async function runConfirmed(items: PlanItem[]) {
   if (state.isRunningPlan || state.isScanning) return
   state.isRunningPlan = true
   state.planFailed = false
   try {
-    const ran = await runPlan(items.filter((item) => item.work).map((item) => item.id), items.filter((item) => !item.work).map((item) => item.id))
+    const ran = await runPlan(items.filter((item) => item.work).map((item) => item.id), items.filter((item) => !item.work && !item.app).map((item) => item.id),
+      items.flatMap(({ app }) => app ? [{ pid: app.pid, startedAt: app.startedAt }] : []))
     state.results = ran.flatMap(({ id, outcome }) => {
       const item = items.find((item) => item.id === id)
       return item ? [{ item, outcome }] : []
@@ -62,7 +81,9 @@ export async function runConfirmed(items: PlanItem[]) {
       state.cleanable.caches = state.cleanable.caches.filter((item) => !gone.has(item.id))
     }
     if (state.work) state.work.items = state.work.items.filter((item) => !gone.has(item.worktree.path))
+    if (state.apps) state.apps = state.apps.filter((app) => !gone.has(`app:${app.pid}`))
   } catch { state.planFailed = true }
+  state.ticked.clear()
   state.isRunningPlan = false
 }
 
@@ -83,7 +104,27 @@ export function start() {
   void rescan()
 }
 
+/** Only while someone looks at the list, or ticked something on it. */
+export async function watchApps() {
+  if (state.hasStarted && !state.isRunningPlan && (state.section === 'optimize' || state.ticked.size)) await refreshApps()
+  setTimeout(watchApps, 3000)
+}
+
+export async function refreshApps() {
+  const apps = await openApps().catch(() => null)
+  // A list from before the plan would bring back what it closed.
+  if (state.isRunningPlan) return
+  state.appsFailed = !apps
+  if (apps) state.apps = apps
+}
+
+export const HISTORY = 5 * 60_000
+
 export async function watchUsage() {
   state.reading = await readUsage().catch(() => null)
+  if (state.reading) {
+    const at = Date.now()
+    state.memoryHistory = [...state.memoryHistory.filter((sample) => at - sample.at <= HISTORY), { at, used: state.reading.usage.memoryUsed }]
+  }
   setTimeout(watchUsage, 2000)
 }

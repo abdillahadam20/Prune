@@ -37,6 +37,9 @@ export function gigabytes(bytes: number) {
 /** Memory is sold and shown in binary gigabytes, unlike disks. */
 export const memory = (bytes: number, digits = 1) => number(bytes / 1_073_741_824, digits)
 
+/** "640 MB", "1.2 GB": what one app takes. */
+export const appMemory = (bytes: number) => bytes >= 1_073_741_824 ? `${memory(bytes)} GB` : `${number(bytes / 1_048_576, 0)} MB`
+
 export const today = () => new Date().toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })
 
 /** "12 March 2024 at 09:15", the way the Mac writes a commit's date. */

@@ -3,14 +3,17 @@
 
 mod git;
 mod git_write;
+mod optimize;
 
 use prune_core::caches::{self, Places};
 use prune_core::cleaner::{self, Outcome};
 use prune_core::folder_size::FolderSize;
-use prune_core::{health, paths, processes, usage, work};
+use prune_core::{apps, health, paths, processes, usage, work};
+use optimize::{Activity, AppRun};
 use serde::Serialize;
 use std::path::PathBuf;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 use tauri::async_runtime::spawn_blocking;
 use tauri::State;
 
@@ -85,13 +88,18 @@ async fn scan_clean(scanned: State<'_, Scanned>) -> Result<Cleanable, String> {
     }).await.map_err(|error| error.to_string())
 }
 
-/// Deletes. Called only from the plan, after the user confirmed.
+/// Closes apps and deletes. Called only from the plan, after the user confirmed.
 #[tauri::command]
-async fn run_plan(worktrees: Vec<PathBuf>, caches: Vec<String>, scanned: State<'_, Scanned>) -> Result<Vec<Ran>, String> {
+async fn run_plan(worktrees: Vec<PathBuf>, caches: Vec<String>, close: Vec<AppRun>, scanned: State<'_, Scanned>, activity: State<'_, Arc<Activity>>) -> Result<Vec<Ran>, String> {
     let items = scanned.0.lock().map_err(|error| error.to_string())?.items.clone();
     let places = Places::of_this_user().ok_or("no home folder")?;
+    let close: Vec<_> = close.iter().filter_map(|run| activity.find(run)).collect();
     spawn_blocking(move || {
-        let mut results = vec![];
+        // Together, because one app may sit waiting for an answer from the user. Before the caches, which skip open apps.
+        let mut results: Vec<Ran> = std::thread::scope(|scope| {
+            let closing: Vec<_> = close.iter().map(|app| (app, scope.spawn(|| apps::close(app, Duration::from_secs(20))))).collect();
+            closing.into_iter().filter_map(|(app, outcome)| Some(Ran { id: format!("app:{}", app.pid), outcome: outcome.join().ok()? })).collect()
+        });
         for path in worktrees {
             let Some(item) = items.iter().find(|item| paths::key(&item.worktree.path) == paths::key(&path)) else { continue };
             results.push(Ran { id: path.to_string_lossy().into_owned(), outcome: cleaner::remove_worktree(item) });
@@ -107,8 +115,9 @@ async fn run_plan(worktrees: Vec<PathBuf>, caches: Vec<String>, scanned: State<'
 fn main() {
     tauri::Builder::default()
         .manage(Scanned::default())
+        .manage(Activity::watch())
         .invoke_handler(tauri::generate_handler![
-            read_usage, scan_work, scan_clean, run_plan,
+            read_usage, scan_work, scan_clean, run_plan, optimize::open_apps, optimize::open_startup_list,
             git::git_history, git::git_commit, git::git_commit_diff, git::git_working_copy, git::git_file_diff, git::git_branches,
             git_write::git_commit_files, git_write::git_push, git_write::git_update, git_write::git_switch, git_write::git_create_branch,
             git_write::git_open_request,

@@ -25,7 +25,10 @@ pub enum Note { BranchKept, EntriesKept { count: usize } }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub enum Reason { AlreadyGone, ProgramsUnknown, ChangedSinceScan, InUseOrEmpty, FilesOpen, GitRefused, NotPermitted }
+pub enum Reason {
+    AlreadyGone, ProgramsUnknown, ChangedSinceScan, InUseOrEmpty, FilesOpen, GitRefused, NotPermitted,
+    AlreadyClosed, OffLimits, ProgramRunning, NotResponding, StillOpen,
+}
 
 /// Looks at the worktree again first: the scan the user saw may be minutes old.
 pub fn remove_worktree(item: &WorkItem) -> Outcome {

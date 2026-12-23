@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { GitBranch, GitGraph, House, Trash2 } from 'lucide-vue-next'
+import { GitBranch, GitGraph, House, MemoryStick, Trash2 } from 'lucide-vue-next'
 import { computed } from 'vue'
 import { git, gitRepos, openGit } from '../git'
 import { gigabytes, memory, tr } from '../language'
-import { cleanItems, openWork, state, total, type Section } from '../state'
+import { cleanItems, openWork, refreshApps, state, total, type Section } from '../state'
 import LanguageSwitch from './LanguageSwitch.vue'
 import PruneMark from './PruneMark.vue'
 
@@ -13,6 +13,7 @@ const rows = computed(() => [
   { id: 'work' as Section, icon: GitBranch, title: tr('Work', 'Pekerjaan'), detail: state.work ? String(openWork.value.length) : '' },
   { id: 'git' as Section, icon: GitGraph, title: 'Git', detail: '' },
   { id: 'clean' as Section, icon: Trash2, title: tr('Clean', 'Bersihkan'), detail: cleanItems.value.length ? gigabytes(total(cleanItems.value)) : '' },
+  { id: 'optimize' as Section, icon: MemoryStick, title: tr('Optimize', 'Optimalkan'), detail: '' },
 ].filter((row) => row.id !== 'git' || state.section === 'git' || gitRepos.value.length > 0))
 
 const meters = computed(() => {
@@ -34,6 +35,7 @@ function go(section: Section) {
     const first = gitRepos.value[0]
     if (first) openGit(first)
   }
+  if (section === 'optimize') void refreshApps()
   state.section = section
 }
 </script>

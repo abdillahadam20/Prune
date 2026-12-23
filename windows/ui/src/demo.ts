@@ -1,6 +1,6 @@
 import type {
   Category, Cleanable, CommitDetails, CommitFile, DiffLine, GitBranch, GitCommit, GitCopy, GitHistory, GitOutcome, GitRef, GraphRow, Ran,
-  Reading, State, Work, WorkItem,
+  OpenApp, Reading, State, Work, WorkItem,
 } from './api'
 
 const GB = 1_000_000_000
@@ -43,8 +43,18 @@ const clean: Cleanable = {
   ],
 }
 
+const open = (pid: number, name: string, memory: number, idleMinutes: number, more: Partial<OpenApp> = {}): OpenApp =>
+  ({ pid, name, startedAt: 1, memory: memory * GiB, program: null, isInFront: false, wasUsed: true, idleSeconds: idleMinutes * 60, ...more })
+const apps = [
+  open(11, 'Google Chrome', 3.1, 0, { isInFront: true }), open(12, 'Visual Studio Code', 1.9, 4), open(13, 'Figma', 1.2, 96),
+  open(14, 'Windows Terminal', 0.8, 12, { program: 'node' }), open(15, 'Slack', 0.62, 41), open(16, 'Spotify', 0.38, 185, { wasUsed: false }), open(17, 'Microsoft Word', 0.29, 8),
+]
+
 /** Deletes nothing: it only answers what the core would say. */
-const run = ({ worktrees, caches }: { worktrees: string[]; caches: string[] }): Ran[] => [
+const run = ({ worktrees, caches, close }: { worktrees: string[]; caches: string[]; close: { pid: number }[] }): Ran[] => [
+  ...apps.filter((app) => close.some(({ pid }) => pid === app.pid)).map((app): Ran => app.name === 'Microsoft Word'
+    ? { id: `app:${app.pid}`, outcome: { kind: 'skipped', reason: 'stillOpen' } }
+    : { id: `app:${app.pid}`, outcome: { kind: 'done', freed: app.memory, note: null } }),
   ...clean.worktrees.filter((item) => worktrees.includes(item.path)).map((item, index): Ran => index === 1
     ? { id: item.path, outcome: { kind: 'skipped', reason: 'filesOpen' } }
     : { id: item.path, outcome: { kind: 'done', freed: item.bytes, note: null } }),
@@ -246,5 +256,6 @@ export const answers: Record<string, unknown> = {
   git_push: gitDone((copy) => { copy.ahead = 0; copy.isPublished = true }), git_update: gitDone((copy) => { copy.behind = 0 }),
   git_switch: gitDone((copy, { branch }) => { copy.branch = branch }), git_create_branch: gitDone((copy, { text }) => { copy.branch = text.trim().toLowerCase().replaceAll(' ', '-').replace(/[^a-z0-9/-]/g, '') }),
   git_open_request: null,
+  open_apps: apps, open_startup_list: null,
   git_working_copy: gitWorkingCopy, git_file_diff: gitFileDiff, git_branches: ({ repo }: { repo: string }) => branchLists[repo] ?? [],
 }

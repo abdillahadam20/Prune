@@ -29,7 +29,7 @@ pub fn all() -> Option<Vec<RunningProcess>> {
     (!found.is_empty()).then_some(found)
 }
 
-fn is_shell(name: &str) -> bool {
+pub fn is_shell(name: &str) -> bool {
     ["cmd", "powershell", "pwsh", "conhost", "openconsole", "bash", "sh", "zsh", "fish", "login"].contains(&name)
 }
 

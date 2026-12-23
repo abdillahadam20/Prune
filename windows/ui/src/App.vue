@@ -4,13 +4,15 @@ import AppSidebar from './components/AppSidebar.vue'
 import PlanPanel from './components/PlanPanel.vue'
 import CleanScreen from './screens/CleanScreen.vue'
 import GitScreen from './screens/GitScreen.vue'
+import OptimizeScreen from './screens/OptimizeScreen.vue'
 import OverviewScreen from './screens/OverviewScreen.vue'
 import WelcomeScreen from './screens/WelcomeScreen.vue'
 import WorkScreen from './screens/WorkScreen.vue'
-import { rescan, state, watchUsage } from './state'
+import { rescan, state, watchApps, watchUsage } from './state'
 
 onMounted(() => {
   void watchUsage()
+  void watchApps()
   if (state.hasStarted) void rescan()
 })
 </script>
@@ -24,6 +26,7 @@ onMounted(() => {
       <OverviewScreen v-if="state.section === 'overview'" />
       <WorkScreen v-else-if="state.section === 'work'" />
       <GitScreen v-else-if="state.section === 'git'" />
+      <OptimizeScreen v-else-if="state.section === 'optimize'" />
       <CleanScreen v-else />
     </main>
     <!-- Git has its own columns and needs the room. -->

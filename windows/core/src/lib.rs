@@ -1,6 +1,7 @@
 //! What Prune for Windows knows and does, without any screen.
 //! Names and rules follow `Sources/PruneCore`, so a fix in one is easy to find in the other.
 
+pub mod apps;
 pub mod branches;
 pub mod caches;
 pub mod cleaner;

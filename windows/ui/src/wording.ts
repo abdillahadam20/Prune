@@ -53,6 +53,11 @@ const reasons: Record<Reason, () => string> = {
   filesOpen: () => tr('A file in it is still open in another program, so it was kept', 'Ada file yang masih dibuka program lain, jadi tidak dihapus'),
   gitRefused: () => tr('Git refused to delete it', 'Git menolak menghapusnya'),
   notPermitted: () => tr('Windows did not allow it', 'Windows tidak mengizinkan'),
+  alreadyClosed: () => tr('Already closed', 'Sudah tertutup'),
+  offLimits: () => tr('Prune cannot do this', 'Tidak bisa dilakukan Prune'),
+  programRunning: () => tr('A program is running in it, so it stays open', 'Ada program berjalan di dalamnya, jadi tidak ditutup'),
+  notResponding: () => tr('The app cannot be asked to close', 'App-nya tidak bisa diminta menutup'),
+  stillOpen: () => tr('Still open, it may be waiting for your answer', 'Masih terbuka, mungkin menunggu jawaban kamu'),
 }
 
 export function remark(outcome: Outcome): string | null {

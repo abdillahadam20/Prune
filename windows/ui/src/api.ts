@@ -26,10 +26,19 @@ export interface Cleanable {
   caches: { id: string; name: string; path: string; bytes: number }[]
 }
 export type Reason = 'alreadyGone' | 'programsUnknown' | 'changedSinceScan' | 'inUseOrEmpty' | 'filesOpen' | 'gitRefused' | 'notPermitted'
+  | 'alreadyClosed' | 'offLimits' | 'programRunning' | 'notResponding' | 'stillOpen'
 export type Outcome =
   | { kind: 'done'; freed: number; note: { kind: 'branchKept' } | { kind: 'entriesKept'; count: number } | null }
   | { kind: 'skipped' | 'failed'; reason: Reason }
 export interface Ran { id: string; outcome: Outcome }
+
+export interface OpenApp {
+  pid: number; name: string; startedAt: number; memory: number; program: string | null
+  isInFront: boolean
+  /** False when it was not in front since Prune was opened. */
+  wasUsed: boolean
+  idleSeconds: number
+}
 
 export type RefKind = 'branch' | 'remote' | 'tag'
 export interface GitRef { name: string; kind: RefKind }
@@ -69,8 +78,11 @@ async function ask<T>(command: string, input?: Record<string, unknown>): Promise
 export const readUsage = () => ask<Reading | null>('read_usage')
 export const scanWork = () => ask<Work>('scan_work')
 export const scanClean = () => ask<Cleanable>('scan_clean')
-/** Deletes for good. Only the plan calls this, after the question. */
-export const runPlan = (worktrees: string[], caches: string[]) => ask<Ran[]>('run_plan', { worktrees, caches })
+/** Null when Windows does not tell. */
+export const openApps = () => ask<OpenApp[] | null>('open_apps')
+export const openStartupList = () => ask<null>('open_startup_list')
+/** Deletes for good and closes apps. Only the plan calls this, after the question. */
+export const runPlan = (worktrees: string[], caches: string[], close: { pid: number; startedAt: number }[]) => ask<Ran[]>('run_plan', { worktrees, caches, close })
 
 /** Reads only. A project may be read only when the last scan found it. */
 export const gitHistory = (repo: string, limit?: number) => ask<GitHistory>('git_history', { repo, limit })
