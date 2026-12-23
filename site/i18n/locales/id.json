@@ -239,7 +239,7 @@
     "license": "Prune dirilis dengan lisensi MIT.",
     "guide": "Panduan",
     "source": "Kode sumber",
-    "report": "Laporkan masalah",
+    "feedback": "Kirim masukan",
     "analytics": "Statistik pengunjung"
   },
   "analytics": {
@@ -247,5 +247,19 @@
     "text": "Google Analytics memakainya untuk menghitung kunjungan ke website ini. App Prune sendiri tidak pernah melacak kamu.",
     "yes": "Boleh",
     "no": "Tidak usah"
+  },
+  "feedback": {
+    "title": "Apa yang perlu diperbaiki?",
+    "description": "Ceritakan apa yang rusak, membingungkan, atau kurang di Prune. Singkat juga boleh.",
+    "form": "Isi formulir",
+    "formText": "Tidak perlu akun. Hanya pembuat Prune yang bisa membacanya. Formulirnya dari Google dan baru dimuat saat kamu membukanya.",
+    "open": "Buka formulir",
+    "close": "Tutup formulir",
+    "tab": "Buka di tab baru",
+    "frame": "Formulir masukan",
+    "github": "Lapor di GitHub",
+    "githubText": "Untuk yang punya akun GitHub. Semua orang bisa membacanya, jadi jangan tulis nama file pribadi.",
+    "issue": "Ke GitHub",
+    "private": "Prune tidak pernah mengirim masukan sendiri. Yang terkirim hanya yang kamu tulis di sini."
   }
 }

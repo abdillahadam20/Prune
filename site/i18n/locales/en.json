@@ -239,7 +239,7 @@
     "license": "Prune is released under the MIT license.",
     "guide": "Guide",
     "source": "Source code",
-    "report": "Report a problem",
+    "feedback": "Send feedback",
     "analytics": "Visitor statistics"
   },
   "analytics": {
@@ -247,5 +247,19 @@
     "text": "Google Analytics uses them to count visits to this website. The Prune app itself never tracks you.",
     "yes": "Allow",
     "no": "No thanks"
+  },
+  "feedback": {
+    "title": "What should be better?",
+    "description": "Tell us what is broken, confusing or missing in Prune. A short note is fine.",
+    "form": "Fill in the form",
+    "formText": "No account needed. Only the people who make Prune can read it. The form is from Google and loads when you open it.",
+    "open": "Open the form",
+    "close": "Close the form",
+    "tab": "Open it in a new tab",
+    "frame": "Feedback form",
+    "github": "Report it on GitHub",
+    "githubText": "For people with a GitHub account. Everyone can read it, so leave out private file names.",
+    "issue": "Go to GitHub",
+    "private": "Prune never sends feedback by itself. You only share what you write here."
   }
 }
