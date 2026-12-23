@@ -2,7 +2,7 @@
 // The hero demo: ticked items grow a branch into the plan, running the plan cuts them.
 import { Button } from '@/components/ui/button'
 
-const { t } = useI18n()
+const { t, n } = useI18n()
 
 type Item = {
   key: string
@@ -36,7 +36,7 @@ const nodes = new Map<string, HTMLElement>()
 
 const ticked = (item: Item) => item.checked
 const sum = (list: Item[]) => list.reduce((bytes, item) => bytes + item.size, 0)
-const gb = (size: number) => size ? size.toFixed(1) + ' GB' : '0 GB'
+const gb = (size: number) => `${n(size, size ? { minimumFractionDigits: 1, maximumFractionDigits: 1 } : {})}\u00A0GB`
 
 const chosen = computed(() => items.filter(ticked))
 const disk = computed(() => sum(chosen.value.filter(item => !item.trash)))
@@ -137,7 +137,7 @@ onBeforeUnmount(() => {
     ref="demo"
     class="relative mx-auto mt-12 grid max-w-[1120px] grid-cols-2 items-center justify-between gap-x-3.5 gap-y-[22px] px-gutter md:mt-16 md:grid-cols-[270px_316px_270px] md:gap-0"
   >
-    <svg class="wires absolute inset-0 h-full w-full overflow-visible" aria-hidden="true">
+    <svg class="wires pointer-events-none absolute inset-0 h-full w-full overflow-visible" aria-hidden="true">
       <path
         v-for="(item, i) in items"
         :key="item.key"
@@ -151,7 +151,7 @@ onBeforeUnmount(() => {
         :key="item.key"
         :ref="el => setNode(item, el)"
         :label="t(`demo.items.${item.key}.label`)"
-        :note="t(`demo.items.${item.key}.note`)"
+        :note="t(`demo.items.${item.key}.note`, { size: gb(item.size) })"
         :tone="item.tone"
         :icon="item.icon"
         :checked="item.checked"
@@ -191,7 +191,7 @@ onBeforeUnmount(() => {
         :key="item.key"
         :ref="el => setNode(item, el)"
         :label="t(`demo.items.${item.key}.label`)"
-        :note="t(`demo.items.${item.key}.note`)"
+        :note="t(`demo.items.${item.key}.note`, { size: gb(item.size) })"
         :tone="item.tone"
         :icon="item.icon"
         :checked="item.checked"

@@ -14,4 +14,4 @@ Bersihkan mencakup pekerjaan selesai dan empat jenis cache:
 | pnpm | `~/Library/pnpm/store` |
 | npm | `~/.npm/_cacache` |
 
-Cache akan terisi lagi saat alatnya membutuhkannya, jadi build atau install berikutnya jadi lebih lambat sekali. Cache app yang sedang terbuka dan cache macOS dilewati. Supaya cache sebuah app ikut, tutup dulu app-nya.
+Cache akan terisi lagi saat alatnya membutuhkannya, jadi build atau install berikutnya sedikit lebih lama, sekali saja. Cache app yang sedang terbuka dan cache macOS dilewati. Supaya cache sebuah app ikut, tutup dulu app-nya.

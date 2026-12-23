@@ -79,12 +79,12 @@
     "startOver": "Mulai lagi",
     "cancel": "Batal",
     "items": {
-      "filters": { "label": "Filter pencarian", "note": "Pekerjaan selesai, 0,4 GB" },
-      "invoice": { "label": "Total invoice", "note": "Pekerjaan selesai, 0,3 GB" },
-      "checkout": { "label": "Checkout", "note": "Masih dikerjakan, tidak dihapus" },
-      "gradle": { "label": "Gradle", "note": "Cache, 0,7 GB" },
-      "caches": { "label": "Cache app", "note": "Cache, 0,5 GB" },
-      "editor": { "label": "Editor Video Lama", "note": "App tidak terpakai, 0,4 GB" }
+      "filters": { "label": "Filter pencarian", "note": "Selesai, {size}" },
+      "invoice": { "label": "Total invoice", "note": "Selesai, {size}" },
+      "checkout": { "label": "Checkout", "note": "Masih dikerjakan" },
+      "gradle": { "label": "Gradle", "note": "Cache, {size}" },
+      "caches": { "label": "Cache app", "note": "Cache, {size}" },
+      "editor": { "label": "Editor Video Lama", "note": "Tidak dipakai, {size}" }
     }
   },
   "screens": {
@@ -99,6 +99,10 @@
       "work": {
         "label": "Pekerjaan",
         "text": "Setiap salinan proyek yang dibiarkan terbuka oleh agen AI kamu, dipisah menurut yang sudah digabung, sedang dikerjakan, atau masih menyimpan sesuatu yang sayang kalau hilang."
+      },
+      "git": {
+        "label": "Git",
+        "text": "Commit, push, dan pindah branch di jendela yang sama. Push selalu bertanya dulu, dan Prune tidak pernah force-push."
       },
       "clean": {
         "label": "Bersihkan",

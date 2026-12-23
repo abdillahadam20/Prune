@@ -15,4 +15,4 @@ Prune hanya melihat-lihat sampai kamu menyuruhnya bertindak. Buka, klik, dan pin
 4. Klik tombol hijau. Tombolnya menyebut aksinya, misalnya “Hapus 2,8 GB…”.
 5. Baca konfirmasinya dan setujui. Rencana lalu menunjukkan apa yang sudah dibebaskan dan apa yang dilewati, beserta alasannya.
 
-![Layar Bersihkan dengan pekerjaan selesai dan file sementara yang tercentang.](/img/clean.webp){width="782" height="631" loading="lazy"}
+![Layar Bersihkan dengan pekerjaan selesai dan file sementara yang tercentang.](/img/id/clean.webp){width="782" height="631" loading="lazy"}

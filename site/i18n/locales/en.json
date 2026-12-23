@@ -79,12 +79,12 @@
     "startOver": "Start over",
     "cancel": "Cancel",
     "items": {
-      "filters": { "label": "Search filters", "note": "Finished task, 0.4 GB" },
-      "invoice": { "label": "Invoice total", "note": "Finished task, 0.3 GB" },
+      "filters": { "label": "Search filters", "note": "Finished task, {size}" },
+      "invoice": { "label": "Invoice total", "note": "Finished task, {size}" },
       "checkout": { "label": "Checkout", "note": "In progress, so it stays" },
-      "gradle": { "label": "Gradle", "note": "Cache, 0.7 GB" },
-      "caches": { "label": "App caches", "note": "Cache, 0.5 GB" },
-      "editor": { "label": "Old Video Editor", "note": "Unused app, 0.4 GB" }
+      "gradle": { "label": "Gradle", "note": "Cache, {size}" },
+      "caches": { "label": "App caches", "note": "Cache, {size}" },
+      "editor": { "label": "Old Video Editor", "note": "Unused app, {size}" }
     }
   },
   "screens": {
@@ -99,6 +99,10 @@
       "work": {
         "label": "Work",
         "text": "Every copy of a project your AI agents left open, sorted by what is merged, in progress, or still holding something you would lose."
+      },
+      "git": {
+        "label": "Git",
+        "text": "Commit, push and switch branches in the same window. A push asks first, and Prune never force-pushes."
       },
       "clean": {
         "label": "Clean",

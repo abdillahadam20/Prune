@@ -6,7 +6,7 @@ defineProps<{ system: 'mac' | 'windows' | 'linux' }>()
 <template>
   <svg
     v-if="system === 'mac'"
-    viewBox="0 0 24 24"
+    viewBox="3 2 19 21"
     aria-hidden="true"
     class="shrink-0 fill-current"
   >

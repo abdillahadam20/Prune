@@ -27,7 +27,7 @@ Sudah selesai dengan sebuah folder? Buka foldernya lalu klik **Tandai selesai**.
 
 Klik sebuah pekerjaan untuk melihat branch, folder, ukuran, program yang berjalan, file yang belum di-commit, dan commit-nya. Dari situ kamu bisa membuka foldernya di Finder atau di terminal.
 
-![Pekerjaan yang sudah digabung tapi tetap disimpan, karena file .env-nya cuma ada di situ.](/img/kept.webp){width="782" height="640" loading="lazy"}
+![Pekerjaan yang sudah digabung tapi tetap disimpan, karena file .env-nya cuma ada di situ.](/img/id/kept.webp){width="782" height="640" loading="lazy"}
 
 ## Kalau pekerjaan selesai tidak bisa dihapus
 

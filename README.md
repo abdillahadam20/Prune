@@ -70,7 +70,7 @@ Drag `dist/Prune.app` to Applications to use it like any other app. A build you 
 Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request, and follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 - [Architecture guide](docs/ARSITEKTUR.md) (in Indonesian)
-- Website: `site/`, plain HTML and CSS without a build step
+- Website: `site/`, Nuxt with Tailwind CSS and shadcn-vue, see [its README](site/README.md)
 - Design: `design/figcraft/` holds the FigCraft file and a PNG for each screen
 
 Found a security problem? See [SECURITY.md](SECURITY.md) and do not open a public issue.

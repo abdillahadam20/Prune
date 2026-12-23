@@ -7,7 +7,7 @@ section: Screens
 
 An app counts as rarely used when it shows no sign of use for three months. macOS does not always record when an app was opened; Prune then uses the date its data last changed.
 
-![The Uninstall screen with rarely used apps.](/img/uninstall.webp){width="782" height="340" loading="lazy"}
+![The Uninstall screen with rarely used apps.](/img/en/uninstall.webp){width="782" height="340" loading="lazy"}
 
 Nothing is ticked for you. Some apps cannot be ticked, and the row says what to do:
 

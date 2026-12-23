@@ -2,13 +2,13 @@
 // The screens tab strip: one picture and one line of text per screen.
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
-const screens = ['overview', 'work', 'clean', 'optimize', 'uninstall'] as const
+const screens = ['overview', 'work', 'git', 'clean', 'optimize', 'uninstall'] as const
 type Screen = (typeof screens)[number]
 
 const active = ref<Screen>('overview')
-const images = Object.fromEntries(screens.map(name => [name, useAsset(`/img/screen-${name}.webp`)])) as Record<Screen, string>
+const images = Object.fromEntries(screens.map(name => [name, useAsset(`/img/${locale.value}/screen-${name}.webp`)])) as Record<Screen, string>
 
 const label = (name: Screen) => t(`screens.tabs.${name}.label`)
 

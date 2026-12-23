@@ -26,7 +26,7 @@ onMounted(() => {
 function detectSystem(): System | null {
   const data = (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData
   const name = `${data?.platform ?? ''} ${navigator.userAgent}`.toLowerCase()
-  // An iPad calls itself a Mac, and so does a Mac with a touch screen never did.
+  // An iPad calls itself a Mac, but no Mac has a touch screen.
   if (navigator.maxTouchPoints > 1 && /mac|ipad|iphone|ipod/.test(name)) return null
   if (/ipad|iphone|ipod|android/.test(name)) return null
   if (name.includes('mac')) return 'mac'
@@ -38,6 +38,7 @@ function detectSystem(): System | null {
 // The two halves share one pill, so the inner corners stay square.
 const left = { borderTopRightRadius: 0, borderBottomRightRadius: 0 }
 const right = { borderTopLeftRadius: 0, borderBottomLeftRadius: 0 }
+const row = 'px-2.5 py-2 text-[15px] text-popover-foreground no-underline'
 const light = 'bg-white text-deep hover:bg-accent hover:text-deep'
 </script>
 
@@ -47,20 +48,22 @@ const light = 'bg-white text-deep hover:bg-accent hover:text-deep'
     <Button
       as-child
       size="pill-lg"
+      :variant="isMac ? 'default' : 'secondary'"
       :style="left"
-      :class="onDark ? light : undefined"
+      :class="['flex-1', onDark ? light : '', isMac ? '' : 'pointer-events-none']"
     >
       <a v-if="isMac" :href="macFile" class="no-underline">
-        <SystemMark :system="mac.system" class="size-[18px]" />
+        <SystemMark :system="mac.system" class="size-[22px]" />
         {{ t('download.mac') }}
       </a>
-      <span v-else class="cursor-default">
-        <SystemMark :system="mac.system" class="size-[18px]" />
+      <span v-else>
+        <SystemMark :system="mac.system" class="size-[22px]" />
         {{ t('download.macOnly') }}
       </span>
     </Button>
 
-    <DropdownMenu>
+    <!-- Not modal: a modal menu hides the scrollbar and the page jumps. -->
+    <DropdownMenu :modal="false">
       <DropdownMenuTrigger as-child>
         <Button
           size="pill-split"
@@ -71,24 +74,24 @@ const light = 'bg-white text-deep hover:bg-accent hover:text-deep'
           <ChevronDown class="size-5" aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" class="w-[17rem]">
-        <DropdownMenuLabel v-if="!isMac" class="text-xs font-normal text-muted-foreground">
+      <DropdownMenuContent align="end" class="w-[19rem] rounded-xl p-1.5">
+        <DropdownMenuLabel v-if="!isMac" class="px-2.5 text-[13px] font-normal text-muted-foreground">
           {{ t('download.getMac') }}
         </DropdownMenuLabel>
         <DropdownMenuItem v-for="file in mac.files" :key="file.label" as-child>
-          <a class="no-underline" :href="file.href">{{ t(file.label) }}</a>
+          <a :class="row" :href="file.href">{{ t(file.label) }}</a>
         </DropdownMenuItem>
-        <DropdownMenuLabel class="pt-0 pb-1.5 text-xs font-normal text-muted-foreground">
+        <DropdownMenuLabel class="pt-0 pb-1.5 px-2.5 text-[13px] font-normal text-muted-foreground">
           {{ t('download.oneFile') }}
         </DropdownMenuLabel>
         <DropdownMenuItem as-child>
-          <NuxtLink class="no-underline" :to="brew">{{ t('download.homebrew') }}</NuxtLink>
+          <NuxtLink :class="row" :to="brew">{{ t('download.homebrew') }}</NuxtLink>
         </DropdownMenuItem>
         <DropdownMenuItem as-child>
-          <a class="no-underline" :href="releasesUrl">{{ t('download.versions') }}</a>
+          <a :class="row" :href="releasesUrl">{{ t('download.versions') }}</a>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem v-for="platform in notReady" :key="platform.system" disabled>
+        <DropdownMenuItem v-for="platform in notReady" :key="platform.system" disabled class="px-2.5 py-2 text-[15px]">
           {{ t(platform.name) }}
           <span class="ml-auto text-xs text-muted-foreground">{{ t('download.notYet') }}</span>
         </DropdownMenuItem>

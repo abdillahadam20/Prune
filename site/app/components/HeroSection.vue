@@ -24,7 +24,8 @@ const mark = 'size-[15px] opacity-60'
       >
       <h1 class="text-[clamp(44px,7vw,92px)]">{{ t('hero.line1') }}<br>{{ t('hero.line2') }}</h1>
       <p class="mx-auto mt-5 max-w-[33em] text-[clamp(18px,1.7vw,21px)] text-balance text-muted-foreground">{{ t('hero.sub') }}</p>
-      <div class="mt-[34px] flex flex-wrap items-center justify-center gap-3">
+      <BrewCode strip class="mx-auto mt-[34px] max-w-[760px]" />
+      <div class="mt-4 flex flex-wrap items-center justify-center gap-3">
         <DownloadButton />
         <Button as-child variant="secondary" size="pill-lg">
           <NuxtLink class="no-underline" :to="guide">{{ t('hero.guide') }}</NuxtLink>
@@ -44,6 +45,6 @@ const mark = 'size-[15px] opacity-60'
     </div>
 
     <HeroDemo />
-    <p class="mt-[18px] text-[14.5px] text-muted-foreground">{{ t('demo.hint') }}</p>
+    <p class="mt-[18px] px-gutter text-[14.5px] text-muted-foreground">{{ t('demo.hint') }}</p>
   </section>
 </template>

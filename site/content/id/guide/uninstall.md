@@ -7,7 +7,7 @@ section: Screens
 
 Sebuah app dianggap jarang dipakai kalau tidak menunjukkan tanda dipakai selama tiga bulan. macOS tidak selalu mencatat kapan app dibuka, jadi Prune memakai tanggal terakhir datanya berubah.
 
-![Layar Uninstall dengan app yang jarang dipakai.](/img/uninstall.webp){width="782" height="340" loading="lazy"}
+![Layar Uninstall dengan app yang jarang dipakai.](/img/id/uninstall.webp){width="782" height="340" loading="lazy"}
 
 Tidak ada yang dicentang untukmu. Sebagian app tidak bisa dicentang, dan barisnya menyebut apa yang harus dilakukan:
 
