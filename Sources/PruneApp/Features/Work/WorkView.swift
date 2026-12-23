@@ -236,16 +236,8 @@ struct TaskRow: View {
     let reason: String
     let size: String?
 
+    // One layout for every width. Trying several per row made long lists freeze the app.
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            row(reasonWidth: layout.reason, expandsTitle: false)
-            row(reasonWidth: 200, expandsTitle: false)
-            row(reasonWidth: 200, expandsTitle: true)
-        }
-    }
-
-    /// The reason column shrinks to 200 before the name is cut.
-    private func row(reasonWidth: CGFloat, expandsTitle: Bool) -> some View {
         HStack(spacing: 14) {
             Image(systemName: symbol)
                 .font(.system(size: 13, weight: .semibold))
@@ -254,15 +246,10 @@ struct TaskRow: View {
                 .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
             VStack(alignment: .leading, spacing: 3) {
                 Text(title).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.ink).lineLimit(1)
-                ViewThatFits(in: .horizontal) {
-                    Text(subtitle)
-                    Text(shortSubtitle)
-                }
-                .font(.system(size: 12.5)).foregroundStyle(Theme.dim).lineLimit(1)
+                Text(layout.isCompact ? shortSubtitle : subtitle)
+                    .font(.system(size: 12.5)).foregroundStyle(Theme.dim).lineLimit(1)
             }
-            .frame(maxWidth: expandsTitle ? .infinity : nil, alignment: .leading)
-            .layoutPriority(expandsTitle ? 1 : 0)
-            if !expandsTitle { Spacer(minLength: 0) }
+            .frame(maxWidth: .infinity, alignment: .leading)
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Image(systemName: reasonSymbol).font(.system(size: 11, weight: .semibold)).foregroundStyle(tint)
                 VStack(alignment: .leading, spacing: 3) {
@@ -272,7 +259,7 @@ struct TaskRow: View {
                     }
                 }
             }
-            .frame(width: reasonWidth, alignment: .leading)
+            .frame(minWidth: 200, maxWidth: layout.reason, alignment: .leading)
             if !layout.isCompact {
                 Text(size ?? "").font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.ink)
                     .frame(width: 70, alignment: .trailing)
