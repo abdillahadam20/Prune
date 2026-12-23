@@ -2,6 +2,7 @@ import SwiftUI
 
 /// What happens to the numbers when the user goes on. Sits right of a list.
 struct SidePanel<Extra: View>: View {
+    @Environment(\.layout) private var layout
     struct Line: Identifiable {
         let id: String
         let color: Color
@@ -43,7 +44,7 @@ struct SidePanel<Extra: View>: View {
             extra
         }
         .padding(24)
-        .frame(width: 332, alignment: .topLeading)
+        .frame(maxWidth: layout.isCompact ? .infinity : 332, alignment: .topLeading)
         .background(Theme.rail, in: RoundedRectangle(cornerRadius: 16))
     }
 

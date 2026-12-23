@@ -35,7 +35,7 @@ struct PlanBar: View {
         if !uninstalls.isEmpty, !disk.isEmpty { extras.append("\(ByteFormat.gigabytes(uninstalls.total)) \(tr("to the Trash", "ke Trash"))") }
         let main = !disk.isEmpty ? tr("of disk freed", "disk dibebaskan")
             : uninstalls.isEmpty ? tr("of memory freed", "memori dibebaskan") : tr("moved to the Trash", "dipindah ke Trash")
-        return main + (extras.isEmpty ? (uninstalls.isEmpty ? tr(", at most", ", paling banyak") : "") : ", plus " + extras.joined(separator: tr(" and ", "dan")))
+        return main + (extras.isEmpty ? (uninstalls.isEmpty ? tr(", at most", ", paling banyak") : "") : ", plus " + extras.joined(separator: tr(" and ", " dan ")))
     }
 
     private var headline: String {
@@ -64,7 +64,7 @@ struct PlanBar: View {
     private var resultCaption: String {
         let totals = resultTotals
         let extras = totals.dropFirst().map { "\($0.size) \($0.label)" }
-        return totals[0].label + (extras.isEmpty ? "" : ", plus " + extras.joined(separator: tr(" and ", "dan")))
+        return totals[0].label + (extras.isEmpty ? "" : ", plus " + extras.joined(separator: tr(" and ", " dan ")))
     }
 
     private var title: String { hasResults ? tr("Result", "Hasil") : tr("Plan", "Rencana") }

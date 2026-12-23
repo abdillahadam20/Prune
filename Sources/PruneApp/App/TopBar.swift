@@ -7,6 +7,8 @@ struct TopBar: View {
     @Environment(\.layout) private var layout
     @State private var note = FeedbackNote()
     @State private var showsSettings = false
+    /// Held until the settings have closed, because macOS drops a dialog shown while a popover is closing.
+    @State private var showsUpdate = false
     @State private var notchWidth: CGFloat = 480
 
     private var updates: UpdateState { state.updates }
@@ -21,7 +23,7 @@ struct TopBar: View {
                 Color.white
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .allowsHitTesting(false)
-                    .sheet(isPresented: Bindable(updates).isAsking) { updateQuestion }
+                    .sheet(isPresented: $showsUpdate, onDismiss: { updates.isAsking = false }) { updateQuestion }
 
                 VStack(spacing: 0) {
                     Spacer(minLength: 0)
@@ -48,7 +50,11 @@ struct TopBar: View {
             .background(TitleBar())
             .sheet(isPresented: Bindable(state).isGivingFeedback) { FeedbackDialog(note: $note) }
             .onChange(of: updates.isAsking) { _, isAsking in
-                if isAsking { showsSettings = false }
+                if isAsking, showsSettings { showsSettings = false } else { showsUpdate = isAsking }
+            }
+            .onChange(of: showsSettings) { _, isOpen in
+                guard !isOpen, updates.isAsking else { return }
+                Task { @MainActor in showsUpdate = true }
             }
             .onPreferenceChange(NotchWidthKey.self) { width in
                 if width > 0 { notchWidth = width }
