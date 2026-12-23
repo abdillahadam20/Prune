@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { LoaderCircle, MemoryStick, PackageX, Trash2 } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
+import { isGivingFeedback } from '../feedback'
 import { appMemory, counted, gigabytes, tr } from '../language'
 import { isDisk, planItems, runConfirmed, state, total, type PlanItem } from '../state'
 import { remark } from '../wording'
@@ -86,7 +87,8 @@ function confirm() {
       <LoaderCircle v-if="isBusy" :size="16" class="animate-spin" />{{ label }}
     </button>
     <p v-if="state.isRunningPlan && uninstalls.length" class="mt-3.5 text-[12.5px] text-dim">{{ tr('An uninstaller opens in its own window. Answer its questions there.', 'Uninstaller terbuka di jendelanya sendiri. Jawab pertanyaannya di sana.') }}</p>
-    <p class="mt-3.5 text-center text-xs text-dim">{{ tr('Nothing changes until you confirm.', 'Kamu konfirmasi dulu sebelum ada yang berubah.') }}</p>
+    <p v-if="state.results" class="mt-3.5 text-center text-[13px] text-dim">{{ tr('Something missing?', 'Ada yang kurang?') }} <button type="button" class="font-semibold text-brand" @click="isGivingFeedback = true">{{ tr('Send feedback', 'Kirim masukan') }}</button></p>
+    <p v-else class="mt-3.5 text-center text-xs text-dim">{{ tr('Nothing changes until you confirm.', 'Kamu konfirmasi dulu sebelum ada yang berubah.') }}</p>
     <PlanQuestion v-if="asked" :items="asked" @cancel="asked = null" @confirm="confirm" />
   </aside>
 </template>

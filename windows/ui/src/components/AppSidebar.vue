@@ -1,14 +1,13 @@
 <script setup lang="ts">
 import { GitBranch, GitGraph, Grid2x2, House, MemoryStick, MessageSquare, PackageX, Trash2 } from 'lucide-vue-next'
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
+import { isGivingFeedback } from '../feedback'
 import { git, gitRepos, openGit } from '../git'
 import { gigabytes, memory, tr } from '../language'
 import { cleanItems, openWork, refreshApps, refreshInstalled, state, total, type Section } from '../state'
 import FeedbackDialog from './FeedbackDialog.vue'
 import LanguageSwitch from './LanguageSwitch.vue'
 import PruneMark from './PruneMark.vue'
-
-const isGivingFeedback = ref(false)
 
 /** People without git projects never see Git. */
 const rows = computed(() => [
@@ -63,7 +62,7 @@ function go(section: Section) {
           <div class="h-full rounded-full" :class="meter.share > 0.85 ? 'bg-red' : 'bg-ink'" :style="{ width: `${meter.share * 100}%` }" />
         </div>
       </div>
-      <button type="button" class="flex w-full items-center gap-2 hover:text-brand" @click="isGivingFeedback = true"><MessageSquare :size="14" />{{ tr('Send feedback', 'Kirim masukan') }}</button>
+      <button type="button" class="flex h-[38px] w-full items-center justify-center gap-2 rounded-[9px] bg-brand/12 text-[13.5px] font-semibold text-brand hover:bg-brand/20" @click="isGivingFeedback = true"><MessageSquare :size="14" fill="currentColor" />{{ tr('Send feedback', 'Kirim masukan') }}</button>
       <LanguageSwitch />
     </div>
     <FeedbackDialog v-if="isGivingFeedback" @close="isGivingFeedback = false" />
