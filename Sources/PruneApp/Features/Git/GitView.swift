@@ -10,24 +10,22 @@ struct GitView: View {
     private var git: GitState { state.git }
 
     var body: some View {
-        GeometryReader { box in
-            VStack(alignment: .leading, spacing: 0) {
-                VStack(alignment: .leading, spacing: 14) {
-                    HStack(alignment: .firstTextBaseline, spacing: 12) {
-                        ProjectMenu()
-                        Spacer(minLength: 12)
-                        SyncBar()
-                    }
-                    if let notice = git.notice { NoticeView(notice: notice) }
-                    GitCards()
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    ProjectMenu()
+                    Spacer(minLength: 12)
+                    SyncBar()
                 }
-                .padding(.horizontal, layout.gutter)
-                .padding(.top, 26)
-                .padding(.bottom, 14)
-                tabContent(showsRecent: box.size.height >= 800)
+                if let notice = git.notice { NoticeView(notice: notice) }
+                GitCards()
             }
-            .frame(width: box.size.width, height: box.size.height, alignment: .topLeading)
+            .padding(.horizontal, layout.gutter)
+            .padding(.top, 26)
+            .padding(.bottom, 14)
+            tabContent
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         // Edits made elsewhere show up by themselves.
         .task(id: git.folder) {
             while !Task.isCancelled {
@@ -38,20 +36,20 @@ struct GitView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in Task { await git.refresh() } }
     }
 
-    @ViewBuilder private func tabContent(showsRecent: Bool) -> some View {
+    @ViewBuilder private var tabContent: some View {
         if git.tab == .changes {
-            VStack(spacing: 0) {
-                HStack(spacing: 0) {
-                    ChangesList()
-                        .frame(width: layout.isCompact ? 430 : 560, alignment: .topLeading)
-                        .frame(maxHeight: .infinity, alignment: .topLeading)
-                    Rectangle().fill(Theme.line).frame(width: 1)
+            HStack(spacing: 0) {
+                ChangesList()
+                    .frame(width: layout.isCompact ? 430 : 560, alignment: .topLeading)
+                    .frame(maxHeight: .infinity, alignment: .topLeading)
+                Rectangle().fill(Theme.line).frame(width: 1)
+                VStack(spacing: 0) {
                     detail
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background(Theme.paper)
+                    Rectangle().fill(Theme.line).frame(height: 1)
+                    RecentCommits()
                 }
-                .frame(maxHeight: .infinity)
-                if showsRecent { RecentCommits() }
             }
         } else {
             HStack(spacing: 0) {

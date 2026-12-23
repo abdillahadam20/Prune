@@ -17,7 +17,7 @@ struct GitCards: View {
         ToolCards(cards: cards, selection: selection)
             .sheet(isPresented: $isConfirmingPush) {
                 if let copy = git.copy {
-                    AskDialog(symbol: "arrow.up", title: SyncBar.question(copy), action: tr("Push", "Push")) {
+                    AskDialog(symbol: "arrow.up", title: SyncBar.question(copy), action: "Push") {
                         Task { await git.push(); await state.scanWork() }
                     } content: {
                         Text(SyncBar.explanation(copy)).fixedSize(horizontal: false, vertical: true)
@@ -47,7 +47,7 @@ struct GitCards: View {
         let known = state.knownPullRequest
         return [
             ToolCard(id: Card.changes, symbol: "smallcircle.filled.circle",
-                     title: tr("Commit", "Commit"), note: tr("changed files", "file berubah"),
+                     title: "Commit", note: tr("changed files", "file berubah"),
                      value: copy.map { "\($0.files.count)" }, isEnabled: !running),
             ToolCard(id: Card.history, symbol: "clock.arrow.circlepath",
                      title: tr("History", "Riwayat"), note: tr("all branches", "semua branch"),
@@ -57,11 +57,11 @@ struct GitCards: View {
                      value: copy.flatMap { $0.behind > 0 ? "\($0.behind)" : nil },
                      isEnabled: !running && hasRemote),
             ToolCard(id: Card.push, symbol: "arrow.up",
-                     title: tr("Push", "Push"), note: tr("commits to send", "commit siap dikirim"),
-                     value: copy.map { "\($0.ahead)" },
+                     title: "Push", note: tr("commits to send", "commit siap dikirim"),
+                     value: copy.flatMap { $0.ahead > 0 ? "\($0.ahead)" : nil },
                      isEnabled: !running && hasRemote && (copy?.ahead ?? 0) > 0),
             ToolCard(id: Card.request, symbol: "arrow.triangle.pull",
-                     title: tr("Pull request", "Pull request"),
+                     title: "Pull request",
                      note: known.map { "PR #\($0.number)" } ?? tr("opens your browser", "dibuka di browser"),
                      isEnabled: !running && state.requestLink != nil),
         ]
