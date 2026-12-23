@@ -50,11 +50,15 @@ const hiddenLinks = computed(() => [
         :to="localePath('/blog')"
         :aria-current="onBlog ? 'page' : undefined"
       >{{ t('nav.blog') }}</NuxtLink>
-      <a class="hidden text-foreground no-underline hover:text-primary md:inline" href="https://github.com/abdillahadam20/Prune">{{ t('nav.github') }}</a>
 
-      <Button as-child size="pill">
-        <NuxtLink :to="{ path: home, hash: '#download' }" class="text-primary-foreground no-underline">{{ t('nav.download') }}</NuxtLink>
-      </Button>
+      <div class="flex items-center gap-2">
+        <Button as-child size="pill" variant="outline" class="hidden md:inline-flex">
+          <a class="gap-2 text-foreground no-underline" href="https://github.com/abdillahadam20/Prune"><SystemMark system="github" class="size-[18px]" />{{ t('nav.github') }}</a>
+        </Button>
+        <Button as-child size="pill">
+          <NuxtLink :to="{ path: home, hash: '#download' }" class="text-primary-foreground no-underline">{{ t('nav.download') }}</NuxtLink>
+        </Button>
+      </div>
 
       <Sheet>
         <template #default>
@@ -78,7 +82,7 @@ const hiddenLinks = computed(() => [
                 <NuxtLink class="rounded-lg px-3 py-2.5 text-foreground no-underline hover:bg-muted" :to="localePath('/blog')">{{ t('nav.blog') }}</NuxtLink>
               </SheetClose>
               <SheetClose as-child>
-                <a class="rounded-lg px-3 py-2.5 text-foreground no-underline hover:bg-muted" href="https://github.com/abdillahadam20/Prune">{{ t('nav.github') }}</a>
+                <a class="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-foreground no-underline hover:bg-muted" href="https://github.com/abdillahadam20/Prune"><SystemMark system="github" class="size-5" />{{ t('nav.github') }}</a>
               </SheetClose>
             </nav>
           </SheetContent>

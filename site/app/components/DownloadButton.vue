@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { System } from '@/data/downloads'
-import { ChevronDown } from '@lucide/vue'
+import { ChevronDown, History } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { downloads, macFile, releasesUrl } from '@/data/downloads'
@@ -38,7 +38,9 @@ function detectSystem(): System | null {
 // The two halves share one pill, so the inner corners stay square.
 const left = { borderTopRightRadius: 0, borderBottomRightRadius: 0 }
 const right = { borderTopLeftRadius: 0, borderBottomLeftRadius: 0 }
-const row = 'px-2.5 py-2 text-[15px] text-popover-foreground no-underline'
+// The rows' marks take the colour of their text.
+const mark = 'size-[18px] text-current'
+const row = 'gap-3 px-2.5 py-2 text-[15px] text-popover-foreground no-underline'
 const light = 'bg-white text-deep hover:bg-accent hover:text-deep'
 </script>
 
@@ -53,11 +55,11 @@ const light = 'bg-white text-deep hover:bg-accent hover:text-deep'
       :class="['flex-1', onDark ? light : '', isMac ? '' : 'pointer-events-none']"
     >
       <a v-if="isMac" :href="macFile" class="no-underline">
-        <SystemMark :system="mac.system" class="size-[22px]" />
+        <SystemMark :system="mac.system" class="size-5" />
         {{ t('download.mac') }}
       </a>
       <span v-else>
-        <SystemMark :system="mac.system" class="size-[22px]" />
+        <SystemMark :system="mac.system" class="size-5" />
         {{ t('download.macOnly') }}
       </span>
     </Button>
@@ -79,19 +81,20 @@ const light = 'bg-white text-deep hover:bg-accent hover:text-deep'
           {{ t('download.getMac') }}
         </DropdownMenuLabel>
         <DropdownMenuItem v-for="file in mac.files" :key="file.label" as-child>
-          <a :class="row" :href="file.href">{{ t(file.label) }}</a>
+          <a :class="row" :href="file.href"><SystemMark :system="mac.system" :class="mark" />{{ t(file.label) }}</a>
         </DropdownMenuItem>
-        <DropdownMenuLabel class="pt-0 pb-1.5 px-2.5 text-[13px] font-normal text-muted-foreground">
+        <DropdownMenuLabel class="pt-0 pb-1.5 pr-2.5 pl-10 text-[13px] font-normal text-muted-foreground">
           {{ t('download.oneFile') }}
         </DropdownMenuLabel>
         <DropdownMenuItem as-child>
-          <NuxtLink :class="row" :to="brew">{{ t('download.homebrew') }}</NuxtLink>
+          <NuxtLink :class="row" :to="brew"><SystemMark system="homebrew" :class="mark" />{{ t('download.homebrew') }}</NuxtLink>
         </DropdownMenuItem>
         <DropdownMenuItem as-child>
-          <a :class="row" :href="releasesUrl">{{ t('download.versions') }}</a>
+          <a :class="row" :href="releasesUrl"><History :class="mark" aria-hidden="true" />{{ t('download.versions') }}</a>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem v-for="platform in notReady" :key="platform.system" disabled class="px-2.5 py-2 text-[15px]">
+        <DropdownMenuItem v-for="platform in notReady" :key="platform.system" disabled class="px-2.5 py-2 text-[15px] gap-3">
+          <SystemMark :system="platform.system" :class="mark" />
           {{ t(platform.name) }}
           <span class="ml-auto text-xs text-muted-foreground">{{ t('download.notYet') }}</span>
         </DropdownMenuItem>
