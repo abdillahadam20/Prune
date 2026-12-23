@@ -111,7 +111,7 @@ private struct WorkGroupView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            GroupHeader(title: category.title, remark: counted(items.count, "task", "pekerjaan"))
+            GroupHeader(title: category.title, remark: category == .done ? tr("ticked ones are in the plan", "yang dicentang masuk rencana") : counted(items.count, "task", "pekerjaan"))
             ForEach(items, id: \.worktree.path) { item in
                 WorkRow(item: item, category: category)
                 Rectangle().fill(Theme.line).frame(height: 1)
@@ -129,7 +129,30 @@ private struct WorkRow: View {
         state.storage?.worktrees[item.worktree.path].map(ByteFormat.gigabytes)
     }
 
+    /// Only finished work can go. The plan on the right deletes it, after asking.
+    private var planned: PlanItem? {
+        guard category == .done, let bytes = state.storage?.worktrees[item.worktree.path] else { return nil }
+        return PlanItem(target: .worktree(item), bytes: bytes)
+    }
+
     var body: some View {
+        HStack(spacing: 4) {
+            if let planned {
+                let ticked = state.isPlanned(planned)
+                Button { state.toggle(planned) } label: {
+                    CheckBox(isOn: ticked).padding(.vertical, 12).padding(.trailing, 10).contentShape(Rectangle())
+                }
+                .buttonStyle(RowStyle())
+                .disabled(state.isRunningPlan)
+                .help(ticked ? tr("In the plan. Click to keep it.", "Ada di rencana. Klik untuk menyimpannya.") : tr("Add to plan", "Masukkan ke rencana"))
+                .accessibilityLabel(tr("Delete \(item.displayName)", "Hapus \(item.displayName)"))
+                .accessibilityAddTraits(ticked ? .isSelected : [])
+            }
+            row
+        }
+    }
+
+    private var row: some View {
         Button { state.open(item) } label: {
             TaskRow(symbol: category.symbol, tint: category.tint, title: item.displayName,
                     subtitle: item.subtitle(short: false), shortSubtitle: item.subtitle(short: true),
