@@ -30,6 +30,9 @@ struct PruneApp: App {
                     .disabled(state.updates.version == nil || state.updates.isBusy || !state.hasStarted)
                 Toggle(tr("Check for Updates Every Day", "Cek Pembaruan Tiap Hari"), isOn: Bindable(state.updates).checksDaily)
             }
+            CommandGroup(replacing: .help) {
+                Button(tr("Send Feedback…", "Kirim Masukan…")) { Feedback.open(language: state.language, version: state.updates.version) }
+            }
         }
     }
 }

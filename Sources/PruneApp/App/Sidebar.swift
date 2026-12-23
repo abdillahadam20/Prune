@@ -27,6 +27,7 @@ struct Sidebar: View {
                 Meters(usage: usage).padding(.horizontal, 12)
             }
             UpdateRow().padding(.horizontal, 12).padding(.top, 24)
+            FeedbackRow().padding(.horizontal, 12).padding(.top, 8)
             LanguageSwitch().padding(.horizontal, 12).padding(.top, 14).padding(.bottom, 20)
         }
         .padding(.horizontal, 12)
