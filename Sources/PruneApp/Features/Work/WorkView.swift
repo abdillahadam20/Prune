@@ -6,6 +6,7 @@ struct WorkView: View {
     @Environment(AppState.self) private var state
 
     @Environment(\.layout) private var layout
+    @State private var filter: WorkFilter = .all
 
     // The header scrolls with the list, so both keep the same width when a scroll bar takes space.
     var body: some View {
@@ -42,10 +43,27 @@ struct WorkView: View {
                         .disabled(state.isScanningWork)
                     }
                 }
-                content.padding(.horizontal, layout.gutter)
+                if isSpecialCase {
+                    specialContent.padding(.horizontal, layout.gutter)
+                } else {
+                    WorkCards(selection: $filter)
+                        .padding(.horizontal, layout.gutter)
+                    SplitView {
+                        filteredContent
+                    } right: {
+                        WorkSidePanel()
+                    }
+                    .padding(.horizontal, layout.gutter)
+                }
             }
             .padding(.bottom, 48)
         }
+    }
+
+    private var isSpecialCase: Bool {
+        state.work == nil
+            || (!state.searchesHome && state.chosenRoots.isEmpty)
+            || (state.openWork.isEmpty && state.folders.isEmpty && state.chosenRoots.isEmpty)
     }
 
     private var title: String {
@@ -69,7 +87,7 @@ struct WorkView: View {
             : tr("Each task is a copy of a project (a git worktree) opened for one job.", "Tiap pekerjaan adalah salinan proyek yang dibuka untuk satu tugas.")
     }
 
-    @ViewBuilder private var content: some View {
+    @ViewBuilder private var specialContent: some View {
         if state.work == nil {
             HStack(spacing: 10) {
                 ProgressView().controlSize(.small)
@@ -79,28 +97,48 @@ struct WorkView: View {
             Text(tr("No folder is chosen, so there is nothing to show. Choose one above.", "Belum ada folder yang dipilih, jadi belum ada yang bisa ditampilkan. Pilih dulu di atas."))
                 .foregroundStyle(Theme.dim)
             SearchScope()
-        } else if state.openWork.isEmpty, state.folders.isEmpty, state.chosenRoots.isEmpty {
+        } else {
             PullRequestNotice()
             PullRequestList()
             Text(tr("Nothing changed in Desktop, Documents or Downloads in the last 30 days, and no git project has an open worktree. Do you keep work somewhere else? Choose the folder above.",
                     "Tidak ada yang berubah di Desktop, Documents, atau Downloads dalam 30 hari terakhir, dan tidak ada proyek git yang punya worktree terbuka. Simpan kerjaan di tempat lain? Pilih foldernya di atas."))
                 .foregroundStyle(Theme.dim)
                 .frame(maxWidth: 520, alignment: .leading)
-        } else {
-            PullRequestNotice()
-            PullRequestList()
-            ForEach(WorkCategory.allCases, id: \.self) { category in
-                let rows = state.openWork.filter { $0.category() == category }
-                if !rows.isEmpty {
-                    WorkGroupView(category: category, items: rows)
+        }
+    }
+
+    @ViewBuilder private var filteredContent: some View {
+        VStack(alignment: .leading, spacing: 32) {
+            switch filter {
+            case .all:
+                PullRequestNotice()
+                PullRequestList()
+                ForEach(WorkCategory.allCases, id: \.self) { category in
+                    let rows = state.openWork.filter { $0.category() == category }
+                    if !rows.isEmpty {
+                        WorkGroupView(category: category, items: rows)
+                    }
                 }
+                folders
+            case .active, .needsCheck, .done:
+                if let category = filter.category {
+                    WorkGroupView(category: category, items: state.openWork.filter { $0.category() == category })
+                }
+            case .folders:
+                folders
+            case .pullRequests:
+                PullRequestNotice()
+                PullRequestList()
             }
-            if state.chosenRoots.isEmpty {
-                RecentFoldersView(folders: state.folders)
-            } else {
-                ForEach(state.chosenRoots, id: \.self) { ChosenFolderView(root: $0) }
-                SearchScope()
-            }
+        }
+    }
+
+    @ViewBuilder private var folders: some View {
+        if state.chosenRoots.isEmpty {
+            RecentFoldersView(folders: state.folders)
+        } else {
+            ForEach(state.chosenRoots, id: \.self) { ChosenFolderView(root: $0) }
+            SearchScope()
         }
     }
 }
@@ -165,7 +203,7 @@ private struct WorkRow: View {
     }
 }
 
-/// The check box in front of a row. The plan on the right removes what is ticked, after asking.
+/// The check box in front of a row. The plan at the bottom removes what is ticked, after asking.
 struct PlanTick: View {
     @Environment(AppState.self) private var state
     let item: PlanItem
@@ -199,6 +237,15 @@ struct TaskRow: View {
     let size: String?
 
     var body: some View {
+        ViewThatFits(in: .horizontal) {
+            row(reasonWidth: layout.reason, expandsTitle: false)
+            row(reasonWidth: 200, expandsTitle: false)
+            row(reasonWidth: 200, expandsTitle: true)
+        }
+    }
+
+    /// The reason column shrinks to 200 before the name is cut.
+    private func row(reasonWidth: CGFloat, expandsTitle: Bool) -> some View {
         HStack(spacing: 14) {
             Image(systemName: symbol)
                 .font(.system(size: 13, weight: .semibold))
@@ -213,7 +260,9 @@ struct TaskRow: View {
                 }
                 .font(.system(size: 12.5)).foregroundStyle(Theme.dim).lineLimit(1)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: expandsTitle ? .infinity : nil, alignment: .leading)
+            .layoutPriority(expandsTitle ? 1 : 0)
+            if !expandsTitle { Spacer(minLength: 0) }
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Image(systemName: reasonSymbol).font(.system(size: 11, weight: .semibold)).foregroundStyle(tint)
                 VStack(alignment: .leading, spacing: 3) {
@@ -223,7 +272,7 @@ struct TaskRow: View {
                     }
                 }
             }
-            .frame(width: layout.reason, alignment: .leading)
+            .frame(width: reasonWidth, alignment: .leading)
             if !layout.isCompact {
                 Text(size ?? "").font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.ink)
                     .frame(width: 70, alignment: .trailing)
