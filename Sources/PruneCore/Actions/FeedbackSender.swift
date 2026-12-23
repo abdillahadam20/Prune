@@ -11,6 +11,8 @@ public struct FeedbackNote: Equatable, Sendable {
     public var kind: Kind?
     public var text = ""
     public var email = ""
+    /// One to five, or nil when the user gave none.
+    public var stars: Int?
 
     public init() {}
 
@@ -43,7 +45,8 @@ public enum FeedbackSender {
 
     static func body(_ note: FeedbackNote, version: String?) -> String {
         [("1925272755", note.kind?.rawValue ?? ""), ("1291145846", note.text.trimmed), ("1269211061", "Mac"),
-         ("1534132355", version ?? ""), ("9136434", note.email.trimmed)]
+         ("1534132355", version ?? ""), ("9136434", note.email.trimmed),
+         ("595691737", note.stars.map(String.init) ?? "")]
             .filter { !$0.1.isEmpty }
             .map { "entry.\($0.0)=\($0.1.addingPercentEncoding(withAllowedCharacters: plain) ?? "")" }
             .joined(separator: "&")

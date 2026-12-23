@@ -59,6 +59,7 @@ struct FeedbackDialog: View {
                 }
             }
             field(tr("Tell us more", "Ceritakan"), text: $note.text, lines: 5...9)
+            stars
             field(tr("Email, if you want a reply", "Email, kalau mau dibalas"), text: $note.email)
             if case .failed(let problem) = step { failure(problem) }
             Text(tr("Goes to a Google Form that only the people who make Prune can read, together with: \(extras). Leave out passwords and private file names.",
@@ -67,6 +68,26 @@ struct FeedbackDialog: View {
         }
         .padding(.top, 6)
         .disabled(step == .sending)
+    }
+
+    private var stars: some View {
+        HStack(spacing: 2) {
+            Text(tr("Your rating (optional)", "Nilai kamu (boleh kosong)")).foregroundStyle(Theme.ink)
+            Spacer(minLength: 8)
+            ForEach(1...5, id: \.self) { star in
+                let filled = star <= note.stars ?? 0
+                // A second click on the same star takes the rating back.
+                Button { note.stars = note.stars == star ? nil : star } label: {
+                    Image(systemName: filled ? "star.fill" : "star").font(.system(size: 17))
+                        .foregroundStyle(filled ? Theme.brand : Theme.faint)
+                        .frame(width: 28, height: 28).contentShape(Rectangle())
+                }
+                .buttonStyle(RowStyle())
+                .accessibilityLabel(counted(star, "star", "bintang"))
+                .accessibilityAddTraits(note.stars == star ? .isSelected : [])
+            }
+        }
+        .font(.system(size: 13))
     }
 
     private var extras: String { state.updates.version.map { "Mac, Prune \($0)" } ?? "Mac" }
