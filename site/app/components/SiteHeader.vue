@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Menu } from '@lucide/vue'
+import { Download, Menu } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 
@@ -26,37 +26,41 @@ const hiddenLinks = computed(() => [
 
 <template>
   <header class="sticky top-3.5 z-10 px-gutter">
-    <div class="mx-auto mt-3.5 flex h-[58px] max-w-[1120px] items-center gap-4 rounded-[29px] bg-muted/[.88] pr-2 pl-5 text-[15.5px] backdrop-blur-lg sm:gap-7">
-      <NuxtLink class="mr-auto flex items-center gap-[9px] text-[19px] font-bold text-foreground no-underline" :to="home">
+    <div class="mx-auto mt-3.5 flex h-[58px] max-w-[1120px] items-center gap-3 rounded-[29px] bg-muted/[.88] px-2 text-[15.5px] backdrop-blur-lg md:grid md:grid-cols-[1fr_auto_1fr]">
+      <NuxtLink class="mr-auto ml-3 flex items-center gap-[9px] justify-self-start text-[19px] font-bold text-foreground no-underline" :to="home">
         <img :src="mark" alt="" class="h-[30px] w-auto">
         Prune
       </NuxtLink>
-      <NuxtLink
-        v-for="link in hiddenLinks"
-        :key="link.key"
-        class="hidden text-foreground no-underline hover:text-primary md:inline"
-        :to="link.to"
-      >{{ t(`nav.${link.key}`) }}</NuxtLink>
-      <NuxtLink
-        class="no-underline hover:text-primary"
-        :class="onGuide ? 'font-semibold text-primary' : 'text-foreground'"
-        :to="localePath('/guide')"
-        :aria-current="onGuide ? 'page' : undefined"
-      >{{ t('nav.guide') }}</NuxtLink>
-      <NuxtLink
-        v-if="hasBlog"
-        class="no-underline hover:text-primary"
-        :class="onBlog ? 'font-semibold text-primary' : 'text-foreground'"
-        :to="localePath('/blog')"
-        :aria-current="onBlog ? 'page' : undefined"
-      >{{ t('nav.blog') }}</NuxtLink>
+      <!-- In the middle of the bar, whatever the width of the two sides. -->
+      <nav class="flex items-center gap-7 max-md:hidden">
+        <NuxtLink
+          v-for="link in hiddenLinks"
+          :key="link.key"
+          class="text-foreground no-underline hover:text-primary"
+          :to="link.to"
+        >{{ t(`nav.${link.key}`) }}</NuxtLink>
+        <NuxtLink
+          class="no-underline hover:text-primary"
+          :class="onGuide ? 'font-semibold text-primary' : 'text-foreground'"
+          :to="localePath('/guide')"
+          :aria-current="onGuide ? 'page' : undefined"
+        >{{ t('nav.guide') }}</NuxtLink>
+        <NuxtLink
+          v-if="hasBlog"
+          class="no-underline hover:text-primary"
+          :class="onBlog ? 'font-semibold text-primary' : 'text-foreground'"
+          :to="localePath('/blog')"
+          :aria-current="onBlog ? 'page' : undefined"
+        >{{ t('nav.blog') }}</NuxtLink>
+      </nav>
 
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-2 justify-self-end">
+        <LanguageSwitch class="max-md:hidden" />
         <Button as-child size="pill" variant="outline" class="hidden md:inline-flex">
-          <a class="gap-2 text-foreground no-underline" href="https://github.com/abdillahadam20/Prune"><SystemMark system="github" class="size-[18px]" />{{ t('nav.github') }}</a>
+          <a class="gap-2 text-foreground no-underline" href="https://github.com/abdillahadam20/Prune"><SystemMark system="github" class="size-[18px]" /><span class="max-[1100px]:sr-only">{{ t('nav.github') }}</span></a>
         </Button>
         <Button as-child size="pill">
-          <NuxtLink :to="{ path: home, hash: '#download' }" class="text-primary-foreground no-underline">{{ t('nav.download') }}</NuxtLink>
+          <NuxtLink :to="{ path: home, hash: '#download' }" class="text-primary-foreground no-underline"><Download class="size-[18px]" aria-hidden="true" />{{ t('nav.download') }}</NuxtLink>
         </Button>
       </div>
 
@@ -85,6 +89,7 @@ const hiddenLinks = computed(() => [
                 <a class="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-foreground no-underline hover:bg-muted" href="https://github.com/abdillahadam20/Prune"><SystemMark system="github" class="size-5" />{{ t('nav.github') }}</a>
               </SheetClose>
             </nav>
+            <LanguageSwitch class="mt-5 ml-3 self-start" />
           </SheetContent>
         </template>
       </Sheet>

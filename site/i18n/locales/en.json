@@ -15,8 +15,7 @@
     "menu": "Menu"
   },
   "lang": {
-    "current": "English",
-    "other": "Indonesia"
+    "label": "Language"
   },
   "breadcrumb": {
     "home": "Home"

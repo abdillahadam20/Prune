@@ -13,7 +13,18 @@ STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
 cp -R dist/Prune.app "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
-hdiutil create -volname Prune -srcfolder "$STAGE" -format UDZO -ov -quiet dist/Prune.dmg
+cp packaging/Prune.icns "$STAGE/.VolumeIcon.icns"
+
+# The opened disk shows Prune's icon, which can only be switched on while the disk is writable.
+# The .dmg file itself cannot have one: a download loses a file's own icon.
+WORK="$(mktemp -d)"
+trap 'rm -rf "$STAGE" "$WORK"' EXIT
+hdiutil create -volname Prune -srcfolder "$STAGE" -format UDRW -ov -quiet "$WORK/rw.dmg"
+mkdir "$WORK/disk"
+hdiutil attach -quiet -nobrowse -mountpoint "$WORK/disk" "$WORK/rw.dmg"
+SetFile -a C "$WORK/disk" || { hdiutil detach -quiet "$WORK/disk"; exit 1; }
+hdiutil detach -quiet "$WORK/disk"
+hdiutil convert "$WORK/rw.dmg" -format UDZO -ov -quiet -o dist/Prune.dmg
 
 SHA="$(shasum -a 256 dist/Prune.dmg | cut -d' ' -f1)"
 TAP="${TAP:-../homebrew-tap}"
