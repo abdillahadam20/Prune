@@ -15,8 +15,7 @@ Kamu butuh macOS 14 atau lebih baru. Prune jalan di Mac dengan Apple silicon mau
 ## Lewat Homebrew
 
 ```sh
-brew tap abdillahadam20/prune https://github.com/abdillahadam20/Prune
-brew install --cask abdillahadam20/prune/prune
+brew install --cask abdillahadam20/tap/prune
 ```
 
 ## Membukanya pertama kali

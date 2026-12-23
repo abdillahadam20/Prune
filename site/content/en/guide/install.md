@@ -15,8 +15,7 @@ You need macOS 14 or later. Prune runs on Macs with Apple silicon and with Intel
 ## With Homebrew
 
 ```sh
-brew tap abdillahadam20/prune https://github.com/abdillahadam20/Prune
-brew install --cask abdillahadam20/prune/prune
+brew install --cask abdillahadam20/tap/prune
 ```
 
 ## Open it the first time

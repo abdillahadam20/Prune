@@ -1,7 +1,8 @@
 #!/bin/sh
 # Builds dist/Prune.dmg for Apple silicon and Intel, and points the Homebrew cask at it.
 #   VERSION=0.2.0 ./scripts/release.sh
-# Uploads nothing. Attach the dmg to a GitHub release tagged v$VERSION, then commit Casks/prune.rb.
+# Uploads nothing. Attach the dmg to a GitHub release tagged v$VERSION, then commit and push the tap.
+# The cask lives in github.com/abdillahadam20/homebrew-tap, cloned next to this repo (or set TAP).
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -15,5 +16,12 @@ ln -s /Applications "$STAGE/Applications"
 hdiutil create -volname Prune -srcfolder "$STAGE" -format UDZO -ov -quiet dist/Prune.dmg
 
 SHA="$(shasum -a 256 dist/Prune.dmg | cut -d' ' -f1)"
-sed -i '' -e "s/^  version .*/  version \"$VERSION\"/" -e "s/^  sha256 .*/  sha256 \"$SHA\"/" Casks/prune.rb
+TAP="${TAP:-../homebrew-tap}"
+CASK="$TAP/Casks/prune.rb"
+if [ -f "$CASK" ]; then
+  sed -i '' -e "s/^  version .*/  version \"$VERSION\"/" -e "s/^  sha256 .*/  sha256 \"$SHA\"/" "$CASK"
+  echo "Updated $CASK"
+else
+  echo "No tap at $TAP: put this version and sha256 in its Casks/prune.rb yourself" >&2
+fi
 echo "dist/Prune.dmg $VERSION $SHA"

@@ -114,7 +114,7 @@ Kerjakan satu fitur dari bawah ke atas, dan jangan lanjut ke langkah berikutnya 
 | `swift run prune map` | Ukuran folder tersembunyi di home, beserta jenisnya |
 | `swift run PruneApp` | Membuka app dari terminal |
 | `./scripts/bundle.sh` | Membuat `dist/Prune.app` |
-| `./scripts/release.sh` | Membuat `dist/Prune.dmg` untuk Apple silicon dan Intel, lalu mengisi versi dan sha256 di `Casks/prune.rb` |
+| `./scripts/release.sh` | Membuat `dist/Prune.dmg` untuk Apple silicon dan Intel, lalu mengisi versi dan sha256 di `Casks/prune.rb` pada repo `homebrew-tap` yang di-clone di sebelah repo ini |
 | `swift scripts/icon.swift` | Menggambar ulang ikon app dari `design/logo/prune-icon.svg` |
 
 ## Rekomendasi untuk pemula SwiftUI
