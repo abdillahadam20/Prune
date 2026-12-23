@@ -25,11 +25,8 @@ struct PlanPanel: View {
         .padding(.bottom, 32)
         .frame(maxHeight: .infinity, alignment: .topLeading)
         .background(Theme.paper)
-        .alert(question, isPresented: $isConfirming) {
-            Button(confirmLabel, role: .destructive) { Task { await state.runPlan() } }
-            Button(tr("Cancel", "Batal"), role: .cancel) {}
-        } message: {
-            Text(summary)
+        .sheet(isPresented: $isConfirming) {
+            PlanQuestion(items: items, title: question, action: confirmLabel) { Task { await state.runPlan() } }
         }
     }
 
@@ -63,20 +60,6 @@ struct PlanPanel: View {
     private var confirmLabel: String {
         if !disk.isEmpty { return tr("Delete now", "Hapus sekarang") }
         return uninstalls.isEmpty ? tr("Quit apps", "Tutup app") : tr("Uninstall now", "Uninstall sekarang")
-    }
-
-    private var summary: String {
-        var parts: [String] = []
-        if !apps.isEmpty { parts.append(tr("Apps to quit: ", "App yang ditutup: ") + apps.map(\.name).joined(separator: ", ") + ".") }
-        if !worktrees.isEmpty { parts.append(counted(worktrees.count, "finished task", "pekerjaan selesai") + ": " + worktrees.map(\.name).joined(separator: ", ") + ".") }
-        if !caches.isEmpty { parts.append(tr("Temporary files: ", "File sementara: ") + caches.map(\.name).joined(separator: ", ") + ".") }
-        if !disk.isEmpty { parts.append(tr("Tasks and temporary files do not go to the Trash and cannot be brought back.", "Pekerjaan dan file sementara tidak masuk ke Trash dan tidak bisa dikembalikan.")) }
-        if !uninstalls.isEmpty {
-            parts.append("Uninstall: " + uninstalls.map(\.name).joined(separator: ", ")
-                + tr(". The apps, their settings and saved data move to the Trash, so you can still put them back.",
-                     ". App, pengaturan, dan data tersimpannya dipindah ke Trash, jadi masih bisa dikembalikan."))
-        }
-        return parts.joined(separator: "\n\n")
     }
 
     private var caption: String {

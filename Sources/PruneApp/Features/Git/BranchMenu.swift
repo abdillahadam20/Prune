@@ -53,26 +53,30 @@ struct BranchMenu: View {
             guard !picking else { return }
             Task { @MainActor in act() }
         }
-        .confirmationDialog(question, isPresented: $isConfirming) {
-            Button(tr("Switch", "Pindah")) {
+        .sheet(isPresented: $isConfirming) {
+            AskDialog(symbol: "arrow.triangle.branch", title: question, action: tr("Switch", "Pindah")) {
                 guard let branch = pending else { return }
-                pending = nil
                 Task { await git.switchTo(branch); await state.scanWork() }
+            } content: {
+                Text(tr("The files in this folder change under it.", "File di folder ini akan berubah saat sedang dipakai."))
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            Button(tr("Cancel", "Batal"), role: .cancel) { pending = nil }
-        } message: {
-            Text(tr("The files in this folder change under it.", "File di folder ini akan berubah saat sedang dipakai."))
         }
-        .alert(tr("New branch", "Branch baru"), isPresented: $isCreating) {
-            TextField(tr("For example: fix the total", "Contoh: perbaiki total"), text: $newName)
-            Button(tr("Create", "Buat")) {
+        .sheet(isPresented: $isCreating) {
+            AskDialog(symbol: "plus", title: tr("New branch", "Branch baru"), action: tr("Create", "Buat"),
+                      isReady: !newName.trimmingCharacters(in: .whitespaces).isEmpty) {
                 let text = newName
-                newName = ""
                 Task { await git.create(text); await state.scanWork() }
+            } content: {
+                VStack(alignment: .leading, spacing: 14) {
+                    Text(tr("It starts from \(state.branchFrom). Uncommitted changes come along.", "Dimulai dari \(state.branchFrom). Perubahan yang belum di-commit ikut terbawa."))
+                        .fixedSize(horizontal: false, vertical: true)
+                    TextField(tr("For example: fix the total", "Contoh: perbaiki total"), text: $newName)
+                        .textFieldStyle(.plain).foregroundStyle(Theme.ink)
+                        .padding(.horizontal, 12).frame(height: 40)
+                        .overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(Theme.faint) }
+                }
             }
-            Button(tr("Cancel", "Batal"), role: .cancel) { newName = "" }
-        } message: {
-            Text(tr("It starts from \(state.branchFrom). Uncommitted changes come along.", "Dimulai dari \(state.branchFrom). Perubahan yang belum di-commit ikut terbawa."))
         }
     }
 

@@ -30,13 +30,15 @@ struct SyncBar: View {
             .fixedSize(horizontal: false, vertical: true)
             .buttonStyle(QuietButtonStyle())
             .disabled(git.running != nil)
-            .confirmationDialog(question(copy), isPresented: $isConfirming) {
-                Button("Push") { Task { await git.push(); await state.scanWork() } }
-                Button(tr("Cancel", "Batal"), role: .cancel) {}
-            } message: {
-                Text(copy.branch == copy.mainBranch
-                     ? tr("This is the main branch. Everyone who works on the project gets these commits.", "Ini branch utama. Semua orang di proyek ini akan menerima commit ini.")
-                     : tr("Others who can open the project will see these commits.", "Orang lain yang bisa membuka proyek ini akan melihat commit ini."))
+            .sheet(isPresented: $isConfirming) {
+                AskDialog(symbol: "arrow.up", title: question(copy), action: "Push") {
+                    Task { await git.push(); await state.scanWork() }
+                } content: {
+                    Text(copy.branch == copy.mainBranch
+                         ? tr("This is the main branch. Everyone who works on the project gets these commits.", "Ini branch utama. Semua orang di proyek ini akan menerima commit ini.")
+                         : tr("Others who can open the project will see these commits.", "Orang lain yang bisa membuka proyek ini akan melihat commit ini."))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
     }

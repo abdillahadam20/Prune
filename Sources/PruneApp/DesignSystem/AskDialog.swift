@@ -1,0 +1,65 @@
+import PruneCore
+import SwiftUI
+
+/// Prune's own question before something happens. Shown with `.sheet`, so macOS keeps the window behind it still.
+struct AskDialog<Content: View>: View {
+    @Environment(\.dismiss) private var dismiss
+    let symbol: String
+    let title: String
+    let action: String
+    /// Red, and Return does not press it: deleting takes a click.
+    var isDestructive = false
+    var isReady = true
+    let onAction: () -> Void
+    @ViewBuilder let content: Content
+
+    private var tone: Color { isDestructive ? Theme.red : Theme.brand }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Image(systemName: symbol)
+                .font(.system(size: 19, weight: .medium)).foregroundStyle(tone)
+                .frame(width: 44, height: 44)
+                .background(tone.opacity(0.11), in: RoundedRectangle(cornerRadius: 12))
+                .accessibilityHidden(true)
+            Text(title)
+                .font(.system(size: 21, weight: .bold)).foregroundStyle(Theme.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 16)
+                .accessibilityAddTraits(.isHeader)
+            content
+                .font(.system(size: 13.5)).foregroundStyle(Theme.dim)
+                .padding(.top, 8)
+            HStack(spacing: 10) {
+                button(tr("Cancel", "Batal"), ink: Theme.ink, fill: Theme.selected) { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                button(action, ink: .white, fill: tone) {
+                    dismiss()
+                    onAction()
+                }
+                .keyboardShortcut(isDestructive ? nil : .defaultAction)
+                .disabled(!isReady)
+                .opacity(isReady ? 1 : 0.45)
+            }
+            .padding(.top, 24)
+        }
+        .padding(26)
+        .frame(width: 400)
+        .background(.white)
+        .presentationBackground(.white)
+        .preferredColorScheme(.light)
+    }
+
+    private func button(_ title: String, ink: Color, fill: Color, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 14, weight: .semibold)).foregroundStyle(ink)
+                .lineLimit(1).minimumScaleFactor(0.8)
+                .padding(.horizontal, 10)
+                .frame(maxWidth: .infinity).frame(height: 42)
+                .background(fill, in: RoundedRectangle(cornerRadius: 10))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(RowStyle())
+    }
+}
