@@ -1,55 +1,11 @@
 //! Against real git, in folders made for the test.
 
+mod common;
+
+use common::Sandbox;
 use prune_core::folder_size::FolderSize;
 use prune_core::work::{inspect_repo, now, parse, scan, WorkCategory, WorkState};
 use std::path::{Path, PathBuf};
-use std::process::Command;
-use std::sync::atomic::{AtomicU32, Ordering};
-
-struct Sandbox(PathBuf);
-
-impl Sandbox {
-    fn new() -> Sandbox {
-        static NEXT: AtomicU32 = AtomicU32::new(0);
-        let root = std::env::temp_dir().join(format!("prune-test-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
-        std::fs::create_dir_all(&root).unwrap();
-        Sandbox(root)
-    }
-
-    fn write(&self, path: &str, text: &str) {
-        let path = self.0.join(path);
-        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        std::fs::write(path, text).unwrap();
-    }
-
-    fn git(&self, folder: &str, arguments: &[&str]) {
-        let identity = ["-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false",
-                        "-c", "maintenance.auto=false", "-c", "gc.auto=0"];
-        let output = Command::new("git").args(identity).args(arguments).current_dir(self.0.join(folder)).output().unwrap();
-        assert!(output.status.success(), "{arguments:?}: {}", String::from_utf8_lossy(&output.stderr));
-    }
-
-    /// A repo with one commit, and a worktree next to it on its own branch.
-    fn repo(&self) -> PathBuf {
-        std::fs::create_dir_all(self.0.join("app")).unwrap();
-        self.git("app", &["init", "-q", "-b", "main"]);
-        self.write("app/.gitignore", ".env\nnode_modules\n");
-        self.git("app", &["add", "."]);
-        self.git("app", &["commit", "-qm", "first"]);
-        self.git("app", &["worktree", "add", "-q", "-b", "fix", "../fix"]);
-        self.0.join("app")
-    }
-
-    fn commit(&self, folder: &str, file: &str) {
-        self.write(&format!("{folder}/{file}"), file);
-        self.git(folder, &["add", "."]);
-        self.git(folder, &["commit", "-qm", file]);
-    }
-}
-
-impl Drop for Sandbox {
-    fn drop(&mut self) { let _ = std::fs::remove_dir_all(&self.0); }
-}
 
 fn state(repo: &Path) -> (WorkState, WorkCategory) {
     let item = inspect_repo(repo).into_iter().find(|item| !item.worktree.is_main).unwrap();
@@ -141,6 +97,8 @@ fn counts_hard_links_once_and_only_frees_files_linked_nowhere_else() {
 #[cfg(windows)]
 #[test]
 fn does_not_go_through_a_junction() {
+    use std::process::Command;
+
     let sandbox = Sandbox::new();
     sandbox.write("real/big.txt", &"x".repeat(1_000_000));
     std::fs::create_dir_all(sandbox.0.join("box")).unwrap();
