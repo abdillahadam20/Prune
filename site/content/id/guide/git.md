@@ -1,23 +1,23 @@
 ---
 title: Git
-description: Commit, push and open a pull request from the Git screen, or continue in another app.
+description: Commit, push, dan buka pull request dari layar Git, atau lanjutkan di app lain.
 order: 4
 section: Screens
 ---
 
-The **Git** screen works on one project folder at a time. Click the project's name to switch projects, and the branch below it to switch between its tasks.
+Layar **Git** bekerja pada satu folder proyek dalam satu waktu. Klik nama proyeknya untuk pindah proyek, dan branch di bawahnya untuk berpindah di antara tugas-tugasnya.
 
-## Open a task in another app
+## Membuka tugas di app lain
 
-For anything Prune does not do, click **Open in** on a task to continue in one you have, such as SourceGit, GitKraken, Fork, Sourcetree or VS Code.
+Untuk hal yang tidak dilakukan Prune, klik **Buka di** pada sebuah tugas untuk melanjutkan di app yang kamu punya, misalnya SourceGit, GitKraken, Fork, Sourcetree, atau VS Code.
 
-## Commit, push and open a pull request
+## Commit, push, dan membuka pull request
 
-- **Branches** are in the menu below the project's name. Switch the folder to another one, or create a new one from where you are. Uncommitted changes come along, and when they are in the way git refuses and nothing changes.
-- **Changes** lists the files that differ from the last commit. Click one to see its lines. Tick the ones that belong together, write what you changed, and commit. Files that may hold passwords, such as `.env`, start unticked.
-- **Push** sends your commits to the branch of the same name, after asking you. Prune never force-pushes.
-- **Get updates** brings in new commits when no merge is needed. When both sides have new commits, Prune says so and leaves the merge to your git app.
-- **Create PR** opens the form on GitHub or GitLab in your browser, with the branches filled in.
-- **History** shows the commits on every branch: who made them, the full message, and what changed in each file.
+- **Branch** ada di menu di bawah nama proyek. Pindahkan folder ke branch lain, atau buat branch baru dari posisimu sekarang. Perubahan yang belum di-commit ikut pindah, dan kalau perubahan itu menghalangi, git menolak dan tidak ada yang berubah.
+- **Perubahan** mendaftar file yang berbeda dari commit terakhir. Klik satu file untuk melihat barisnya. Centang yang memang satu kelompok, tulis apa yang kamu ubah, lalu commit. File yang mungkin menyimpan password, seperti `.env`, mulai dalam keadaan tidak tercentang.
+- **Push** mengirim commit-mu ke branch dengan nama yang sama, setelah menanyakan dulu. Prune tidak pernah force-push.
+- **Perbarui** menarik commit baru kalau tidak perlu merge. Kalau kedua sisi punya commit baru, Prune memberi tahu dan menyerahkan merge-nya ke app git kamu.
+- **Buat PR** membuka formulir di GitHub atau GitLab di browser kamu, dengan branch yang sudah terisi.
+- **Riwayat** menunjukkan commit di setiap branch: siapa yang membuatnya, pesan lengkapnya, dan apa yang berubah di tiap file.
 
-Prune uses the git sign-in and hooks you already have. It has no buttons to merge, rebase or throw changes away.
+Prune memakai login git dan hook yang sudah kamu punya. Tidak ada tombol untuk merge, rebase, atau membuang perubahan.

@@ -4,7 +4,7 @@ const bare = useBarePath()
 const localePath = useLocalePath()
 const home = useAbsolute('/')
 
-const { data: post } = await useAsyncData(`post-${bare.value}`, () => postPage(locale.value, bare.value))
+const { data: post } = await useAsyncData(`post-${locale.value}-${bare.value}`, () => postPage(locale.value, bare.value))
 if (!post.value) throw createError({ statusCode: 404, statusMessage: 'Not found', fatal: true })
 
 const url = usePageUrl()

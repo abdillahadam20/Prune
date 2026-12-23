@@ -1,10 +1,10 @@
 ---
-title: Pull requests
-description: How Prune asks GitHub which tasks were merged, and what it does with them.
+title: Pull request
+description: Bagaimana Prune menanyakan ke GitHub tugas mana yang sudah di-merge, dan apa yang dia lakukan.
 order: 5
 section: Screens
 ---
 
-Git cannot always tell that a branch was merged, for example after a squash merge on GitHub. Click **Pull requests** at the top of the Work screen and Prune asks GitHub, through the [gh](https://cli.github.com) tool. Install it and run `gh auth login` once. Prune stores no password or token. Your open pull requests, and those merged in the last 7 days, are then listed at the top. Click one to open it on GitHub.
+Git tidak selalu bisa tahu bahwa sebuah branch sudah di-merge, misalnya setelah squash merge di GitHub. Klik **Pull request** di bagian atas layar Pekerjaan dan Prune akan bertanya ke GitHub lewat alat [gh](https://cli.github.com). Pasang alatnya dan jalankan `gh auth login` sekali. Prune tidak menyimpan password atau token. Pull request yang masih terbuka, dan yang di-merge dalam 7 hari terakhir, lalu muncul di bagian atas. Klik satu untuk membukanya di GitHub.
 
-A squash-merged task counts as finished only when its last commit is the one GitHub merged. Its folder is then removed and its branch is kept. GitLab is not supported yet.
+Tugas hasil squash merge baru dihitung selesai kalau commit terakhirnya sama dengan yang di-merge GitHub. Foldernya lalu dihapus dan branch-nya disimpan. GitLab belum didukung.

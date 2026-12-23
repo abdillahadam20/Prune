@@ -1,34 +1,34 @@
 ---
-title: Work
-description: Finished tasks, the folders you worked on, and what Prune keeps.
+title: Pekerjaan
+description: Tugas selesai, folder yang kamu kerjakan, dan apa yang Prune simpan.
 order: 3
 section: Screens
 ---
 
-A task here is a git worktree: a second copy of a project, made so that someone, often an AI agent, can work on one thing without touching the rest.
+Tugas di sini adalah worktree git: salinan kedua sebuah proyek, dibuat supaya seseorang, sering kali agen AI, bisa mengerjakan satu hal tanpa menyentuh yang lain.
 
-Work without git shows up too. **Folders you worked on** lists folders in Desktop, Documents and Downloads where a file changed in the last 30 days. Click one to see which files changed, or to open the latest one. Prune cannot know when that work is finished, so it never offers to delete these folders.
+Pekerjaan tanpa git juga muncul. **Folder yang kamu kerjakan** mendaftar folder di Desktop, Documents, dan Downloads yang file-nya berubah dalam 30 hari terakhir. Klik satu folder untuk melihat file apa saja yang berubah, atau membuka file terbarunya. Prune tidak bisa tahu kapan pekerjaan itu selesai, jadi dia tidak pernah menawarkan menghapus folder ini.
 
-| Group | What it means |
+| Kelompok | Artinya |
 | --- | --- |
-| In progress | A program is using it, or it has recent work that is not merged. |
-| Finished, safe to delete | Everything is in the main version and nothing exists only here. |
-| Needs a look | It is merged but still holds local files, or nobody touched it for 30 days. |
+| Sedang dikerjakan | Ada program yang memakainya, atau ada pekerjaan baru yang belum di-merge. |
+| Selesai, aman dihapus | Semuanya sudah ada di versi utama dan tidak ada yang cuma ada di sini. |
+| Perlu dicek dulu | Sudah di-merge tapi masih menyimpan file lokal, atau 30 hari tidak disentuh. |
 
-## Choose which folders to check
+## Pilih folder yang dicek
 
-Click **Choose folder** and pick any folder, on an external disk too. Prune works out by itself what is inside. A git project gets one row with its branch and uncommitted files. Any other folder gets one row with its last change, latest file and size.
+Klik **Pilih folder** lalu tentukan folder mana pun, termasuk di disk eksternal. Prune mencari tahu sendiri isinya. Proyek git dapat satu baris dengan branch dan file yang belum di-commit. Folder lain dapat satu baris dengan perubahan terakhir, file terbaru, dan ukurannya.
 
-Your folders then replace the usual three places. Git projects are still looked for in your whole home folder, unless you click **Only check my folders** at the bottom. To go back, click **Remove from list** next to each one. The folder itself stays where it is.
+Folder pilihanmu lalu menggantikan tiga tempat yang biasa. Proyek git tetap dicari di seluruh folder home kamu, kecuali kamu klik **Cek folder saya saja** di bagian bawah. Untuk kembali, klik **Keluarkan dari daftar** di samping masing-masing folder. Foldernya sendiri tetap di tempatnya.
 
-Done with a folder? Open it and click **Mark as finished**. It moves to its own group, and comes back when a file in it changes.
+Sudah selesai dengan sebuah folder? Buka foldernya lalu klik **Tandai selesai**. Folder itu pindah ke kelompoknya sendiri, dan kembali kalau ada file di dalamnya yang berubah.
 
-## See what is in a task
+## Melihat isi tugas
 
-Click a task to see its branch, folder, size, running programs, uncommitted files and commits. From there you can open the folder in Finder or in your terminal.
+Klik sebuah tugas untuk melihat branch, folder, ukuran, program yang berjalan, file yang belum di-commit, dan commit-nya. Dari situ kamu bisa membuka foldernya di Finder atau di terminal.
 
-![A task that is merged but kept, because its .env file exists only there.](/img/kept.png){width="782" height="640" loading="lazy"}
+![Tugas yang sudah di-merge tapi tetap disimpan, karena file .env-nya cuma ada di situ.](/img/kept.png){width="782" height="640" loading="lazy"}
 
-## When a finished task will not go
+## Kalau tugas selesai tidak mau pergi
 
-The page says why. Most often a local file, such as `.env`, differs from the one in your main folder. Copy what you need, delete the file from the task, then click **Scan again**.
+Halamannya menyebut alasannya. Paling sering ada file lokal, seperti `.env`, yang berbeda dari yang ada di folder utamamu. Salin yang kamu butuhkan, hapus file itu dari tugasnya, lalu klik **Pindai ulang**.

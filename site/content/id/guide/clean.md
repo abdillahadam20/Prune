@@ -1,17 +1,17 @@
 ---
-title: Clean
-description: Finished tasks and the four kinds of caches the Clean screen can remove.
+title: Bersihkan
+description: Tugas selesai dan empat jenis cache yang bisa dihapus layar Bersihkan.
 order: 6
 section: Screens
 ---
 
-Clean covers finished tasks and four kinds of caches:
+Bersihkan mencakup tugas selesai dan empat jenis cache:
 
 | Cache | Folder |
 | --- | --- |
-| App caches | `~/Library/Caches` |
+| Cache app | `~/Library/Caches` |
 | Gradle | `~/.gradle/caches` |
 | pnpm | `~/Library/pnpm/store` |
 | npm | `~/.npm/_cacache` |
 
-They fill up again when a tool needs them, so the next build or install is slower once. Caches of open apps and of macOS are skipped. To include an app's cache, quit the app first.
+Cache akan terisi lagi saat alatnya membutuhkannya, jadi build atau install berikutnya jadi lebih lambat sekali. Cache app yang sedang terbuka dan cache macOS dilewati. Supaya cache sebuah app ikut, tutup dulu app-nya.

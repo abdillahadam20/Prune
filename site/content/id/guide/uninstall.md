@@ -1,19 +1,19 @@
 ---
 title: Uninstall
-description: Rarely used apps, removed together with the files they leave behind.
+description: App yang jarang dipakai, dihapus bersama file yang ditinggalkannya.
 order: 8
 section: Screens
 ---
 
-An app counts as rarely used when it shows no sign of use for three months. macOS does not always record when an app was opened; Prune then uses the date its data last changed.
+Sebuah app dianggap jarang dipakai kalau tidak menunjukkan tanda dipakai selama tiga bulan. macOS tidak selalu mencatat kapan app dibuka, jadi Prune memakai tanggal terakhir datanya berubah.
 
-![The Uninstall screen with rarely used apps.](/img/uninstall.png){width="782" height="340" loading="lazy"}
+![Layar Uninstall dengan app yang jarang dipakai.](/img/uninstall.png){width="782" height="340" loading="lazy"}
 
-Nothing is ticked for you. Some apps cannot be ticked, and the row says what to do:
+Tidak ada yang dicentang untukmu. Sebagian app tidak bisa dicentang, dan barisnya menyebut apa yang harus dilakukan:
 
-| The row says | What to do |
+| Barisnya bilang | Yang perlu dilakukan |
 | --- | --- |
-| still running | Quit the app first. |
-| needs permission | Turn on Prune under App Management in Privacy & Security, then open Prune again. |
-| Copy brew command | Homebrew installed it. Paste the command into your terminal. |
-| Remove in Finder | It needs an administrator. Move it to the Trash in Finder, which asks for your password. |
+| masih berjalan | Tutup dulu app-nya. |
+| butuh izin macOS | Nyalakan Prune di Manajemen App pada Privasi & Keamanan, lalu buka Prune lagi. |
+| Salin perintah brew | App ini dipasang Homebrew. Tempel perintahnya di terminal. |
+| Hapus lewat Finder | App ini butuh administrator. Pindahkan ke Trash lewat Finder, yang akan meminta password kamu. |

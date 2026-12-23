@@ -1,11 +1,11 @@
 ---
-title: Build it yourself
-description: Compile Prune from the source with Swift 6, and where to report a problem.
+title: Bangun sendiri
+description: Bangun Prune dari sumbernya dengan Swift 6, dan ke mana melaporkan masalah.
 order: 12
 section: More
 ---
 
-You need Swift 6, from Xcode or the Command Line Tools.
+Kamu butuh Swift 6, dari Xcode atau Command Line Tools.
 
 ```sh
 git clone https://github.com/abdillahadam20/Prune.git
@@ -13,6 +13,6 @@ cd Prune
 ./scripts/bundle.sh
 ```
 
-The app is then in `dist/Prune.app`. An app you build on your own Mac opens without the extra step in System Settings.
+App-nya lalu ada di `dist/Prune.app`. App yang kamu bangun sendiri di Mac kamu terbuka tanpa langkah tambahan di Pengaturan Sistem.
 
-Found a problem? [Open an issue](https://github.com/abdillahadam20/Prune/issues).
+Menemukan masalah? [Buka issue](https://github.com/abdillahadam20/Prune/issues).

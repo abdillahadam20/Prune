@@ -1,18 +1,18 @@
 ---
-title: How to use Prune
-description: What Prune does, and the five steps of your first clean-up.
+title: Cara memakai Prune
+description: Apa yang Prune lakukan, dan lima langkah bersih-bersih pertamamu.
 order: 0
 section: Start
 ---
 
-Prune only looks until you tell it to act. You can open it, click around and scan as often as you like without changing anything on your Mac.
+Prune cuma melihat sampai kamu bilang untuk bertindak. Kamu bisa membukanya, klik-klik, dan memindai sesering apa pun tanpa mengubah apa pun di Mac kamu.
 
-## Your first clean-up
+## Bersih-bersih pertama
 
-1. Open **Overview**. The score shows how much room is left: free disk space, memory and swap.
-2. Open **Clean**. Finished tasks and caches are already ticked. Untick what you want to keep.
-3. Look at the **Plan** on the right. It lists everything you ticked, on every screen.
-4. Click the green button. It names the action, for example “Delete 2.8 GB…”.
-5. Read the confirmation and accept it. The plan then shows what was freed and what was skipped, with the reason.
+1. Buka **Ringkasan**. Skornya menunjukkan sisa tempat: ruang disk, memori, dan swap.
+2. Buka **Bersihkan**. Tugas selesai dan cache sudah tercentang. Hapus centang yang mau kamu simpan.
+3. Lihat **Rencana** di kanan. Isinya semua yang kamu centang, dari semua layar.
+4. Klik tombol hijau. Tombolnya menyebut aksinya, misalnya “Hapus 2,8 GB…”.
+5. Baca konfirmasinya dan setujui. Rencana lalu menunjukkan apa yang lega dan apa yang dilewati, beserta alasannya.
 
-![The Clean screen with finished tasks and temporary files ticked.](/img/clean.png){width="782" height="631" loading="lazy"}
+![Layar Bersihkan dengan tugas selesai dan file sementara yang tercentang.](/img/clean.png){width="782" height="631" loading="lazy"}

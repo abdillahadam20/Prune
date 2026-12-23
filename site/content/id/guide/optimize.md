@@ -1,12 +1,12 @@
 ---
-title: Optimize
-description: Quit idle apps to get the memory back that macOS moved to the disk.
+title: Optimalkan
+description: Tutup app yang menganggur untuk mengambil kembali memori yang dipindah macOS ke disk.
 order: 7
 section: Screens
 ---
 
-When memory runs out, macOS moves part of it to the disk. That part is called swap, and a lot of it makes a Mac slow.
+Saat memori habis, macOS memindahkan sebagiannya ke disk. Bagian itu namanya swap, dan kalau banyak, Mac jadi lambat.
 
-Tick the apps you want to quit, then run the plan. Apps quit as if you pressed Command-Q, so one with unsaved work asks you first and stays open until you answer. A terminal that is running something cannot be ticked.
+Centang app yang mau kamu tutup, lalu jalankan rencananya. App ditutup seperti kamu menekan Command-Q, jadi app dengan pekerjaan yang belum disimpan akan bertanya dulu dan tetap terbuka sampai kamu menjawab. Terminal yang sedang menjalankan sesuatu tidak bisa dicentang.
 
-Apps you have not used for 30 minutes move to the top. Prune counts from the moment you open it, so the list starts empty.
+App yang tidak kamu pakai selama 30 menit pindah ke atas. Prune menghitung sejak kamu membukanya, jadi daftarnya mulai kosong.

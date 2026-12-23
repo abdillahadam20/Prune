@@ -1,26 +1,26 @@
 ---
-title: Questions
-description: Short answers about scanning, background work, the language and removing Prune.
+title: Pertanyaan
+description: Jawaban singkat soal pemindaian, kerja di latar belakang, bahasa, dan menghapus Prune.
 order: 11
 section: More
 ---
 
-### Why was less freed than the plan said?
+### Kenapa yang lega lebih sedikit dari kata rencana?
 
-The plan shows the most you can get. Some files are shared between folders, and anything that changed since the scan is skipped.
+Rencana menunjukkan hasil paling banyak yang bisa didapat. Sebagian file dipakai bersama antar folder, dan apa pun yang berubah sejak pemindaian dilewati.
 
-### Does scanning delete anything?
+### Apakah memindai menghapus sesuatu?
 
-No. Prune scans when you open it and when you click **Scan system** on the Overview. A scan only reads. Deleting starts with the button in the plan, after you confirm.
+Tidak. Prune memindai saat kamu membukanya dan saat kamu klik **Pindai sistem** di Ringkasan. Pemindaian hanya membaca. Penghapusan dimulai dari tombol di rencana, setelah kamu menyetujui.
 
-### Does Prune run in the background?
+### Apakah Prune berjalan di latar belakang?
 
-No. It works only while its window is open, and it never cleans on its own.
+Tidak. Prune hanya bekerja selama jendelanya terbuka, dan tidak pernah membersihkan sendiri.
 
-### Can I change the language?
+### Bisa ganti bahasa?
 
-Yes. Choose English or Indonesia at the bottom left. Until you do, Prune follows your Mac.
+Bisa. Pilih English atau Indonesia di kiri bawah. Sebelum kamu memilih, Prune mengikuti bahasa Mac kamu.
 
-### How do I remove Prune?
+### Bagaimana cara menghapus Prune?
 
-Quit it and drag it from Applications to the Trash.
+Tutup Prune lalu seret dari Applications ke Trash.

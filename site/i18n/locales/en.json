@@ -23,7 +23,12 @@
   "guide": {
     "contents": "Guide contents",
     "pager": "Guide pages",
-    "anchor": "Link to this heading"
+    "anchor": "Link to this heading",
+    "sections": {
+      "Start": "Start",
+      "Screens": "Screens",
+      "More": "More"
+    }
   },
   "blog": {
     "title": "Blog",

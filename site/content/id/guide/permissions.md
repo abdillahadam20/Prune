@@ -1,13 +1,13 @@
 ---
-title: Permissions
-description: The two things macOS may ask for, and what Prune sees without them.
+title: Izin
+description: Dua hal yang mungkin macOS minta, dan apa yang Prune lihat tanpa itu.
 order: 2
 section: Start
 ---
 
-macOS may ask for two things. Prune still works if you say no, but it sees less.
+macOS mungkin meminta dua hal. Prune tetap jalan kalau kamu bilang tidak, tapi yang dia lihat jadi lebih sedikit.
 
-| macOS asks about | Why Prune needs it |
+| macOS minta izin untuk | Kenapa Prune butuh |
 | --- | --- |
-| Desktop, Documents, Downloads | To look there for git projects and folders you worked on. Say no and those places are skipped. |
-| App Management | To move other apps to the Trash. Without it, some apps in Uninstall say “needs permission”. |
+| Desktop, Documents, Downloads | Untuk mencari proyek git dan folder yang kamu kerjakan di sana. Kalau kamu bilang tidak, tempat itu dilewati. |
+| Manajemen App | Untuk memindahkan app lain ke Trash. Tanpa ini, sebagian app di Uninstall bertuliskan “butuh izin macOS”. |

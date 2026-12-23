@@ -1,14 +1,14 @@
 ---
-title: Disk map
-description: Hidden folders, how large they are, and which ones Prune can clean.
+title: Jelajah disk
+description: Folder tersembunyi, besar ukurannya, dan mana yang bisa dibersihkan Prune.
 order: 9
 section: Screens
 ---
 
-Finder hides folders such as `.cache` and `Library`. Click **Measure hidden folders** to see how large they are. Bigger tiles take more space, and a click shows what is inside. Folders in that list open too, as deep as you like.
+Finder menyembunyikan folder seperti `.cache` dan `Library`. Klik **Ukur folder tersembunyi** untuk melihat ukurannya. Petak yang lebih besar memakai tempat lebih banyak, dan sekali klik menunjukkan isinya. Folder di daftar itu juga bisa dibuka, sedalam apa pun.
 
-| Colour | What it means |
+| Warna | Artinya |
 | --- | --- |
-| Green, can be cleaned | The same caches as on the Clean screen. Tick one to add it to the plan. |
-| Brown, clean in its tool | Downloads of a developer tool, such as Android emulators or Node versions. Remove old ones from within that tool. |
-| Blue, view only | Settings and data. Prune only shows them. |
+| Hijau, bisa dibersihkan | Cache yang sama seperti di layar Bersihkan. Centang satu untuk menambahkannya ke rencana. |
+| Cokelat, bersihkan di alatnya | Unduhan sebuah alat developer, misalnya emulator Android atau versi Node. Hapus yang lama dari dalam alatnya. |
+| Biru, hanya dilihat | Pengaturan dan data. Prune hanya menampilkannya. |
