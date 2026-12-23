@@ -1,16 +1,19 @@
 <script setup lang="ts">
-import { GitBranch, House, Trash2 } from 'lucide-vue-next'
+import { GitBranch, GitGraph, House, Trash2 } from 'lucide-vue-next'
 import { computed } from 'vue'
+import { git, gitRepos, openGit } from '../git'
 import { gigabytes, memory, tr } from '../language'
 import { cleanItems, openWork, state, total, type Section } from '../state'
 import LanguageSwitch from './LanguageSwitch.vue'
 import PruneMark from './PruneMark.vue'
 
+/** People without git projects never see Git. */
 const rows = computed(() => [
   { id: 'overview' as Section, icon: House, title: tr('Overview', 'Ringkasan'), detail: '' },
   { id: 'work' as Section, icon: GitBranch, title: tr('Work', 'Pekerjaan'), detail: state.work ? String(openWork.value.length) : '' },
+  { id: 'git' as Section, icon: GitGraph, title: 'Git', detail: '' },
   { id: 'clean' as Section, icon: Trash2, title: tr('Clean', 'Bersihkan'), detail: cleanItems.value.length ? gigabytes(total(cleanItems.value)) : '' },
-])
+].filter((row) => row.id !== 'git' || state.section === 'git' || gitRepos.value.length > 0))
 
 const meters = computed(() => {
   const usage = state.reading?.usage
@@ -25,6 +28,14 @@ const meters = computed(() => {
     { name: 'Disk', value: `${gigabytes(usage.diskFree)} ${tr('free', 'kosong')}`, share: 1 - usage.diskFree / usage.diskTotal },
   ]
 })
+
+function go(section: Section) {
+  if (section === 'git' && !git.repo) {
+    const first = gitRepos.value[0]
+    if (first) openGit(first)
+  }
+  state.section = section
+}
 </script>
 
 <template>
@@ -32,7 +43,7 @@ const meters = computed(() => {
     <div class="mb-3 flex items-center gap-2.5 pl-3.5 text-xl font-bold"><PruneMark class="h-[34px]" />Prune</div>
     <button v-for="row in rows" :key="row.id" :aria-current="state.section === row.id ? 'page' : undefined"
       class="mb-1.5 flex h-[34px] items-center gap-2.5 rounded-lg px-3 text-[14.5px]"
-      :class="state.section === row.id ? 'bg-selected font-semibold' : 'text-dim hover:bg-selected/50'" @click="state.section = row.id">
+      :class="state.section === row.id ? 'bg-selected font-semibold' : 'text-dim hover:bg-selected/50'" @click="go(row.id)">
       <component :is="row.icon" :size="17" :stroke-width="1.75" class="mx-0.5" />
       <span class="flex-1 text-left">{{ row.title }}</span>
       <span class="text-[12.5px] font-normal text-dim">{{ row.detail }}</span>

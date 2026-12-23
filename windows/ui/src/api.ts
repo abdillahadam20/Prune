@@ -31,6 +31,26 @@ export type Outcome =
   | { kind: 'skipped' | 'failed'; reason: Reason }
 export interface Ran { id: string; outcome: Outcome }
 
+export type RefKind = 'branch' | 'remote' | 'tag'
+export interface GitRef { name: string; kind: RefKind }
+export interface GitCommit { hash: string; parents: string[]; author: string; date: number; subject: string; refs: GitRef[] }
+/** Where one commit sits and the lines that join it to its neighbours. */
+export interface GraphRow { lane: number; incoming: number[]; passing: number[]; outgoing: number[] }
+export interface GitHistory { commits: GitCommit[]; rows: GraphRow[]; hasMore: boolean }
+export interface CommitFile { path: string; oldPath: string | null; added: number | null; removed: number | null }
+export interface CommitDetails {
+  hash: string; author: string; date: number; subject: string; body: string
+  isMerge: boolean; files: CommitFile[]; page: string | null
+}
+export interface DiffLine { kind: 'added' | 'removed' | 'same' | 'gap'; text: string }
+export type ChangedKind = 'added' | 'changed' | 'deleted'
+export interface GitFile { path: string; kind: ChangedKind; mayHoldSecrets: boolean }
+export interface GitCopy {
+  branch: string | null; head: string; files: GitFile[]
+  author: string | null; remote: string | null; isPublished: boolean; ahead: number; behind: number
+}
+export interface GitBranch { name: string; remote: string | null; folder: string | null; date: number }
+
 /** In a browser there is no core to ask, so the screens show made-up data. Never in the app itself. */
 async function ask<T>(command: string, input?: Record<string, unknown>): Promise<T> {
   if (isTauri()) return invoke<T>(command, input)
@@ -44,3 +64,12 @@ export const scanWork = () => ask<Work>('scan_work')
 export const scanClean = () => ask<Cleanable>('scan_clean')
 /** Deletes for good. Only the plan calls this, after the question. */
 export const runPlan = (worktrees: string[], caches: string[]) => ask<Ran[]>('run_plan', { worktrees, caches })
+
+/** Reads only. A project may be read only when the last scan found it. */
+export const gitHistory = (repo: string, limit?: number) => ask<GitHistory>('git_history', { repo, limit })
+export const gitCommit = (repo: string, hash: string) => ask<CommitDetails>('git_commit', { repo, hash })
+/** Null when the change is bigger than the screen draws. */
+export const gitCommitDiff = (repo: string, hash: string, file: string) => ask<DiffLine[] | null>('git_commit_diff', { repo, hash, file })
+export const gitWorkingCopy = (repo: string) => ask<GitCopy>('git_working_copy', { repo })
+export const gitFileDiff = (repo: string, path: string) => ask<DiffLine[] | null>('git_file_diff', { repo, path })
+export const gitBranches = (repo: string) => ask<GitBranch[]>('git_branches', { repo })

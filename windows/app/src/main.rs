@@ -1,6 +1,8 @@
 // No console window behind the app.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod git;
+
 use prune_core::caches::{self, Places};
 use prune_core::cleaner::{self, Outcome};
 use prune_core::folder_size::FolderSize;
@@ -24,9 +26,15 @@ struct Row {
 #[derive(Serialize)]
 struct Work { repos: Vec<PathBuf>, items: Vec<Row> }
 
-/// The last scan. The window only names what to remove; what it may be is decided from here.
+/// The last scan. The window only names what to remove or read; what it may be is decided from here.
 #[derive(Default)]
-struct Scanned(Mutex<Vec<work::WorkItem>>);
+pub struct Scan {
+    pub repos: Vec<PathBuf>,
+    pub items: Vec<work::WorkItem>,
+}
+
+#[derive(Default)]
+pub struct Scanned(Mutex<Scan>);
 
 #[derive(Serialize)]
 struct Finished { path: PathBuf, bytes: i64 }
@@ -50,7 +58,7 @@ fn read_usage() -> Option<Reading> {
 async fn scan_work(scanned: State<'_, Scanned>) -> Result<Work, String> {
     let home = std::env::home_dir().ok_or("no home folder")?;
     let scan = spawn_blocking(move || work::scan(&[home])).await.map_err(|error| error.to_string())?;
-    *scanned.0.lock().map_err(|error| error.to_string())? = scan.items.clone();
+    *scanned.0.lock().map_err(|error| error.to_string())? = Scan { repos: scan.repos.clone(), items: scan.items.clone() };
     let now = work::now();
     let items = scan.items.into_iter().map(|item| Row { category: item.category(now), item }).collect();
     Ok(Work { repos: scan.repos, items })
@@ -59,7 +67,7 @@ async fn scan_work(scanned: State<'_, Scanned>) -> Result<Work, String> {
 /// How much the finished tasks of the last scan and the known caches take. Only reads.
 #[tauri::command]
 async fn scan_clean(scanned: State<'_, Scanned>) -> Result<Cleanable, String> {
-    let items = scanned.0.lock().map_err(|error| error.to_string())?.clone();
+    let items = scanned.0.lock().map_err(|error| error.to_string())?.items.clone();
     let places = Places::of_this_user().ok_or("no home folder")?;
     spawn_blocking(move || {
         let now = work::now();
@@ -79,7 +87,7 @@ async fn scan_clean(scanned: State<'_, Scanned>) -> Result<Cleanable, String> {
 /// Deletes. Called only from the plan, after the user confirmed.
 #[tauri::command]
 async fn run_plan(worktrees: Vec<PathBuf>, caches: Vec<String>, scanned: State<'_, Scanned>) -> Result<Vec<Ran>, String> {
-    let items = scanned.0.lock().map_err(|error| error.to_string())?.clone();
+    let items = scanned.0.lock().map_err(|error| error.to_string())?.items.clone();
     let places = Places::of_this_user().ok_or("no home folder")?;
     spawn_blocking(move || {
         let mut results = vec![];
@@ -98,7 +106,10 @@ async fn run_plan(worktrees: Vec<PathBuf>, caches: Vec<String>, scanned: State<'
 fn main() {
     tauri::Builder::default()
         .manage(Scanned::default())
-        .invoke_handler(tauri::generate_handler![read_usage, scan_work, scan_clean, run_plan])
+        .invoke_handler(tauri::generate_handler![
+            read_usage, scan_work, scan_clean, run_plan,
+            git::git_history, git::git_commit, git::git_commit_diff, git::git_working_copy, git::git_file_diff, git::git_branches,
+        ])
         .run(tauri::generate_context!())
         .expect("Prune could not start");
 }
