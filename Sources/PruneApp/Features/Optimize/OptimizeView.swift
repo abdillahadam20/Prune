@@ -6,7 +6,7 @@ import SwiftUI
 struct OptimizeView: View {
     @Environment(AppState.self) private var state
     @Environment(\.layout) private var layout
-    @State private var card: Card = .notInUse
+    @State private var card: Card = .openApps
 
     private enum Card: Hashable {
         case notInUse, openApps, memory, login
@@ -25,6 +25,8 @@ struct OptimizeView: View {
             .padding(.bottom, 48)
         }
         .disabled(state.isRunningPlan)
+        // Nothing counts as unused in the first half hour, and an empty list is a poor start.
+        .onAppear { if !state.idleApps.isEmpty { card = .notInUse } }
     }
 
     private var cards: [ToolCard<Card>] {
@@ -69,9 +71,9 @@ struct OptimizeView: View {
             }
         case .openApps:
             if let usage = state.usage, let apps = state.apps {
-                appCard(usage: usage, apps: apps.filter { !state.isIdle($0) },
-                        title: tr("Other open apps", "App lain yang terbuka"), remark: nil,
-                        empty: tr("No other apps are open.", "Tidak ada app lain yang terbuka."))
+                appCard(usage: usage, apps: apps,
+                        title: tr("Open apps", "App terbuka"), remark: tr("you can open them again any time", "ditutup, bisa dibuka lagi kapan saja"),
+                        empty: tr("No apps are open.", "Tidak ada app yang terbuka."))
             }
         case .memory:
             if let usage = state.usage {
@@ -155,7 +157,7 @@ private struct MemoryAfterQuitting: View {
         return SidePanel(
             title: tr("Memory after quitting", "Memori setelah ditutup"),
             headline: ByteFormat.memory(remaining) + " " + tr("used", "terpakai"),
-            caption: ticked.isEmpty ? now : now + tr(", at most", ", paling banyak"),
+            caption: ticked.isEmpty ? now : now + tr(". You may get back a little less.", ". Yang kembali bisa sedikit lebih kecil."),
             bar: [(restShare / total, Theme.ink), (tickedShare / total, Theme.amber), (freeShare / total, Theme.track)],
             lines: lines,
             note: tr("Apps are quit normally, so they can ask you to save first.",

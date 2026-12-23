@@ -76,7 +76,8 @@ struct DiskMapView: View {
 
     private func cards(_ folders: [DiskFolder]) -> some View {
         let cleanable = cleanFolders(folders)
-        let cleanSum = cleanable.reduce(0) { $0 + $1.bytes }
+        // Only what may go right now, which is less than the folders hold.
+        let cleanSum = state.storage == nil ? nil : cleanable.compactMap { state.planItem(for: $0)?.bytes }.reduce(0, +)
         let first = folders.first
         return ToolCards(cards: [
             ToolCard(id: Card.map, symbol: "square.grid.2x2", title: tr("Map", "Peta"),
@@ -84,7 +85,7 @@ struct DiskMapView: View {
             ToolCard(id: Card.largest, symbol: "folder", title: tr("Largest", "Terbesar"),
                      note: first?.title ?? "", value: first.map { ByteFormat.gigabytes($0.bytes) }),
             ToolCard(id: Card.cleanable, symbol: "wrench.and.screwdriver", title: tr("Can be cleaned", "Bisa dibersihkan"),
-                     note: counted(cleanable.count, "folder", "folder"), value: ByteFormat.gigabytes(cleanSum)),
+                     note: tr("in ", "di ") + counted(cleanable.count, "folder", "folder"), value: cleanSum.map { ByteFormat.gigabytes($0) }),
         ], selection: $card)
     }
 
@@ -144,13 +145,14 @@ struct DiskMapView: View {
         let tint = folder.group.tint
         let shown = Array(folder.parts.prefix(5))
         let rest = folder.parts.dropFirst(5).reduce(0) { $0 + $1.bytes }
-        var bar: [(share: Double, color: Color)] = shown.map { (Double($0.bytes), tint) }
-        var lines: [SidePanel<FolderButtons>.Line] = shown.map {
-            .init(id: $0.name, color: tint, value: ByteFormat.gigabytes($0.bytes))
+        func fade(_ index: Int) -> Color { tint.opacity(1 - Double(index) * 0.16) }
+        var bar: [(share: Double, color: Color)] = shown.enumerated().map { (Double($1.bytes), fade($0)) }
+        var lines: [SidePanel<FolderButtons>.Line] = shown.enumerated().map {
+            .init(id: $1.name, color: fade($0), value: ByteFormat.gigabytes($1.bytes))
         }
         if rest > 0 {
-            bar.append((Double(rest), tint.opacity(0.4)))
-            lines.append(.init(id: tr("Others", "Lainnya"), color: tint.opacity(0.4), value: ByteFormat.gigabytes(rest)))
+            bar.append((Double(rest), tint.opacity(0.2)))
+            lines.append(.init(id: tr("Others", "Lainnya"), color: tint.opacity(0.2), value: ByteFormat.gigabytes(rest)))
         }
         let share = total > 0 ? Double(folder.bytes) / Double(total) : 0
         let percent = share.formatted(.percent.precision(.fractionLength(0)).locale(Language.current.locale))
@@ -210,7 +212,7 @@ private struct FolderButtons: View {
 
     var body: some View {
         let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(folder.path)
-        VStack(alignment: .leading, spacing: 10) {
+        HStack(spacing: 8) {
             ActionButton(title: tr("See inside", "Lihat isinya"), symbol: "arrow.right", prominent: true) {
                 state.openedDiskFolder = folder.path
             }

@@ -71,19 +71,7 @@ private struct DiskTile: View {
                     .padding(.top, 8)
             } else {
                 VStack(alignment: .leading, spacing: 0) {
-                    HStack(spacing: 8) {
-                        Text(folder.title)
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(Theme.ink)
-                            .lineLimit(1).truncationMode(.middle)
-                        Spacer(minLength: 0)
-                        Text(ByteFormat.gigabytes(folder.bytes))
-                            .font(.system(size: 12.5))
-                            .foregroundStyle(Theme.dim)
-                            .lineLimit(1).fixedSize()
-                    }
-                    .padding(.horizontal, 12)
-                    .frame(height: 36)
+                    TileHeader(title: folder.title, bytes: folder.bytes)
                     NestedParts(folder: folder, tint: tint)
                         .padding(.horizontal, 8)
                         .padding(.bottom, 8)
@@ -97,6 +85,27 @@ private struct DiskTile: View {
             }
         }
         .contentShape(RoundedRectangle(cornerRadius: 11))
+    }
+}
+
+/// The name with its size at the right. A narrow block keeps the name and drops the size.
+private struct TileHeader: View {
+    let title: String
+    let bytes: Int64
+
+    var body: some View {
+        let name = Text(title).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.ink)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                name.fixedSize()
+                Spacer(minLength: 0)
+                Text(ByteFormat.gigabytes(bytes)).font(.system(size: 12.5)).foregroundStyle(Theme.dim).fixedSize()
+            }
+            name.truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .lineLimit(1)
+        .padding(.horizontal, 12)
+        .frame(height: 36)
     }
 }
 
@@ -180,19 +189,7 @@ private struct OthersTile: View {
                     .padding(.horizontal, 8)
                     .padding(.top, 8)
             } else {
-                HStack(spacing: 8) {
-                    Text(tr("Others", "Lainnya"))
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(Theme.ink)
-                        .lineLimit(1).truncationMode(.middle)
-                    Spacer(minLength: 0)
-                    Text(ByteFormat.gigabytes(bytes))
-                        .font(.system(size: 12.5))
-                        .foregroundStyle(Theme.dim)
-                        .lineLimit(1).fixedSize()
-                }
-                .padding(.horizontal, 12)
-                .frame(height: 36)
+                TileHeader(title: tr("Others", "Lainnya"), bytes: bytes)
             }
         }
         .frame(width: size.width, height: size.height)
