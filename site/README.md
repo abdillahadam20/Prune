@@ -48,7 +48,8 @@ file, so there is no server to run.
 ## Visitor statistics
 
 Google Analytics runs only when `NUXT_PUBLIC_GTAG_ID` is set at build time, and only
-for visitors who press Allow. Before that nothing is loaded from Google. A click on
+for visitors who press Allow. At Vercel it is set for Production alone, so previews and
+builds on your own computer are not counted. Before that nothing is loaded from Google. A click on
 a download is the event `download_app`. The footer opens the question again.
 
 ## The download button
