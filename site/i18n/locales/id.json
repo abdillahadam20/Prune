@@ -257,6 +257,8 @@
     "other": "Lainnya",
     "text": "Ceritakan",
     "system": "Komputer kamu",
+    "rating": "Berapa bintang untuk Prune? (boleh kosong)",
+    "stars": "{n} bintang",
     "email": "Email, kalau mau dibalas",
     "send": "Kirim",
     "sending": "Mengirim…",

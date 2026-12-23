@@ -257,6 +257,8 @@
     "other": "Something else",
     "text": "Tell us more",
     "system": "Your computer",
+    "rating": "How would you rate Prune? (optional)",
+    "stars": "1 star | {n} stars",
     "email": "Email, if you want a reply",
     "send": "Send",
     "sending": "Sending…",
