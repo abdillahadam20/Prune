@@ -32,14 +32,14 @@ struct OverviewView: View {
                         OptimizeHomeCard().frame(maxWidth: .infinity, maxHeight: .infinity)
                         UninstallHomeCard().frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
-                    .frame(height: 160)
+                    .frame(height: 214)
                     HStack(spacing: 14) {
                         WorkHomeCard().frame(maxWidth: .infinity, maxHeight: .infinity)
                         if !state.gitRepos.isEmpty {
                             GitHomeCard().frame(maxWidth: .infinity, maxHeight: .infinity)
                         }
                     }
-                    .frame(height: 168)
+                    .frame(height: 232)
                 }
                 .padding(.top, 20)
             }

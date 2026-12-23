@@ -83,20 +83,23 @@ struct CleanHomeCard: View {
                     .frame(maxWidth: 270, alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            if let storage = state.storage {
+                CleanShareBar(storage: storage, doneBytes: state.doneWorkSize)
+                    .padding(.top, 10)
+            }
+        }
+        .padding(.top, 2)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .overlay(alignment: .topTrailing) {
             Text(tr("See and clean", "Lihat dan bersihkan"))
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(Theme.brand)
                 .padding(.horizontal, 18)
                 .frame(height: 36)
                 .background(.white, in: Capsule())
-                .padding(.top, 8)
-            Spacer(minLength: 4)
-            if let storage = state.storage {
-                CleanShareBar(storage: storage, doneBytes: state.doneWorkSize)
-            }
+                // Level with the title of the card.
+                .offset(y: -30)
         }
-        .padding(.top, 2)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 }
 
@@ -141,37 +144,46 @@ private struct CleanShareBar: View {
             let gap: CGFloat = 3
             let room = max(box.size.width - CGFloat(max(list.count - 1, 0)) * gap, 0)
             let widths = list.map { max(room * Double($0.bytes) / total, 0) }
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: gap) {
-                    ForEach(Array(list.enumerated()), id: \.offset) { index, part in
-                        RoundedRectangle(cornerRadius: 4)
-                            .fill(.white.opacity(part.opacity))
-                            .frame(width: widths[index], height: 26)
-                    }
-                }
-                HStack(alignment: .top, spacing: gap) {
-                    ForEach(Array(list.enumerated()), id: \.offset) { index, part in
-                        VStack(alignment: .leading, spacing: 1) {
-                            ViewThatFits(in: .horizontal) {
-                                Text(part.name)
-                                    .font(.system(size: 11.5, weight: .medium))
-                                    .fixedSize()
-                                Color.clear.frame(height: 14)
-                            }
-                            .frame(height: 14, alignment: .leading)
-                            Text(ByteFormat.gigabytes(part.bytes))
-                                .font(.system(size: 11))
+            HStack(spacing: gap) {
+                ForEach(Array(list.enumerated()), id: \.offset) { index, part in
+                    RoundedRectangle(cornerRadius: 10)
+                        .fill(.white.opacity(part.opacity))
+                        .frame(width: widths[index])
+                        .overlay(alignment: .bottomLeading) {
+                            // Too narrow for its name: only the block, the sizes are on the Clean screen.
+                            if widths[index] > 58 {
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(part.name).font(.system(size: 13, weight: .semibold))
+                                    Text(ByteFormat.gigabytes(part.bytes)).font(.system(size: 12.5)).opacity(0.8)
+                                }
                                 .lineLimit(1)
-                                .minimumScaleFactor(0.6)
-                                .frame(height: 13, alignment: .leading)
+                                .foregroundStyle(part.opacity > 0.5 ? Theme.ink : .white)
+                                .padding(.horizontal, 10).padding(.bottom, 10)
+                            }
                         }
-                        .foregroundStyle(.white.opacity(0.8))
-                        .frame(width: widths[index], alignment: .leading)
-                    }
                 }
             }
         }
-        .frame(height: 58)
+        .frame(maxHeight: .infinity)
+    }
+}
+
+/// One line in a card on Home: a picture, a name and a value at the right.
+private struct HomeLine<Picture: View>: View {
+    let name: String
+    let value: String
+    @ViewBuilder var picture: Picture
+
+    var body: some View {
+        HStack(spacing: 10) {
+            picture
+            Text(name).font(.system(size: 13.5, weight: .medium)).foregroundStyle(Theme.ink)
+                .truncationMode(.middle)
+            Spacer(minLength: 8)
+            Text(value).font(.system(size: 13)).foregroundStyle(Theme.dim).fixedSize()
+        }
+        .lineLimit(1)
+        .frame(height: 26)
     }
 }
 
@@ -294,38 +306,43 @@ struct OptimizeHomeCard: View {
                     .font(.system(size: 13))
                     .foregroundStyle(Theme.dim)
                     .lineLimit(1)
-                if topApps.isEmpty {
-                    Color.clear.frame(height: 44)
-                } else {
-                    memoryBar(topApps)
-                }
+                memoryList(topApps)
             }
             .padding(.top, 4)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
     }
 
-    private func memoryBar(_ apps: [OpenApp]) -> some View {
-        let total = Double(max(apps.reduce(Int64(0)) { $0 + $1.memory }, 1))
-        return GeometryReader { box in
-            let gap: CGFloat = 3
-            let room = max(box.size.width - CGFloat(max(apps.count - 1, 0)) * gap, 0)
-            HStack(spacing: gap) {
-                ForEach(Array(apps.enumerated()), id: \.element.pid) { _, app in
-                    RoundedRectangle(cornerRadius: 8)
-                        .fill(Theme.amber.opacity(0.35))
-                        .frame(width: max(room * Double(app.memory) / total, 0), height: 44)
-                        .overlay {
-                            Text(app.name)
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(Theme.ink)
-                                .lineLimit(1)
-                            .padding(.horizontal, 6)
+    private func memoryList(_ apps: [OpenApp]) -> some View {
+        let largest = Double(max(apps.first?.memory ?? 1, 1))
+        return VStack(spacing: 4) {
+            ForEach(apps, id: \.pid) { app in
+                HStack(spacing: 10) {
+                    Group {
+                        if let icon = NSRunningApplication(processIdentifier: app.pid)?.icon {
+                            Image(nsImage: icon).resizable()
+                        } else {
+                            RoundedRectangle(cornerRadius: 5).fill(Theme.amber.opacity(0.35))
                         }
+                    }
+                    .frame(width: 22, height: 22)
+                    .accessibilityHidden(true)
+                    Text(app.name).font(.system(size: 13.5, weight: .medium)).foregroundStyle(Theme.ink)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    GeometryReader { box in
+                        Capsule().fill(Theme.amber.opacity(0.2))
+                            .overlay(alignment: .leading) {
+                                Capsule().fill(Theme.amber).frame(width: max(box.size.width * Double(app.memory) / largest, 6))
+                            }
+                    }
+                    .frame(height: 8)
+                    Text(ByteFormat.appMemory(app.memory)).font(.system(size: 13)).foregroundStyle(Theme.dim)
+                        .frame(width: 58, alignment: .trailing)
                 }
+                .lineLimit(1)
+                .frame(height: 26)
             }
         }
-        .frame(height: 44)
     }
 }
 
@@ -337,14 +354,15 @@ struct UninstallHomeCard: View {
         let rare = state.rareApps
         if rare.isEmpty {
             return counted(installed.count, "app", "app")
-                + tr(" installed, none rarely used", " terpasang, tidak ada yang jarang dipakai")
+                + tr(" installed, these are the biggest", " terpasang, ini yang paling besar")
         }
         let size = ByteFormat.gigabytes(rare.reduce(Int64(0)) { $0 + $1.bytes })
         return counted(rare.count, "rarely used app", "app jarang dipakai") + ", " + size
     }
 
     var body: some View {
-        let rare = Array(state.rareApps.prefix(3))
+        // Rarely used ones first. Without any, the biggest apps are still worth a look.
+        let shown = Array((state.rareApps.isEmpty ? state.installed ?? [] : state.rareApps).sorted { $0.bytes > $1.bytes }.prefix(5))
         HomeCard(section: .uninstall, symbol: Section.uninstall.symbol, title: Section.uninstall.title,
                  background: Theme.violet.opacity(0.12), symbolColor: Theme.violet, titleColor: Theme.ink) {
             VStack(alignment: .leading, spacing: 8) {
@@ -352,19 +370,22 @@ struct UninstallHomeCard: View {
                     .font(.system(size: 13))
                     .foregroundStyle(Theme.dim)
                     .lineLimit(1)
-                if !rare.isEmpty {
-                    HStack(spacing: 10) {
-                        ForEach(rare, id: \.url) { app in
-                            Image(nsImage: NSWorkspace.shared.icon(forFile: app.url.path))
-                                .resizable()
-                                .frame(width: 40, height: 40)
-                                .accessibilityHidden(true)
+                if !shown.isEmpty {
+                    HStack(alignment: .top, spacing: 8) {
+                        ForEach(shown, id: \.url) { app in
+                            VStack(spacing: 3) {
+                                Image(nsImage: NSWorkspace.shared.icon(forFile: app.url.path))
+                                    .resizable()
+                                    .frame(width: 48, height: 48)
+                                    .accessibilityHidden(true)
+                                Text(app.name).font(.system(size: 12.5, weight: .medium)).foregroundStyle(Theme.ink)
+                                Text(ByteFormat.gigabytes(app.bytes)).font(.system(size: 12)).foregroundStyle(Theme.dim)
+                            }
+                            .lineLimit(1)
+                            .frame(maxWidth: .infinity)
                         }
                     }
-                    Text(rare.map(\.name).joined(separator: ", "))
-                        .font(.system(size: 12))
-                        .foregroundStyle(Theme.dim)
-                        .lineLimit(1)
+                    .frame(maxHeight: .infinity)
                 }
             }
             .padding(.top, 4)
@@ -403,6 +424,14 @@ private struct StatBox: View {
 struct WorkHomeCard: View {
     @Environment(AppState.self) private var state
 
+    /// The two touched last: tasks, or folders for someone who does not use git.
+    private var latest: [(id: String, name: String, date: Date?, tint: Color)] {
+        let all = state.openWork.isEmpty
+            ? state.activeFolders.map { (id: $0.url.path, name: $0.url.lastPathComponent, date: Date?.some($0.latest.changedAt), tint: Theme.blue) }
+            : state.openWork.map { (id: $0.worktree.path, name: $0.displayName, date: $0.lastCommit, tint: $0.category().tint) }
+        return Array(all.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }.prefix(2))
+    }
+
     private var boxes: [(count: Int, label: String, tint: Color)] {
         let work = state.openWork
         return [
@@ -439,6 +468,13 @@ struct WorkHomeCard: View {
                         }
                     }
                 }
+                VStack(spacing: 2) {
+                    ForEach(latest, id: \.id) { item in
+                        HomeLine(name: item.name, value: item.date.map { ago($0) } ?? "") {
+                            Circle().fill(item.tint).frame(width: 8, height: 8)
+                        }
+                    }
+                }
             }
             .padding(.top, 4)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -449,11 +485,18 @@ struct WorkHomeCard: View {
 struct GitHomeCard: View {
     @Environment(AppState.self) private var state
 
-    private var changedCount: Int {
-        state.work?.items.filter { ($0.uncommittedFiles ?? 0) > 0 }.count ?? 0
+    /// Changed files per project, its worktrees included.
+    private var changes: [URL: Int] {
+        Dictionary(grouping: state.work?.items ?? [], by: \.repo)
+            .mapValues { $0.reduce(0) { $0 + ($1.uncommittedFiles ?? 0) } }
+            .filter { $0.value > 0 }
     }
 
     var body: some View {
+        let changes = changes
+        // Newest first, and those with changes before the others.
+        let repos = state.gitRepos
+        let shown = Array((repos.filter { changes[$0] != nil } + repos.filter { changes[$0] == nil }).prefix(4))
         HomeCard(section: .git, symbol: Section.git.symbol, title: Section.git.title,
                  background: Theme.red.opacity(0.12), symbolColor: Theme.red, titleColor: Theme.ink) {
             VStack(alignment: .leading, spacing: 12) {
@@ -461,10 +504,21 @@ struct GitHomeCard: View {
                     .font(.system(size: 13))
                     .foregroundStyle(Theme.dim)
                     .lineLimit(1)
-                HStack(spacing: 10) {
-                    StatBox(count: changedCount, label: tr("with changes", "ada perubahan"), tint: Theme.red)
-                    if state.showsPullRequests, let requests = state.ownPullRequests {
-                        StatBox(count: requests.filter { $0.stage != .merged }.count, label: tr("pull requests", "pull request"), tint: Theme.red)
+                HStack(alignment: .top, spacing: 18) {
+                    VStack(spacing: 10) {
+                        StatBox(count: changes.count, label: tr("with changes", "ada perubahan"), tint: Theme.red)
+                        if state.showsPullRequests, let requests = state.ownPullRequests {
+                            StatBox(count: requests.filter { $0.stage != .merged }.count, label: tr("pull requests", "pull request"), tint: Theme.red)
+                        }
+                    }
+                    .frame(width: 130)
+                    VStack(spacing: 4) {
+                        ForEach(shown, id: \.self) { repo in
+                            HomeLine(name: repo.lastPathComponent,
+                                     value: changes[repo].map { counted($0, "file", "file") } ?? tr("no changes", "tidak berubah")) {
+                                Image(systemName: "folder.fill").font(.system(size: 13)).foregroundStyle(Theme.red.opacity(changes[repo] == nil ? 0.35 : 1))
+                            }
+                        }
                     }
                 }
             }
