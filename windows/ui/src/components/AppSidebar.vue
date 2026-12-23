@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import { GitBranch, House } from 'lucide-vue-next'
+import { GitBranch, House, Trash2 } from 'lucide-vue-next'
 import { computed } from 'vue'
 import { gigabytes, memory, tr } from '../language'
-import { openWork, state, type Section } from '../state'
+import { cleanItems, openWork, state, total, type Section } from '../state'
 import LanguageSwitch from './LanguageSwitch.vue'
 import PruneMark from './PruneMark.vue'
 
 const rows = computed(() => [
   { id: 'overview' as Section, icon: House, title: tr('Overview', 'Ringkasan'), detail: '' },
   { id: 'work' as Section, icon: GitBranch, title: tr('Work', 'Pekerjaan'), detail: state.work ? String(openWork.value.length) : '' },
+  { id: 'clean' as Section, icon: Trash2, title: tr('Clean', 'Bersihkan'), detail: cleanItems.value.length ? gigabytes(total(cleanItems.value)) : '' },
 ])
 
 const meters = computed(() => {

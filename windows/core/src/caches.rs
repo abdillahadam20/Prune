@@ -71,6 +71,15 @@ pub fn find(id: &str) -> Option<&'static Cache> { ALL.iter().find(|cache| cache.
 const TEMP_AGE: Duration = Duration::from_secs(7 * 24 * 3600);
 
 impl Cache {
+    /// Where it lives, to show on screen.
+    pub fn place(&self, places: &Places) -> PathBuf {
+        let (root, folder) = match &self.kind {
+            Kind::Temp => return places.temp.clone(),
+            Kind::Tool(root, folder) | Kind::App { root, folder, .. } => (root, folder),
+        };
+        folder.iter().fold(root.of(places).to_path_buf(), |path, part| path.join(part))
+    }
+
     /// What may be removed right now; empty while the tool or app is at work.
     pub fn contents(&self, places: &Places, processes: &[RunningProcess]) -> Vec<PathBuf> {
         match &self.kind {

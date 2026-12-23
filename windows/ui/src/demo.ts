@@ -1,4 +1,4 @@
-import type { Category, Reading, State, Work, WorkItem } from './api'
+import type { Category, Cleanable, Ran, Reading, State, Work, WorkItem } from './api'
 
 const GB = 1_000_000_000
 const GiB = 1_073_741_824
@@ -28,4 +28,23 @@ const work: Work = {
   ],
 }
 
-export const answers: Record<string, unknown> = { read_usage: usage, scan_work: work }
+const local = 'C:\\Users\\dina\\AppData\\Local'
+const clean: Cleanable = {
+  worktrees: work.items.filter((item) => item.category === 'done').map((item, index) => ({ path: item.worktree.path, bytes: [1.4, 0.9, 0.6][index]! * GB })),
+  caches: [
+    { id: 'gradle', name: 'Gradle', path: 'C:\\Users\\dina\\.gradle\\caches', bytes: 3.1 * GB },
+    { id: 'npm', name: 'npm', path: `${local}\\npm-cache\\_cacache`, bytes: 1.8 * GB },
+    { id: 'chrome', name: 'Google Chrome', path: `${local}\\Google\\Chrome\\User Data`, bytes: 0.7 * GB },
+    { id: 'temp', name: 'Temp', path: `${local}\\Temp`, bytes: 0.4 * GB },
+  ],
+}
+
+/** Deletes nothing: it only answers what the core would say. */
+const run = ({ worktrees, caches }: { worktrees: string[]; caches: string[] }): Ran[] => [
+  ...clean.worktrees.filter((item) => worktrees.includes(item.path)).map((item, index): Ran => index === 1
+    ? { id: item.path, outcome: { kind: 'skipped', reason: 'filesOpen' } }
+    : { id: item.path, outcome: { kind: 'done', freed: item.bytes, note: null } }),
+  ...clean.caches.filter((item) => caches.includes(item.id)).map((item): Ran => ({ id: item.id, outcome: { kind: 'done', freed: item.bytes, note: null } })),
+]
+
+export const answers: Record<string, unknown> = { read_usage: usage, scan_work: work, scan_clean: clean, run_plan: run }

@@ -1,5 +1,5 @@
 import { Check, GitBranch, Lock } from 'lucide-vue-next'
-import type { Category, WorkItem } from './api'
+import type { Category, Outcome, Reason, WorkItem } from './api'
 import { ago, counted, tr } from './language'
 
 export const folderName = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() ?? path
@@ -43,4 +43,21 @@ export function reason(item: WorkItem): string {
       if (unsaved) return unsaved
       return item.state.ahead === null ? tr('Not merged', 'Belum digabung') : counted(item.state.ahead, 'change', 'perubahan') + tr(' not merged', ' belum digabung')
   }
+}
+
+const reasons: Record<Reason, () => string> = {
+  alreadyGone: () => tr('Already gone', 'Sudah tidak ada'),
+  programsUnknown: () => tr('Could not check which programs are open, so nothing was touched', 'Tidak bisa memeriksa program yang terbuka, jadi tidak disentuh'),
+  changedSinceScan: () => tr('Changed since the scan, so it was kept', 'Berubah sejak dipindai, jadi tidak dihapus'),
+  inUseOrEmpty: () => tr('In use or already empty', 'Sedang dipakai atau sudah kosong'),
+  filesOpen: () => tr('A file in it is still open in another program, so it was kept', 'Ada file yang masih dibuka program lain, jadi tidak dihapus'),
+  gitRefused: () => tr('Git refused to delete it', 'Git menolak menghapusnya'),
+  notPermitted: () => tr('Windows did not allow it', 'Windows tidak mengizinkan'),
+}
+
+export function remark(outcome: Outcome): string | null {
+  if (outcome.kind !== 'done') return reasons[outcome.reason]()
+  if (!outcome.note) return null
+  if (outcome.note.kind === 'branchKept') return tr('Git kept the branch', 'Branch-nya disimpan oleh git')
+  return counted(outcome.note.count, 'item', 'item') + tr(' still in use, kept', ' masih dipakai, tidak dihapus')
 }
