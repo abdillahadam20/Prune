@@ -24,7 +24,7 @@ Goal: everything the Mac app does, on Windows 10 (22H2) and 11, with the same lo
 
 ## What must not be copied blindly
 
-1. **Deleting a worktree that is in use.** Windows refuses to delete open files, so `git worktree remove` can stop halfway. Before calling git, Prune renames the folder and renames it back: Windows refuses that when anything inside is open, and then nothing has been touched. Never `--force`.
+1. **Deleting a worktree that is in use.** Windows refuses to delete open files, so `git worktree remove` can stop halfway. Before calling git, Prune renames the folder and renames it back: Windows refuses that when anything inside is open, and then nothing has been touched. Never `--force`. A task that is not finished is never ticked for the user; when they tick it, the question offers the Recycle Bin first and deleting for good second, and the branch stays.
 2. **Links.** Junctions and symlinks are never followed, neither when measuring nor when deleting. Check the reparse attribute, not only "is symlink".
 3. **OneDrive.** Files that are only in the cloud take no space. Read attributes only: opening one would download it.
 4. **App caches.** Windows has no folder that holds only caches; `AppData\Local` also holds real data. So there is a fixed list: the user's `Temp` (only entries untouched for a week, like Windows' own Disk Cleanup), and the `Cache`, `Code Cache` and `GPUCache` folders of known browsers and Electron apps, only while that app is closed.

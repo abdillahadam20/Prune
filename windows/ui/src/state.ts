@@ -2,13 +2,13 @@ import { computed, reactive } from 'vue'
 import { openApps, readUsage, runPlan, scanClean, scanInstalled, scanWork, type Cleanable, type InstalledApp, type OpenApp, type Outcome, type Reading, type Work, type WorkItem } from './api'
 import { disk, measure } from './disk'
 import { tr } from './language'
-import { displayName } from './wording'
+import { displayName, removalBlocker } from './wording'
 
 export type Section = 'overview' | 'work' | 'git' | 'clean' | 'optimize' | 'uninstall' | 'disk'
 
 /** One thing the plan can delete, close or uninstall. For an app, `bytes` is memory. */
-export interface PlanItem { id: string; name: string; bytes: number; path: string; work: WorkItem | null; app?: OpenApp; uninstall?: InstalledApp }
-export interface PlanResult { item: PlanItem; outcome: Outcome }
+export interface PlanItem { id: string; name: string; bytes: number; path: string; work: WorkItem | null; isOpenTask?: boolean; app?: OpenApp; uninstall?: InstalledApp }
+export interface PlanResult { item: PlanItem; outcome: Outcome; isInBin: boolean }
 
 export const state = reactive({
   section: 'overview' as Section,
@@ -21,6 +21,8 @@ export const state = reactive({
   cleanable: null as Cleanable | null,
   /** What the user wants to keep. Everything else on the Clean screen is in the plan. */
   kept: new Set<string>(),
+  /** Tasks the user picked although nothing says they may go. Nothing is ticked for them. */
+  picked: new Set<string>(),
   /** Memory over the last five minutes, from when Prune was opened. */
   memoryHistory: [] as { at: number; used: number }[],
   /** Biggest first; null until the first reading. */
@@ -46,17 +48,25 @@ export const cleanItems = computed<PlanItem[]>(() => {
   if (!state.cleanable) return []
   const worktrees = state.cleanable.worktrees.flatMap(({ path, bytes }): PlanItem[] => {
     const work = openWork.value.find((item) => item.worktree.path === path)
-    return work ? [{ id: path, name: displayName(work), bytes, path, work }] : []
+    return work?.category === 'done' ? [{ id: path, name: displayName(work), bytes, path, work }] : []
   })
   const caches = state.cleanable.caches.map((cache): PlanItem => ({ ...cache, name: cache.id === 'temp' ? tr('Old temporary files', 'File sementara lama') : cache.name, work: null }))
   return [...worktrees, ...caches].sort((a, b) => b.bytes - a.bytes)
 })
+/** Tasks that are not finished. What a program uses or git locked cannot be picked. */
+export const openTaskItems = computed<PlanItem[]>(() => (state.cleanable?.worktrees ?? []).flatMap(({ path, bytes }): PlanItem[] => {
+  const work = openWork.value.find((item) => item.worktree.path === path)
+  return work && work.category !== 'done' && !removalBlocker(work) ? [{ id: `task:${path}`, name: displayName(work), bytes, path, work, isOpenTask: true }] : []
+}))
+/** A folder that is gone may be in the Recycle Bin, and needs git's record when it is put back. */
+const startsTicked = (item: PlanItem) => !item.isOpenTask && item.work?.state.kind !== 'missing'
+export const isPlanned = (item: PlanItem) => startsTicked(item) ? !state.kept.has(item.id) : state.picked.has(item.id)
 export const appItems = computed(() => (state.apps ?? []).filter((app) => !app.program && state.ticked.has(runOf(app)))
   .map((app): PlanItem => ({ id: `app:${app.pid}`, name: app.name, bytes: app.memory, path: '', work: null, app })))
 export const uninstallItems = computed(() => (state.installed ?? []).filter((app) => !app.blocker && state.uninstall.has(app.id)).map(uninstallItem))
 const uninstallItem = (app: InstalledApp): PlanItem => ({ id: `uninstall:${app.id}`, name: app.name, bytes: app.appBytes, path: '', work: null, uninstall: app })
 export const isDisk = (item: PlanItem) => !item.app && !item.uninstall
-export const planItems = computed(() => [...cleanItems.value.filter((item) => !state.kept.has(item.id)), ...appItems.value, ...uninstallItems.value])
+export const planItems = computed(() => [...[...cleanItems.value, ...openTaskItems.value].filter(isPlanned), ...appItems.value, ...uninstallItems.value])
 export const total = (items: PlanItem[]) => items.reduce((sum, item) => sum + item.bytes, 0)
 
 /** Windows gives pids out again, so the start belongs to it. */
@@ -81,32 +91,34 @@ export async function refreshInstalled() {
 }
 
 export function toggle(item: PlanItem) {
-  if (!state.kept.delete(item.id)) state.kept.add(item.id)
+  const changed = startsTicked(item) ? state.kept : state.picked
+  if (!changed.delete(item.id)) changed.add(item.id)
 }
 
 /** Deletes and closes exactly the given items: the ones the question named. */
-export async function runConfirmed(items: PlanItem[]) {
+export async function runConfirmed(items: PlanItem[], isPermanent: boolean) {
   if (state.isRunningPlan || state.isScanning) return
   state.isRunningPlan = true
   state.planFailed = false
   try {
-    const ran = await runPlan(items.filter((item) => item.work).map((item) => item.id), items.filter((item) => !item.work && isDisk(item)).map((item) => item.id),
+    const ran = await runPlan(items.filter((item) => item.work && !item.isOpenTask).map((item) => item.path), items.filter((item) => item.isOpenTask).map((item) => item.path), isPermanent, items.filter((item) => !item.work && isDisk(item)).map((item) => item.id),
       items.flatMap(({ app }) => app ? [{ pid: app.pid, startedAt: app.startedAt }] : []), items.flatMap(({ uninstall }) => uninstall ? [uninstall.id] : []))
     state.results = ran.flatMap(({ id, outcome }) => {
       const item = items.find((item) => item.id === id)
-      return item ? [{ item, outcome }] : []
+      return item ? [{ item, outcome, isInBin: !!item.isOpenTask && !isPermanent }] : []
     })
     // Off the lists at once; the next scan takes a while.
     const gone = new Set(ran.filter(({ outcome }) => outcome.kind === 'done').map(({ id }) => id))
     if (state.cleanable) {
-      state.cleanable.worktrees = state.cleanable.worktrees.filter((item) => !gone.has(item.path))
+      state.cleanable.worktrees = state.cleanable.worktrees.filter((item) => !gone.has(item.path) && !gone.has(`task:${item.path}`))
       state.cleanable.caches = state.cleanable.caches.filter((item) => !gone.has(item.id))
     }
-    if (state.work) state.work.items = state.work.items.filter((item) => !gone.has(item.worktree.path))
+    if (state.work) state.work.items = state.work.items.filter((item) => !gone.has(item.worktree.path) && !gone.has(`task:${item.worktree.path}`))
     if (state.installed) state.installed = state.installed.filter((app) => !gone.has(`uninstall:${app.id}`))
     if (state.apps) state.apps = state.apps.filter((app) => !gone.has(`app:${app.pid}`))
   } catch { state.planFailed = true }
   state.ticked.clear()
+  state.picked.clear()
   state.uninstall.clear()
   // Sizes on the map are old now.
   if (disk.folders) void measure()

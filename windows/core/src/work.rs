@@ -66,6 +66,11 @@ pub fn now() -> i64 {
 impl WorkItem {
     pub fn is_stale(&self, now: i64) -> bool { self.last_commit.is_some_and(|date| now - date > STALE_AFTER) }
 
+    /// Whether the user may still remove it by hand when it is not finished. Never pre-ticked, always asked.
+    pub fn can_be_removed(&self) -> bool {
+        !self.worktree.is_main && self.state != WorkState::Missing && !self.worktree.is_locked && self.running_program.is_none()
+    }
+
     /// "Done" means safe to remove: merged with nothing that exists only there, or a folder that is gone.
     pub fn category(&self, now: i64) -> WorkCategory {
         if self.running_program.is_some() { return WorkCategory::Active }

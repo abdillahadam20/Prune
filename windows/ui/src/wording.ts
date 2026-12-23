@@ -19,6 +19,13 @@ export const groups: Record<Category, { title: () => string; icon: typeof Check;
   needsCheck: { title: () => tr('Needs a look', 'Perlu dicek dulu'), icon: Lock, tint: 'text-amber bg-amber/12' },
 }
 
+/** Null when the user may pick it by hand. */
+export function removalBlocker(item: WorkItem): string | null {
+  if (item.runningProgram) return tr(`Close ${item.runningProgram} first`, `Tutup dulu ${item.runningProgram}`)
+  if (item.worktree.isLocked) return tr('Locked with git worktree lock', 'Dikunci dengan git worktree lock')
+  return item.state.kind === 'missing' ? tr('The folder is gone', 'Foldernya sudah tidak ada') : null
+}
+
 export function reason(item: WorkItem): string {
   const files = item.uncommittedFiles
   const unsaved = files === null ? tr('changes cannot be read', 'perubahan tidak bisa dibaca')

@@ -108,9 +108,9 @@ export type FeedbackKind = 'broken' | 'idea' | 'other'
 export const sendFeedback = (note: { kind: FeedbackKind; text: string; email: string; stars: number | null }) => ask<'sent' | 'offline' | 'refused'>('send_feedback', { note })
 export const openFeedback = (isIndonesian: boolean) => ask<null>('open_feedback', { isIndonesian })
 export const openAppSettings = () => ask<null>('open_app_settings')
-/** Deletes for good, closes apps and starts uninstallers. Only the plan calls this, after the question. */
-export const runPlan = (worktrees: string[], caches: string[], close: { pid: number; startedAt: number }[], uninstall: string[]) =>
-  ask<Ran[]>('run_plan', { worktrees, caches, close, uninstall })
+/** Deletes, closes apps and starts uninstallers. Only the plan calls this, after the question. */
+export const runPlan = (worktrees: string[], tasks: string[], isPermanent: boolean, caches: string[], close: { pid: number; startedAt: number }[], uninstall: string[]) =>
+  ask<Ran[]>('run_plan', { chosen: { worktrees, tasks, isPermanent, caches, close, uninstall } })
 
 /** Reads only. A project may be read only when the last scan found it. */
 export const gitHistory = (repo: string, limit?: number) => ask<GitHistory>('git_history', { repo, limit })

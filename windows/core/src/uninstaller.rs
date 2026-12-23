@@ -133,7 +133,7 @@ fn start(command: &Uninstall) -> Started {
 
 /// To the Recycle Bin. When something is too big for it, Windows asks before deleting it for good.
 #[cfg(windows)]
-fn recycle(folder: &Path) -> bool {
+pub(crate) fn recycle(folder: &Path) -> bool {
     use std::os::windows::ffi::OsStrExt;
     use windows::core::PCWSTR;
     use windows::Win32::UI::Shell::{SHFileOperationW, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_NOERRORUI, FOF_WANTNUKEWARNING, FO_DELETE, SHFILEOPSTRUCTW};
@@ -158,4 +158,4 @@ impl Process {
 #[cfg(not(windows))]
 fn start(_: &Uninstall) -> Started { Started::No }
 #[cfg(not(windows))]
-fn recycle(_: &Path) -> bool { false }
+pub(crate) fn recycle(_: &Path) -> bool { false }

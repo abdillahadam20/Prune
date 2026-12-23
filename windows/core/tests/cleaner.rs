@@ -3,7 +3,7 @@
 mod common;
 use common::Sandbox;
 use prune_core::caches::{find, Places};
-use prune_core::cleaner::{clean, remove_worktree, Outcome, Reason};
+use prune_core::cleaner::{clean, remove_open_task, remove_worktree, Note, Outcome, Reason, Way};
 use prune_core::processes::RunningProcess;
 use prune_core::work::{inspect_repo, WorkItem};
 use std::fs::File;
@@ -59,6 +59,53 @@ fn keeps_files_that_exist_nowhere_else_and_locked_folders() {
     assert!(sandbox.0.join("fix/a.txt").exists());
 }
 
+/// A task with a commit of its own and a file that is not committed.
+fn open_task(sandbox: &Sandbox) -> WorkItem {
+    let repo = sandbox.repo();
+    sandbox.commit("fix", "a.txt");
+    sandbox.write("fix/draft.txt", "not committed");
+    inspect_repo(&repo, &[]).into_iter().find(|item| !item.worktree.is_main).unwrap()
+}
+
+#[test]
+fn deletes_an_open_task_but_keeps_its_branch() {
+    let sandbox = Sandbox::new();
+    let item = open_task(&sandbox);
+    assert!(matches!(remove_open_task(&item, Way::Permanent), Outcome::Done { note: Some(Note::BranchKept), .. }));
+    assert!(!sandbox.0.join("fix").exists());
+    assert_eq!(inspect_repo(&item.repo, &[]).len(), 1);
+    assert_eq!(prune_core::shell::git(&["log", "--format=%s", "-1", "fix"], &item.repo).unwrap().trim(), "a.txt");
+    assert_eq!(remove_open_task(&item, Way::Permanent), Outcome::Skipped { reason: Reason::AlreadyGone });
+}
+
+#[test]
+fn keeps_an_open_task_that_changed_or_is_locked() {
+    let sandbox = Sandbox::new();
+    let item = open_task(&sandbox);
+    sandbox.write("fix/more.txt", "x");
+    assert_eq!(remove_open_task(&item, Way::Permanent), CHANGED);
+    std::fs::remove_file(sandbox.0.join("fix/more.txt")).unwrap();
+    sandbox.git("app", &["worktree", "lock", "../fix"]);
+    assert_eq!(remove_open_task(&item, Way::Permanent), Outcome::Skipped { reason: Reason::OffLimits });
+    let main = inspect_repo(&item.repo, &[]).into_iter().find(|item| item.worktree.is_main).unwrap();
+    assert_eq!(remove_open_task(&main, Way::Permanent), Outcome::Skipped { reason: Reason::OffLimits });
+    assert!(sandbox.0.join("fix/draft.txt").exists() && sandbox.0.join("app/.gitignore").exists());
+}
+
+#[cfg(windows)]
+#[test]
+fn moves_an_open_task_to_the_recycle_bin() {
+    let sandbox = Sandbox::new();
+    let item = open_task(&sandbox);
+    let open = File::open(sandbox.0.join("fix/draft.txt")).unwrap();
+    assert_eq!(remove_open_task(&item, Way::RecycleBin), Outcome::Skipped { reason: Reason::FilesOpen });
+    drop(open);
+    assert!(matches!(remove_open_task(&item, Way::RecycleBin), Outcome::Done { note: Some(Note::BranchKept), .. }));
+    assert!(!sandbox.0.join("fix").exists());
+    // Git still knows it, for when the folder is put back.
+    assert_eq!(inspect_repo(&item.repo, &[]).len(), 2);
+}
+
 #[test]
 fn never_removes_the_main_folder() {
     let sandbox = Sandbox::new();
@@ -76,11 +123,12 @@ fn keeps_a_folder_a_program_works_in() {
     let mut running = std::process::Command::new(program).args(arguments).current_dir(sandbox.0.join("fix")).stdout(std::process::Stdio::null()).spawn().unwrap();
     std::thread::sleep(Duration::from_millis(500));
     let seen = inspect_repo(&item.repo, &prune_core::processes::all().unwrap()).into_iter().find(|item| !item.worktree.is_main).unwrap().running_program;
-    let outcome = remove_worktree(&item);
+    let (outcome, by_hand) = (remove_worktree(&item), remove_open_task(&item, Way::Permanent));
     running.kill().unwrap();
     running.wait().unwrap();
     assert_eq!(seen.as_deref(), Some(program));
     assert_eq!(outcome, CHANGED);
+    assert_eq!(by_hand, Outcome::Skipped { reason: Reason::StillRunning });
     assert!(sandbox.0.join("fix/a.txt").exists());
 }
 

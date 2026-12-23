@@ -1,16 +1,25 @@
 <script setup lang="ts">
 import { PackageX, Power, Trash2 } from 'lucide-vue-next'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { appMemory, counted, gigabytes, tr } from '../language'
 import { isDisk, total, type PlanItem } from '../state'
+import { reason } from '../wording'
 import AskDialog from './AskDialog.vue'
 
 const props = defineProps<{ items: PlanItem[] }>()
-defineEmits<{ cancel: []; confirm: [] }>()
+defineEmits<{ cancel: []; confirm: [isPermanent: boolean] }>()
+
+/** The Recycle Bin unless the user says otherwise, because this work may exist nowhere else. */
+const isPermanent = ref(false)
+const openTasks = computed(() => props.items.filter((item) => item.isOpenTask))
+const ways = computed(() => [
+  { value: false, name: tr('Move to the Recycle Bin', 'Pindahkan ke Recycle Bin'), note: tr('You can put it back. The space is free once you empty the bin.', 'Masih bisa dikembalikan. Ruang disk kembali setelah Recycle Bin dikosongkan.') },
+  { value: true, name: tr('Delete for good', 'Hapus permanen'), note: tr('Frees the space now. It cannot be undone.', 'Ruang disk langsung kembali. Tidak bisa dibatalkan.') },
+])
 
 const groups = computed(() => [
   {
-    title: tr('Finished tasks', 'Pekerjaan selesai'), items: props.items.filter((item) => item.work),
+    title: tr('Finished tasks', 'Pekerjaan selesai'), items: props.items.filter((item) => item.work && !item.isOpenTask),
     note: tr('The copy and its branch are deleted for good. They do not go to the Recycle Bin.', 'Salinan dan branch-nya dihapus permanen, tidak masuk ke Recycle Bin.'),
   },
   {
@@ -27,21 +36,37 @@ const groups = computed(() => [
     note: tr('They close the normal way. An app may ask you to save first.', 'Ditutup dengan cara biasa. App bisa meminta kamu menyimpan dulu.'),
   },
 ].filter((group) => group.items.length))
-const disk = computed(() => props.items.filter(isDisk))
+const deleted = computed(() => props.items.filter((item) => isDisk(item) && (!item.isOpenTask || isPermanent.value)))
+const binned = computed(() => isPermanent.value ? [] : openTasks.value)
 const uninstalls = computed(() => props.items.filter((item) => item.uninstall))
-const isDestructive = computed(() => disk.value.length + uninstalls.value.length > 0)
+const isDestructive = computed(() => deleted.value.length + binned.value.length + uninstalls.value.length > 0)
 const title = computed(() => {
   const close = props.items.filter((item) => item.app).length
-  const steps = [...(disk.value.length ? [tr('delete ', 'hapus ') + gigabytes(total(disk.value))] : []), ...(close ? [tr('close ', 'tutup ') + counted(close, 'app', 'app')] : []),
+  const steps = [...(deleted.value.length ? [tr('delete ', 'hapus ') + gigabytes(total(deleted.value))] : []),
+    ...(binned.value.length ? [tr(`move ${gigabytes(total(binned.value))} to the Recycle Bin`, `pindahkan ${gigabytes(total(binned.value))} ke Recycle Bin`)] : []), ...(close ? [tr('close ', 'tutup ') + counted(close, 'app', 'app')] : []),
     ...(uninstalls.value.length ? ['uninstall ' + counted(uninstalls.value.length, 'app', 'app')] : [])]
   const text = steps.length > 1 ? steps.slice(0, -1).join(', ') + tr(' and ', ' dan ') + steps.at(-1) : steps.join('')
   return `${text.charAt(0).toUpperCase()}${text.slice(1)}?`
 })
+const action = computed(() => deleted.value.length ? tr('Delete now', 'Hapus sekarang') : binned.value.length ? tr('Move to bin', 'Pindahkan')
+  : uninstalls.value.length ? tr('Uninstall now', 'Uninstall sekarang') : tr('Close apps', 'Tutup app'))
 </script>
 
 <template>
-  <AskDialog :icon="disk.length ? Trash2 : uninstalls.length ? PackageX : Power" :title="title" :action="disk.length ? tr('Delete now', 'Hapus sekarang') : uninstalls.length ? tr('Uninstall now', 'Uninstall sekarang') : tr('Close apps', 'Tutup app')" :is-destructive="isDestructive" @cancel="$emit('cancel')" @confirm="$emit('confirm')">
-    <div class="mt-3.5 max-h-80 space-y-[18px] overflow-y-auto">
+  <AskDialog :icon="deleted.length + binned.length ? Trash2 : uninstalls.length ? PackageX : Power" :title="title" :action="action" :is-destructive="isDestructive" @cancel="$emit('cancel')" @confirm="$emit('confirm', isPermanent)">
+    <div class="mt-3.5 max-h-[460px] space-y-[18px] overflow-y-auto">
+      <section v-if="openTasks.length">
+        <h3 class="border-b border-line pb-2 text-[13px] font-semibold text-ink">{{ tr('Your work, picked by you', 'Pekerjaan yang kamu pilih sendiri') }}</h3>
+        <div v-for="item in openTasks" :key="item.id" class="mt-2">
+          <div class="flex justify-between gap-3"><span class="truncate text-ink">{{ item.name }}</span><span class="shrink-0 tabular-nums">{{ gigabytes(item.bytes) }}</span></div>
+          <p class="text-[12.5px] text-amber">{{ reason(item.work!) }}</p>
+        </div>
+        <p class="mt-2 text-[12.5px]">{{ tr('Branches stay. What is not committed, is on no branch, or is ignored by git, such as .env, may exist only here.', 'Branch tetap disimpan. Yang belum di-commit, tidak ada di branch mana pun, atau diabaikan git seperti .env, bisa jadi cuma ada di sini.') }}</p>
+        <label v-for="way in ways" :key="String(way.value)" class="mt-2 flex gap-2.5 rounded-[10px] p-3" :class="isPermanent === way.value ? 'bg-brand/8' : 'bg-paper'">
+          <input v-model="isPermanent" type="radio" name="way" :value="way.value" class="mt-0.5 size-4 shrink-0 accent-brand" />
+          <span><span class="block font-semibold text-ink">{{ way.name }}</span><span class="block text-[12.5px]">{{ way.note }}</span></span>
+        </label>
+      </section>
       <section v-for="group in groups" :key="group.title">
         <h3 class="border-b border-line pb-2 text-[13px] font-semibold text-ink">{{ group.title }}</h3>
         <div v-for="item in group.items" :key="item.id" class="mt-2 flex justify-between gap-3"><span class="truncate text-ink">{{ item.name }}</span><span class="shrink-0 tabular-nums">{{ item.app ? appMemory(item.bytes) : item.bytes || !item.uninstall ? gigabytes(item.bytes) : '?' }}</span></div>

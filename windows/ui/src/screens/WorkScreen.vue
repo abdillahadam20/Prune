@@ -2,9 +2,9 @@
 import { LoaderCircle, RotateCw } from 'lucide-vue-next'
 import { computed } from 'vue'
 import type { Category, WorkItem } from '../api'
-import { counted, tr } from '../language'
-import { cleanItems, openWork, rescan, state, toggle } from '../state'
-import { displayName, groups, reason, subtitle } from '../wording'
+import { counted, gigabytes, tr } from '../language'
+import { cleanItems, isPlanned, openTaskItems, openWork, rescan, state, toggle } from '../state'
+import { displayName, groups, reason, removalBlocker, subtitle } from '../wording'
 
 const title = computed(() => {
   if (!state.work) return tr('Work', 'Pekerjaan')
@@ -16,8 +16,9 @@ const lists = computed(() => (['active', 'done', 'needsCheck'] as Category[])
   .map((category) => ({ category, ...groups[category], items: openWork.value.filter((item) => item.category === category) }))
   .filter((list) => list.items.length))
 
-/** Only finished work can go. The plan on the right deletes it, after asking. */
-const planned = (item: WorkItem) => item.category === 'done' ? cleanItems.value.find((row) => row.work?.worktree.path === item.worktree.path) : undefined
+/** The plan on the right removes what is ticked, after asking. */
+const planned = (item: WorkItem) => [...cleanItems.value, ...openTaskItems.value].find((row) => row.path === item.worktree.path && row.work)
+const blocker = (item: WorkItem) => item.category === 'done' ? null : removalBlocker(item)
 </script>
 
 <template>
@@ -35,10 +36,11 @@ const planned = (item: WorkItem) => item.category === 'done' ? cleanItems.value.
   <section v-for="list in lists" :key="list.category" class="mb-8">
     <h2 class="flex justify-between border-b-[1.5px] border-ink/85 pb-2.5 text-[15px] font-semibold">{{ list.title() }}<span class="text-[13px] font-normal text-dim">{{ list.category === 'done' ? tr('ticked ones are in the plan', 'yang dicentang masuk rencana') : counted(list.items.length, 'task', 'pekerjaan') }}</span></h2>
     <component :is="planned(item) ? 'label' : 'div'" v-for="item in list.items" :key="item.worktree.path" :title="item.worktree.path" class="flex items-center gap-3.5 border-b border-line py-3">
-      <input v-if="planned(item)" type="checkbox" class="size-[18px] shrink-0 accent-brand" :disabled="state.isRunningPlan" :checked="!state.kept.has(planned(item)!.id)" @change="toggle(planned(item)!)" />
+      <input type="checkbox" class="size-[18px] shrink-0 accent-brand" :disabled="!planned(item) || state.isRunningPlan" :title="blocker(item) ?? undefined" :aria-label="displayName(item)" :checked="!!planned(item) && isPlanned(planned(item)!)" @change="toggle(planned(item)!)" />
       <span class="grid size-8 shrink-0 place-items-center rounded-lg" :class="list.tint"><component :is="list.icon" :size="15" :stroke-width="2.25" /></span>
       <div class="min-w-0 flex-1"><p class="truncate text-[15px] font-medium">{{ displayName(item) }}</p><p class="truncate text-[12.5px] text-dim">{{ subtitle(item) }}</p></div>
-      <p class="w-[260px] shrink-0 text-[13px] text-dim">{{ reason(item) }}</p>
+      <p class="w-[200px] shrink-0 text-[13px] text-dim">{{ reason(item) }}</p>
+      <p class="w-16 shrink-0 text-right text-[15px] font-medium">{{ planned(item) ? gigabytes(planned(item)!.bytes) : '' }}</p>
     </component>
   </section>
 </template>

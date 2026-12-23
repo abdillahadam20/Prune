@@ -2,7 +2,7 @@
 import { Check, Folder, LoaderCircle, Lock } from 'lucide-vue-next'
 import { computed } from 'vue'
 import { counted, gigabytes, tr } from '../language'
-import { cleanItems, state, toggle, total } from '../state'
+import { cleanItems, isPlanned, state, toggle, total } from '../state'
 import { subtitle } from '../wording'
 
 const title = computed(() => {
@@ -35,7 +35,7 @@ const lists = computed(() => [
         <span v-if="list.items.length" class="text-[13px] font-normal text-dim">{{ counted(list.items.length, list.unit[0], list.unit[1]) }}, {{ gigabytes(total(list.items)) }}</span></h2>
       <p v-if="!list.items.length" class="border-b border-line py-4 text-sm text-dim">{{ list.empty }}</p>
       <label v-for="item in list.items" :key="item.id" :title="item.path" class="flex cursor-pointer items-center gap-3.5 border-b border-line py-2.5">
-        <input type="checkbox" class="size-[18px] shrink-0 accent-brand" :checked="!state.kept.has(item.id)" @change="toggle(item)" />
+        <input type="checkbox" class="size-[18px] shrink-0 accent-brand" :checked="isPlanned(item)" @change="toggle(item)" />
         <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-green/12 text-green"><component :is="item.work ? Check : Folder" :size="15" :stroke-width="2.25" /></span>
         <span class="min-w-0 flex-1"><span class="block truncate text-[15px] font-medium">{{ item.name }}</span>
           <span class="block truncate text-[12.5px] text-dim">{{ item.work ? subtitle(item.work) : item.path }}</span></span>

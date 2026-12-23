@@ -34,7 +34,7 @@ const work: Work = {
 
 const local = 'C:\\Users\\dina\\AppData\\Local'
 const clean: Cleanable = {
-  worktrees: work.items.filter((item) => item.category === 'done').map((item, index) => ({ path: item.worktree.path, bytes: [1.4, 0.9, 0.6][index]! * GB })),
+  worktrees: work.items.map((item, index) => ({ path: item.worktree.path, bytes: [2.1, 0.8, 1.4, 0.9, 0.6, 0.3][index]! * GB })),
   caches: [
     { id: 'gradle', name: 'Gradle', path: 'C:\\Users\\dina\\.gradle\\caches', bytes: 3.1 * GB },
     { id: 'npm', name: 'npm', path: `${local}\\npm-cache\\_cacache`, bytes: 1.8 * GB },
@@ -60,7 +60,7 @@ const installed = [
 ]
 
 /** Deletes nothing: it only answers what the core would say. */
-const run = ({ worktrees, caches, close, uninstall }: { worktrees: string[]; caches: string[]; close: { pid: number }[]; uninstall: string[] }): Ran[] => [
+const run = ({ chosen: { worktrees, tasks, caches, close, uninstall } }: { chosen: { worktrees: string[]; tasks: string[]; caches: string[]; close: { pid: number }[]; uninstall: string[] } }): Ran[] => [
   ...installed.filter((app) => uninstall.includes(app.id)).map((app): Ran => ({ id: `uninstall:${app.id}`, outcome: app.name === 'Blender'
     ? { kind: 'skipped', reason: 'notRemoved' } : { kind: 'done', freed: app.appBytes, note: app.leftovers.length ? { kind: 'leftoversMoved', count: 1 } : null } })),
   ...apps.filter((app) => close.some(({ pid }) => pid === app.pid)).map((app): Ran => app.name === 'Microsoft Word'
@@ -69,6 +69,7 @@ const run = ({ worktrees, caches, close, uninstall }: { worktrees: string[]; cac
   ...clean.worktrees.filter((item) => worktrees.includes(item.path)).map((item, index): Ran => index === 1
     ? { id: item.path, outcome: { kind: 'skipped', reason: 'filesOpen' } }
     : { id: item.path, outcome: { kind: 'done', freed: item.bytes, note: null } }),
+  ...clean.worktrees.filter((item) => tasks.includes(item.path)).map((item): Ran => ({ id: `task:${item.path}`, outcome: { kind: 'done', freed: item.bytes, note: { kind: 'branchKept' } } })),
   ...clean.caches.filter((item) => caches.includes(item.id)).map((item): Ran => ({ id: item.id, outcome: { kind: 'done', freed: item.bytes, note: null } })),
 ]
 

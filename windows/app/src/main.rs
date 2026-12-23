@@ -14,7 +14,7 @@ use prune_core::folder_size::FolderSize;
 use prune_core::{apps, disk_map, health, paths, processes, uninstaller, usage, work};
 use installed::Installed;
 use optimize::{Activity, AppRun};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -45,13 +45,13 @@ pub struct Scan {
 pub struct Scanned(Mutex<Scan>);
 
 #[derive(Serialize)]
-struct Finished { path: PathBuf, bytes: i64 }
+struct TaskSize { path: PathBuf, bytes: i64 }
 
 #[derive(Serialize)]
 struct FoundCache { id: &'static str, name: &'static str, path: PathBuf, bytes: i64 }
 
 #[derive(Serialize)]
-struct Cleanable { worktrees: Vec<Finished>, caches: Vec<FoundCache> }
+struct Cleanable { worktrees: Vec<TaskSize>, caches: Vec<FoundCache> }
 
 #[derive(Serialize)]
 struct Ran { id: String, outcome: Outcome }
@@ -72,16 +72,15 @@ async fn scan_work(scanned: State<'_, Scanned>) -> Result<Work, String> {
     Ok(Work { repos: scan.repos, items })
 }
 
-/// How much the finished tasks of the last scan and the known caches take. Only reads.
+/// How much the tasks of the last scan and the known caches take. Only reads.
 #[tauri::command]
 async fn scan_clean(scanned: State<'_, Scanned>) -> Result<Cleanable, String> {
     let items = scanned.0.lock().map_err(|error| error.to_string())?.items.clone();
     let places = Places::of_this_user().ok_or("no home folder")?;
     spawn_blocking(move || {
-        let now = work::now();
         let worktrees = items.iter()
-            .filter(|item| !item.worktree.is_main && item.category(now) == work::WorkCategory::Done)
-            .map(|item| Finished { path: item.worktree.path.clone(), bytes: FolderSize::measure(&item.worktree.path).freeable() }).collect();
+            .filter(|item| !item.worktree.is_main)
+            .map(|item| TaskSize { path: item.worktree.path.clone(), bytes: FolderSize::measure(&item.worktree.path).freeable() }).collect();
         // Without the list of open programs no cache is offered.
         let caches = processes::all().map_or(vec![], |open| caches::ALL.iter().map(|cache| {
             let mut size = FolderSize::default();
@@ -92,12 +91,26 @@ async fn scan_clean(scanned: State<'_, Scanned>) -> Result<Cleanable, String> {
     }).await.map_err(|error| error.to_string())
 }
 
+/// What the question showed when the user confirmed.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Chosen {
+    worktrees: Vec<PathBuf>,
+    /// Not finished. `is_permanent` counts only for these.
+    tasks: Vec<PathBuf>,
+    is_permanent: bool,
+    caches: Vec<String>,
+    close: Vec<AppRun>,
+    uninstall: Vec<String>,
+}
+
 /// Closes apps, starts uninstallers and deletes. Called only from the plan, after the user confirmed.
 #[tauri::command]
 async fn run_plan(
-    worktrees: Vec<PathBuf>, caches: Vec<String>, close: Vec<AppRun>, uninstall: Vec<String>,
+    chosen: Chosen,
     scanned: State<'_, Scanned>, activity: State<'_, Arc<Activity>>, installed: State<'_, Installed>,
 ) -> Result<Vec<Ran>, String> {
+    let Chosen { worktrees, tasks, is_permanent, caches, close, uninstall } = chosen;
     let items = scanned.0.lock().map_err(|error| error.to_string())?.items.clone();
     let places = Places::of_this_user().ok_or("no home folder")?;
     let close: Vec<_> = close.iter().filter_map(|run| activity.find(run)).collect();
@@ -114,6 +127,11 @@ async fn run_plan(
         for path in worktrees {
             let Some(item) = items.iter().find(|item| paths::key(&item.worktree.path) == paths::key(&path)) else { continue };
             results.push(Ran { id: path.to_string_lossy().into_owned(), outcome: cleaner::remove_worktree(item) });
+        }
+        let way = if is_permanent { cleaner::Way::Permanent } else { cleaner::Way::RecycleBin };
+        for path in tasks {
+            let Some(item) = items.iter().find(|item| paths::key(&item.worktree.path) == paths::key(&path)) else { continue };
+            results.push(Ran { id: format!("task:{}", path.to_string_lossy()), outcome: cleaner::remove_open_task(item, way) });
         }
         for id in caches {
             let Some(cache) = caches::find(&id) else { continue };

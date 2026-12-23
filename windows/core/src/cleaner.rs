@@ -1,10 +1,10 @@
-//! Everything here deletes for good. Call it only from the plan, after the user confirmed.
+//! Everything here deletes, for good unless it says otherwise. Call it only from the plan, after the user confirmed.
 
 use crate::caches::{Cache, Places};
 use crate::folder_size::FolderSize;
 use crate::shell::{git, git_succeeds};
 use crate::work::{inspect_repo, now, WorkCategory, WorkItem, WorkState};
-use crate::{paths, processes};
+use crate::{paths, processes, uninstaller};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -52,6 +52,37 @@ pub fn remove_worktree(item: &WorkItem) -> Outcome {
     // -d, not -D: git keeps the branch when it is not sure everything is merged.
     let is_deleted = git_succeeds(&["branch", "-d", "--", branch], &item.repo);
     Outcome::Done { freed, note: (!is_deleted).then_some(Note::BranchKept) }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Way { RecycleBin, Permanent }
+
+/// Removes a task that is not finished, because the user picked it by hand. Its branch always stays.
+pub fn remove_open_task(item: &WorkItem, way: Way) -> Outcome {
+    let path = &item.worktree.path;
+    let Some(processes) = processes::all() else { return Outcome::Skipped { reason: Reason::ProgramsUnknown } };
+    let found = inspect_repo(&item.repo, &processes).into_iter().find(|now| paths::key(&now.worktree.path) == paths::key(path));
+    let Some(current) = found.filter(|now| now.state != WorkState::Missing) else { return Outcome::Skipped { reason: Reason::AlreadyGone } };
+    if current.running_program.is_some() { return Outcome::Skipped { reason: Reason::StillRunning } }
+    if !current.can_be_removed() { return Outcome::Skipped { reason: Reason::OffLimits } }
+    // The question named what would be lost, so nothing may have been added since.
+    let is_same = current.worktree.head == item.worktree.head && current.worktree.branch == item.worktree.branch
+        && current.uncommitted_files == item.uncommitted_files && current.local_only_files == item.local_only_files;
+    if !is_same { return Outcome::Skipped { reason: Reason::ChangedSinceScan } }
+    if !is_free(path) { return Outcome::Skipped { reason: Reason::FilesOpen } }
+
+    let before = FolderSize::measure(path).freeable();
+    let is_removed = match way {
+        Way::RecycleBin => uninstaller::recycle(path),
+        Way::Permanent => std::fs::remove_dir_all(path).is_ok(),
+    };
+    if !is_removed {
+        let freed = (before - FolderSize::measure(path).freeable()).max(0);
+        return if freed == 0 { Outcome::Failed { reason: Reason::NotPermitted } } else { Outcome::Done { freed, note: Some(Note::LeftoversKept { count: 1 }) } };
+    }
+    // In the Recycle Bin git's record stays, so putting the folder back makes it work again.
+    if way == Way::Permanent { git(&["worktree", "remove", "--", &path.to_string_lossy()], &item.repo); }
+    Outcome::Done { freed: before, note: current.worktree.branch.is_some().then_some(Note::BranchKept) }
 }
 
 pub fn clean(cache: &'static Cache, places: &Places) -> Outcome {

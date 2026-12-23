@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { LoaderCircle, MemoryStick, PackageX, Trash2 } from 'lucide-vue-next'
+import { GitBranch, LoaderCircle, MemoryStick, PackageX, Trash2 } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import { isGivingFeedback } from '../feedback'
 import { appMemory, counted, gigabytes, tr } from '../language'
@@ -13,20 +13,24 @@ const asked = ref<PlanItem[] | null>(null)
 const disk = computed(() => planItems.value.filter(isDisk))
 const uninstalls = computed(() => planItems.value.filter((item) => item.uninstall))
 const apps = computed(() => planItems.value.filter((item) => item.app))
-const worktrees = computed(() => disk.value.filter((item) => item.work))
+const openTasks = computed(() => disk.value.filter((item) => item.isOpenTask))
+const cleanup = computed(() => disk.value.filter((item) => !item.isOpenTask))
+const worktrees = computed(() => cleanup.value.filter((item) => item.work))
 const caches = computed(() => disk.value.filter((item) => !item.work))
-const freed = (belongs: (item: PlanItem) => boolean) => state.results?.reduce((sum, { item, outcome }) => sum + (outcome.kind === 'done' && belongs(item) ? outcome.freed : 0), 0) ?? 0
+const freed = (belongs: (item: PlanItem, isInBin: boolean) => boolean) => state.results?.reduce((sum, { item, outcome, isInBin }) => sum + (outcome.kind === 'done' && belongs(item, isInBin) ? outcome.freed : 0), 0) ?? 0
 /** The big number and the line under it. Disk comes first; memory is said apart, because the two do not add up. */
 const headline = computed(() => {
   const isDone = state.results !== null
-  const space = isDone ? freed((item) => !item.app) : total(disk.value) + total(uninstalls.value)
+  const space = isDone ? freed((item, isInBin) => !item.app && !isInBin) : total(disk.value) + total(uninstalls.value)
   const memory = isDone ? freed((item) => !!item.app) : total(apps.value)
+  const binned = isDone ? freed((_, isInBin) => isInBin) : 0
+  if (binned && !space && !memory) return { size: gigabytes(binned), caption: tr('to the Recycle Bin', 'ke Recycle Bin') }
   const isChosen = isDone ? state.results!.some(({ outcome }) => outcome.kind === 'done') : planItems.value.length > 0
   if (!space && !memory && isChosen) return { size: tr('Size unknown', 'Ukuran tidak diketahui'), caption: isDone ? tr('uninstalled', 'sudah di-uninstall') : tr('Its installer did not write it down', 'Tidak dicatat oleh installer-nya') }
   if (!space && !memory) return { size: '0 GB', caption: isDone ? tr('nothing changed', 'tidak ada yang berubah') : tr('Nothing selected yet', 'Belum ada yang dipilih') }
   if (!space) return { size: appMemory(memory), caption: isDone ? tr('of memory freed', 'memori dibebaskan') : tr('of memory freed, at most', 'memori dibebaskan, paling banyak') }
   const more = memory ? tr(`, plus ${appMemory(memory)} of memory`, `, plus ${appMemory(memory)} memori`) : ''
-  if (isDone) return { size: gigabytes(space), caption: tr('deleted', 'dihapus') + more }
+  if (isDone) return { size: gigabytes(space), caption: tr('deleted', 'dihapus') + (binned ? tr(`, plus ${gigabytes(binned)} to the Recycle Bin`, `, plus ${gigabytes(binned)} ke Recycle Bin`) : '') + more }
   return { size: gigabytes(space), caption: tr('of disk freed', 'disk dibebaskan') + (more || tr(', at most', ', paling banyak')) }
 })
 const isBusy = computed(() => state.isRunningPlan || state.isScanning)
@@ -46,10 +50,10 @@ function press() {
   else asked.value = [...planItems.value]
 }
 
-function confirm() {
+function confirm(isPermanent: boolean) {
   const items = asked.value ?? []
   asked.value = null
-  void runConfirmed(items)
+  void runConfirmed(items, isPermanent)
 }
 </script>
 
@@ -66,8 +70,13 @@ function confirm() {
         </li>
       </ul>
       <template v-else>
-      <div v-if="disk.length" class="mb-[22px] space-y-2.5 border-t border-line pt-3">
-        <div class="flex items-center gap-2 text-[13px] font-semibold"><Trash2 :size="13" /><span class="flex-1">{{ tr('Clean', 'Bersihkan') }}</span>{{ gigabytes(total(disk)) }}</div>
+      <div v-if="openTasks.length" class="mb-[22px] space-y-2.5 border-t border-line pt-3">
+        <div class="flex items-center gap-2 text-[13px] font-semibold"><GitBranch :size="13" /><span class="flex-1">{{ tr('Work', 'Pekerjaan') }}</span>{{ gigabytes(total(openTasks)) }}</div>
+        <div v-for="item in openTasks" :key="item.id" class="flex justify-between gap-3"><span class="truncate">{{ item.name }}</span><span class="shrink-0 text-dim">{{ gigabytes(item.bytes) }}</span></div>
+        <p class="text-[12.5px] text-dim">{{ tr('You choose next: the Recycle Bin, or delete for good.', 'Nanti kamu pilih: ke Recycle Bin atau hapus permanen.') }}</p>
+      </div>
+      <div v-if="cleanup.length" class="mb-[22px] space-y-2.5 border-t border-line pt-3">
+        <div class="flex items-center gap-2 text-[13px] font-semibold"><Trash2 :size="13" /><span class="flex-1">{{ tr('Clean', 'Bersihkan') }}</span>{{ gigabytes(total(cleanup)) }}</div>
         <div v-if="worktrees.length" class="flex justify-between gap-3"><span>{{ counted(worktrees.length, 'finished task', 'pekerjaan selesai') }}</span><span class="text-dim">{{ gigabytes(total(worktrees)) }}</span></div>
         <div v-for="item in caches" :key="item.id" class="flex justify-between gap-3"><span class="truncate">{{ item.name }}</span><span class="shrink-0 text-dim">{{ gigabytes(item.bytes) }}</span></div>
       </div>
