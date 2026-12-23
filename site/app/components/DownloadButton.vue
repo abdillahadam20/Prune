@@ -13,7 +13,7 @@ const localePath = useLocalePath()
 
 const mac = downloads.find(platform => platform.system === 'mac')!
 const notReady = downloads.filter(platform => !platform.available)
-const brew = computed(() => ({ path: localePath('/'), hash: '#download' }))
+const brew = computed(() => ({ path: localePath('/'), hash: '#homebrew' }))
 
 // The page is written for a Mac. The browser tells after loading what it runs on.
 const system = ref<System | null>(null)

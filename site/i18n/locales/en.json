@@ -79,12 +79,30 @@
     "startOver": "Start over",
     "cancel": "Cancel",
     "items": {
-      "filters": { "label": "Search filters", "note": "Finished task, {size}" },
-      "invoice": { "label": "Invoice total", "note": "Finished task, {size}" },
-      "checkout": { "label": "Checkout", "note": "In progress, so it stays" },
-      "gradle": { "label": "Gradle", "note": "Cache, {size}" },
-      "caches": { "label": "App caches", "note": "Cache, {size}" },
-      "editor": { "label": "Old Video Editor", "note": "Unused app, {size}" }
+      "filters": {
+        "label": "Search filters",
+        "note": "Finished task, {size}"
+      },
+      "invoice": {
+        "label": "Invoice total",
+        "note": "Finished task, {size}"
+      },
+      "checkout": {
+        "label": "Checkout",
+        "note": "In progress, so it stays"
+      },
+      "gradle": {
+        "label": "Gradle",
+        "note": "Cache, {size}"
+      },
+      "caches": {
+        "label": "App caches",
+        "note": "Cache, {size}"
+      },
+      "editor": {
+        "label": "Old Video Editor",
+        "note": "Unused app, {size}"
+      }
     }
   },
   "screens": {
@@ -132,9 +150,18 @@
     "keeps": {
       "title": "It keeps what exists only once",
       "text": "A task stays if it has uncommitted files, commits that are not merged, a program running in it, or a local file such as .env that is nowhere else.",
-      "coupon": { "label": "Coupon codes", "note": "Local files not copied: .env" },
-      "checkout": { "label": "One page checkout", "note": "2 uncommitted files" },
-      "dark": { "label": "Dark mode", "note": "1 change not merged" }
+      "coupon": {
+        "label": "Coupon codes",
+        "note": "Local files not copied: .env"
+      },
+      "checkout": {
+        "label": "One page checkout",
+        "note": "2 uncommitted files"
+      },
+      "dark": {
+        "label": "Dark mode",
+        "note": "1 change not merged"
+      }
     },
     "local": {
       "title": "It never leaves your Mac",
@@ -143,29 +170,32 @@
     }
   },
   "install": {
-    "title": "Two ways to install",
-    "app": {
-      "title": "Download the app",
-      "step1Before": "Open ",
-      "step1File": "Prune.dmg",
-      "step1After": ".",
-      "step2": "Drag Prune to Applications.",
-      "step3": "Open it, then allow it once in System Settings.",
-      "download": "Download Prune.dmg"
+    "title": "Install it in three steps",
+    "sub": "For macOS 14 or later. One file for Apple silicon and Intel.",
+    "get": {
+      "button": "Download Prune.dmg",
+      "title": "Download and open",
+      "text": "Prune.dmg lands in your Downloads folder. Double-click it."
+    },
+    "move": {
+      "title": "Drag to Applications",
+      "text": "Then open Prune from there and close the warning macOS shows."
+    },
+    "allow": {
+      "system": "“Prune” was blocked to protect your Mac.",
+      "button": "Open Anyway",
+      "title": "Allow it once",
+      "text": "In System Settings, Privacy & Security. Prune has no paid Apple signature yet, so macOS asks once per version.",
+      "link": "See how"
     },
     "brew": {
-      "title": "Use Homebrew",
-      "textBefore": "Paste this into your terminal. Later, ",
+      "title": "Or use Homebrew",
+      "textBefore": "This replaces steps 1 and 2. Later, ",
       "code": "brew upgrade",
       "textAfter": " updates Prune too.",
       "copy": "Copy",
       "copied": "Copied",
       "copyBlocked": "Press ⌘C"
-    },
-    "small": {
-      "before": "For macOS 14 or later, on Apple silicon and Intel. macOS asks you to allow Prune the first time. ",
-      "link": "See how",
-      "after": "."
     }
   },
   "faq": {

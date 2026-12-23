@@ -79,12 +79,30 @@
     "startOver": "Mulai lagi",
     "cancel": "Batal",
     "items": {
-      "filters": { "label": "Filter pencarian", "note": "Selesai, {size}" },
-      "invoice": { "label": "Total invoice", "note": "Selesai, {size}" },
-      "checkout": { "label": "Checkout", "note": "Masih dikerjakan" },
-      "gradle": { "label": "Gradle", "note": "Cache, {size}" },
-      "caches": { "label": "Cache app", "note": "Cache, {size}" },
-      "editor": { "label": "Editor Video Lama", "note": "Tidak dipakai, {size}" }
+      "filters": {
+        "label": "Filter pencarian",
+        "note": "Selesai, {size}"
+      },
+      "invoice": {
+        "label": "Total invoice",
+        "note": "Selesai, {size}"
+      },
+      "checkout": {
+        "label": "Checkout",
+        "note": "Masih dikerjakan"
+      },
+      "gradle": {
+        "label": "Gradle",
+        "note": "Cache, {size}"
+      },
+      "caches": {
+        "label": "Cache app",
+        "note": "Cache, {size}"
+      },
+      "editor": {
+        "label": "Editor Video Lama",
+        "note": "Tidak dipakai, {size}"
+      }
     }
   },
   "screens": {
@@ -132,9 +150,18 @@
     "keeps": {
       "title": "Yang cuma ada satu tetap disimpan",
       "text": "Pekerjaan tetap disimpan kalau ada file yang belum di-commit, commit yang belum digabung, program yang sedang berjalan di dalamnya, atau file lokal seperti .env yang tidak ada di tempat lain.",
-      "coupon": { "label": "Kode kupon", "note": "File lokal yang tidak disalin: .env" },
-      "checkout": { "label": "Checkout satu halaman", "note": "2 file belum di-commit" },
-      "dark": { "label": "Mode gelap", "note": "1 perubahan belum digabung" }
+      "coupon": {
+        "label": "Kode kupon",
+        "note": "File lokal yang tidak disalin: .env"
+      },
+      "checkout": {
+        "label": "Checkout satu halaman",
+        "note": "2 file belum di-commit"
+      },
+      "dark": {
+        "label": "Mode gelap",
+        "note": "1 perubahan belum digabung"
+      }
     },
     "local": {
       "title": "Tidak pernah keluar dari Mac kamu",
@@ -143,29 +170,32 @@
     }
   },
   "install": {
-    "title": "Dua cara memasang",
-    "app": {
-      "title": "Unduh app-nya",
-      "step1Before": "Buka ",
-      "step1File": "Prune.dmg",
-      "step1After": ".",
-      "step2": "Seret Prune ke Applications.",
-      "step3": "Buka, lalu izinkan sekali di Pengaturan Sistem.",
-      "download": "Unduh Prune.dmg"
+    "title": "Pasang dalam tiga langkah",
+    "sub": "Untuk macOS 14 atau lebih baru. Satu file untuk Apple silicon dan Intel.",
+    "get": {
+      "button": "Unduh Prune.dmg",
+      "title": "Unduh lalu buka",
+      "text": "Prune.dmg masuk ke folder Unduhan. Klik dua kali."
+    },
+    "move": {
+      "title": "Seret ke Applications",
+      "text": "Lalu buka Prune dari sana dan tutup peringatan dari macOS."
+    },
+    "allow": {
+      "system": "“Prune” diblokir untuk melindungi Mac Anda.",
+      "button": "Tetap Buka",
+      "title": "Izinkan sekali",
+      "text": "Di Pengaturan Sistem, Privasi & Keamanan. Prune belum punya tanda tangan Apple berbayar, jadi macOS bertanya sekali tiap versi.",
+      "link": "Lihat caranya"
     },
     "brew": {
-      "title": "Pakai Homebrew",
-      "textBefore": "Tempel ini di terminal. Nanti, ",
+      "title": "Atau pakai Homebrew",
+      "textBefore": "Ini menggantikan langkah 1 dan 2. Nanti, ",
       "code": "brew upgrade",
       "textAfter": " ikut memperbarui Prune.",
       "copy": "Salin",
       "copied": "Tersalin",
       "copyBlocked": "Tekan ⌘C"
-    },
-    "small": {
-      "before": "Untuk macOS 14 atau lebih baru, di Apple silicon dan Intel. macOS akan meminta izin saat pertama kali Prune dibuka. ",
-      "link": "Lihat caranya",
-      "after": "."
     }
   },
   "faq": {

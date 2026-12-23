@@ -1,40 +1,81 @@
 <script setup lang="ts">
+import { ArrowRight, Download } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { macFile } from '@/data/downloads'
 
 const { t } = useI18n()
 const localePath = useLocalePath()
+const icon = useAsset('/img/prune-icon.svg')
 const guideInstall = computed(() => localePath('/guide/install'))
 
-const card = 'flex min-w-0 flex-col rounded-3xl border border-border bg-white p-8'
-const code = 'rounded-[5px] bg-muted px-1.5 py-0.5 font-mono text-[.9em] break-words'
-const step = 'py-[3px] text-muted-foreground marker:font-semibold marker:text-primary'
+const step = 'min-w-0 md:border-l md:border-border md:first:border-l-0 max-md:border-t max-md:border-border max-md:first:border-t-0'
+const picture = 'bg-dots grid h-[190px] place-items-center border-b border-border bg-background px-6'
+const words = 'px-7 pt-6 pb-8 max-sm:px-5'
+const title = 'mb-1.5 text-[22px]'
+const code = 'rounded-[5px] bg-muted px-1.5 py-0.5 font-mono text-[.9em]'
 </script>
 
 <template>
   <section id="download" class="wrap pt-10">
     <h2 class="text-center text-[clamp(36px,5vw,64px)]">{{ t('install.title') }}</h2>
-    <div class="mt-12 grid grid-cols-2 gap-5 max-md:grid-cols-1">
-      <article :class="card">
-        <h3 class="mb-3.5 text-[26px]">{{ t('install.app.title') }}</h3>
-        <ol class="mb-7 list-decimal pl-[1.3em]">
-          <li :class="step">{{ t('install.app.step1Before') }}<b class="text-foreground">{{ t('install.app.step1File') }}</b>{{ t('install.app.step1After') }}</li>
-          <li :class="step">{{ t('install.app.step2') }}</li>
-          <li :class="step">{{ t('install.app.step3') }}</li>
-        </ol>
-        <Button as-child size="pill-lg" class="mt-auto">
-          <a class="text-primary-foreground no-underline" :href="macFile">{{ t('install.app.download') }}</a>
-        </Button>
-      </article>
+    <p class="mx-auto mt-4 max-w-[36em] text-center text-muted-foreground">{{ t('install.sub') }}</p>
 
-      <article :class="card">
-        <h3 class="mb-3.5 text-[26px]">{{ t('install.brew.title') }}</h3>
-        <p class="mb-5 text-muted-foreground">{{ t('install.brew.textBefore') }}<code :class="code">{{ t('install.brew.code') }}</code>{{ t('install.brew.textAfter') }}</p>
-        <BrewCode class="mt-auto" />
-      </article>
+    <div class="mt-11 overflow-hidden rounded-3xl border border-border bg-white">
+      <ol class="m-0 grid list-none grid-cols-3 p-0 max-md:grid-cols-1">
+        <li :class="step">
+          <div :class="picture">
+            <Button as-child size="pill-lg">
+              <a class="text-primary-foreground no-underline" :href="macFile"><Download class="size-5" aria-hidden="true" />{{ t('install.get.button') }}</a>
+            </Button>
+          </div>
+          <div :class="words">
+            <h3 :class="title"><span class="mr-2 text-primary">1</span>{{ t('install.get.title') }}</h3>
+            <p class="text-muted-foreground">{{ t('install.get.text') }}</p>
+          </div>
+        </li>
+
+        <li :class="step">
+          <div :class="picture" aria-hidden="true">
+            <div class="flex items-center gap-5">
+              <span class="grid justify-items-center gap-2 text-[13px]"><img :src="icon" alt="" class="size-[72px] rounded-[17px] shadow-md">Prune</span>
+              <ArrowRight class="mb-6 size-6 text-primary" />
+              <span class="grid justify-items-center gap-2 text-[13px]">
+                <svg viewBox="0 0 72 72" class="size-[72px]">
+                  <path class="fill-sky" d="M6 18a6 6 0 0 1 6-6h15l7 7h26a6 6 0 0 1 6 6v9H6Z" opacity=".75" />
+                  <rect class="fill-sky" x="6" y="25" width="60" height="36" rx="6" />
+                  <path d="m29 52 7-17 7 17M31.500 46.500h9" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+                Applications
+              </span>
+            </div>
+          </div>
+          <div :class="words">
+            <h3 :class="title"><span class="mr-2 text-primary">2</span>{{ t('install.move.title') }}</h3>
+            <p class="text-muted-foreground">{{ t('install.move.text') }}</p>
+          </div>
+        </li>
+
+        <li :class="step">
+          <div :class="picture" aria-hidden="true">
+            <div class="w-full max-w-[290px] rounded-xl border border-border bg-white p-4 text-[13.5px] leading-snug shadow-sm">
+              <p>{{ t('install.allow.system') }}</p>
+              <p class="mt-3 text-right"><span class="inline-block rounded-md bg-secondary px-3 py-1 font-medium outline-2 outline-offset-2 outline-bud">{{ t('install.allow.button') }}</span></p>
+            </div>
+          </div>
+          <div :class="words">
+            <h3 :class="title"><span class="mr-2 text-primary">3</span>{{ t('install.allow.title') }}</h3>
+            <p class="text-muted-foreground">{{ t('install.allow.text') }} <NuxtLink :to="guideInstall">{{ t('install.allow.link') }}</NuxtLink></p>
+          </div>
+        </li>
+      </ol>
+
+      <div id="homebrew" class="grid grid-cols-2 items-center gap-x-10 gap-y-5 border-t border-border p-7 max-md:grid-cols-1 max-sm:p-5">
+        <div>
+          <h3 :class="title" class="flex items-center gap-2.5"><SystemMark system="homebrew" class="size-6" />{{ t('install.brew.title') }}</h3>
+          <p class="text-muted-foreground">{{ t('install.brew.textBefore') }}<code :class="code">{{ t('install.brew.code') }}</code>{{ t('install.brew.textAfter') }}</p>
+        </div>
+        <BrewCode />
+      </div>
     </div>
-    <p class="mt-[18px] text-center text-[14.5px] text-muted-foreground">
-      {{ t('install.small.before') }}<NuxtLink :to="guideInstall">{{ t('install.small.link') }}</NuxtLink>{{ t('install.small.after') }}
-    </p>
   </section>
 </template>

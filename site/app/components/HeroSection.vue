@@ -24,7 +24,7 @@ const mark = 'size-[15px] opacity-60'
       >
       <h1 class="text-[clamp(44px,7vw,92px)]">{{ t('hero.line1') }}<br>{{ t('hero.line2') }}</h1>
       <p class="mx-auto mt-5 max-w-[33em] text-[clamp(18px,1.7vw,21px)] text-balance text-muted-foreground">{{ t('hero.sub') }}</p>
-      <BrewCode strip class="mx-auto mt-[34px] max-w-[540px]" />
+      <BrewCode class="mx-auto mt-[34px] max-w-[540px]" />
       <div class="mt-4 flex flex-wrap items-center justify-center gap-3">
         <DownloadButton />
         <Button as-child variant="secondary" size="pill-lg">

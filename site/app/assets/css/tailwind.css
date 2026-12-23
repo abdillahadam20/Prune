@@ -1,6 +1,9 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
+/* The site is light only, so shadcn's dark styles must not follow the visitor's system. */
+@custom-variant dark (&:is(.dark *));
+
 /* Prune's colours under the names shadcn uses. The site is light only, like the app's design. */
 :root {
   --radius: 0.75rem;
@@ -77,7 +80,6 @@
   --color-quiet-hover: #d8d8d1;
   --color-soft: #e8e8e4;
   --color-code-button: #3b3f45;
-  --color-code-button-hover: #4a4f56;
   --color-gone: #17181c;
   --color-mac-red: #ff5f57;
   --color-mac-yellow: #febc2e;
