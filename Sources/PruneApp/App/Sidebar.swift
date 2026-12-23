@@ -26,7 +26,8 @@ struct Sidebar: View {
             if let usage = state.usage {
                 Meters(usage: usage).padding(.horizontal, 12)
             }
-            LanguageSwitch().padding(.horizontal, 12).padding(.top, 24).padding(.bottom, 20)
+            UpdateRow().padding(.horizontal, 12).padding(.top, 24)
+            LanguageSwitch().padding(.horizontal, 12).padding(.top, 14).padding(.bottom, 20)
         }
         .padding(.horizontal, 12)
         .frame(maxHeight: .infinity)

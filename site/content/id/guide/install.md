@@ -25,6 +25,14 @@ macOS bilang tidak bisa memeriksa Prune, karena Prune belum ditandatangani denga
 1. Buka Prune lalu tutup peringatannya.
 2. Buka Pengaturan Sistem, masuk ke Privasi & Keamanan, gulir ke bawah, dan klik **Tetap Buka** di samping Prune.
 
+## Memperbarui Prune
+
+Sekali sehari Prune bertanya ke GitHub apakah ada versi baru. Kalau ada, tombol hijau **Perbarui** muncul di kiri bawah. Klik kapan pun kamu mau: Prune mengunduh versi baru, memeriksa filenya, lalu terbuka lagi. Pengaturanmu tetap ada, dan tidak ada yang dipasang tanpa klik itu.
+
+Mau mengecek sekarang juga? Klik **Cek pembaruan** di tempat yang sama. Untuk mematikan cek harian, buka menu Prune di atas layar dan hapus centang **Cek Pembaruan Tiap Hari**.
+
+Kalau memakai Homebrew, kamu juga bisa menjalankan `brew upgrade --cask prune`.
+
 ## Saat pertama kali dibuka
 
 Prune menanyakan di mana ia boleh mencari pekerjaanmu, dan belum memindai apa pun sebelum kamu menjawab. **Carikan otomatis** mencari di folder home kamu. **Saya pilih foldernya** hanya mencari pekerjaan di folder yang kamu pilih. Kamu bisa menggantinya nanti di bagian bawah layar Pekerjaan, setelah memilih folder.

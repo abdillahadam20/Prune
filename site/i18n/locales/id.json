@@ -165,7 +165,7 @@
     },
     "local": {
       "title": "Tidak pernah keluar dari Mac kamu",
-      "text": "Tidak ada akun, server, atau pelacakan. Prune online hanya saat kamu minta: untuk push atau mengambil update di layar Git, atau untuk menampilkan pull request, yang tetap mati sampai kamu nyalakan. Kodenya terbuka, jadi kamu bisa cek sendiri.",
+      "text": "Tidak ada akun, server, atau pelacakan. Sekali sehari Prune bertanya ke GitHub apakah ada versi baru, dan itu bisa kamu matikan. Selain itu, Prune online hanya saat kamu minta: untuk push atau mengambil update di layar Git, memperbarui dirinya, atau untuk menampilkan pull request, yang tetap mati sampai kamu nyalakan. Kodenya terbuka, jadi kamu bisa cek sendiri.",
       "picture": "Semua terjadi di sini"
     }
   },

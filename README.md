@@ -19,7 +19,7 @@ Prune finds git worktrees and branches that are already merged, caches that rebu
 
 New here? The [guide](https://getprune.web.id/guide) explains every screen.
 
-Everything runs on your Mac. No account, no server, no telemetry. Prune goes online only when you ask it to: to push or get updates on the Git screen, or to show pull requests through the [`gh`](https://cli.github.com) tool, which is off until you turn it on.
+Everything runs on your Mac. No account, no server, no telemetry. Once a day Prune asks GitHub whether there is a new version, and you can turn that off in the Prune menu. Other than that it goes online only when you ask it to: to push or get updates on the Git screen, to download an update of Prune, or to show pull requests through the [`gh`](https://cli.github.com) tool, which is off until you turn it on.
 
 <p align="center">
   <img src="design/figcraft/png/01%20Ringkasan.png" width="880" alt="Prune overview screen">

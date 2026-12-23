@@ -165,7 +165,7 @@
     },
     "local": {
       "title": "It never leaves your Mac",
-      "text": "There is no account, no server and no tracking. Prune goes online only when you ask: to push or get updates in Git, or to show pull requests, which stays off until you turn it on. The source is open so you can check.",
+      "text": "There is no account, no server and no tracking. Once a day Prune asks GitHub for a new version, and you can turn that off. Otherwise it goes online only when you ask: to push or get updates in Git, to update itself, or to show pull requests, which stays off until you turn it on. The source is open so you can check.",
       "picture": "Everything happens here"
     }
   },

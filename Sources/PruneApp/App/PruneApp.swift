@@ -1,4 +1,5 @@
 import AppKit
+import PruneCore
 import SwiftUI
 
 @main
@@ -23,5 +24,12 @@ struct PruneApp: App {
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1440, height: 900)
+        .commands {
+            CommandGroup(after: .appInfo) {
+                Button(tr("Check for Updates…", "Cek Pembaruan…")) { Task { await state.updates.check() } }
+                    .disabled(state.updates.version == nil || state.updates.isBusy || !state.hasStarted)
+                Toggle(tr("Check for Updates Every Day", "Cek Pembaruan Tiap Hari"), isOn: Bindable(state.updates).checksDaily)
+            }
+        }
     }
 }

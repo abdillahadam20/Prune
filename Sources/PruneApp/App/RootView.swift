@@ -20,6 +20,8 @@ struct RootView: View {
         .preferredColorScheme(.light)
         .task(id: state.hasStarted) { await state.scanOnLaunch() }
         .task { await state.watchUsage() }
+        // Not before the welcome screen is answered.
+        .task(id: state.hasStarted) { if state.hasStarted { await state.updates.watch() } }
         .task { await state.watchApps() }
     }
 

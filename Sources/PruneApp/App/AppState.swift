@@ -189,6 +189,8 @@ final class AppState {
         finished[folder.url.path] = isFinished ? Date() : nil
     }
 
+    let updates = UpdateState()
+
     // MARK: Git
 
     let git = GitState()
@@ -209,7 +211,7 @@ final class AppState {
 
     // MARK: Pull requests
 
-    /// Off until the user turns it on, because it is the only thing that uses the internet.
+    /// Off until the user turns it on, because it asks GitHub again after every scan.
     private(set) var showsPullRequests = false {
         didSet { UserDefaults.standard.set(showsPullRequests, forKey: "showsPullRequests") }
     }
