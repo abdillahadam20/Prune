@@ -3,6 +3,7 @@ import { onMounted } from 'vue'
 import AppSidebar from './components/AppSidebar.vue'
 import PlanPanel from './components/PlanPanel.vue'
 import CleanScreen from './screens/CleanScreen.vue'
+import GitScreen from './screens/GitScreen.vue'
 import OverviewScreen from './screens/OverviewScreen.vue'
 import WelcomeScreen from './screens/WelcomeScreen.vue'
 import WorkScreen from './screens/WorkScreen.vue'
@@ -18,11 +19,14 @@ onMounted(() => {
   <WelcomeScreen v-if="!state.hasStarted" />
   <div v-else class="flex h-full">
     <AppSidebar />
-    <main class="min-w-0 flex-1 overflow-y-auto border-l border-line px-8 pt-12 pb-12 min-[1320px]:px-14">
+    <main class="min-w-0 flex-1 border-l border-line"
+      :class="state.section === 'git' ? 'flex overflow-hidden' : 'overflow-y-auto px-8 pt-12 pb-12 min-[1320px]:px-14'">
       <OverviewScreen v-if="state.section === 'overview'" />
       <WorkScreen v-else-if="state.section === 'work'" />
+      <GitScreen v-else-if="state.section === 'git'" />
       <CleanScreen v-else />
     </main>
-    <PlanPanel />
+    <!-- Git has its own columns and needs the room. -->
+    <PlanPanel v-if="state.section !== 'git'" />
   </div>
 </template>
