@@ -14,11 +14,22 @@ struct PlanPanel: View {
                 planned
             }
             button.padding(.top, 16)
-            Text(tr("Nothing changes until you confirm.", "Kamu konfirmasi dulu sebelum ada yang berubah."))
-                .font(.system(size: 12)).foregroundStyle(Theme.dim)
-                .lineLimit(1).minimumScaleFactor(0.85)
-                .frame(maxWidth: .infinity)
-                .padding(.top, 14)
+            Group {
+                if state.planResults == nil {
+                    Text(tr("Nothing changes until you confirm.", "Kamu konfirmasi dulu sebelum ada yang berubah."))
+                        .font(.system(size: 12)).foregroundStyle(Theme.dim)
+                } else {
+                    HStack(spacing: 5) {
+                        Text(tr("Something missing?", "Ada yang kurang?")).foregroundStyle(Theme.dim)
+                        Button(tr("Send feedback", "Kirim masukan")) { state.isGivingFeedback = true }
+                            .buttonStyle(RowStyle()).fontWeight(.semibold).foregroundStyle(Theme.brand)
+                    }
+                    .font(.system(size: 13))
+                }
+            }
+            .lineLimit(1).minimumScaleFactor(0.85)
+            .frame(maxWidth: .infinity)
+            .padding(.top, 14)
         }
         .padding(.horizontal, layout.planPadding)
         .padding(.top, 60)

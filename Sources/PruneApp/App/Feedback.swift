@@ -9,13 +9,13 @@ struct FeedbackRow: View {
 
     var body: some View {
         Button { state.isGivingFeedback = true } label: {
-            HStack(spacing: 7) {
-                Image(systemName: "bubble.left").font(.system(size: 12, weight: .medium)).frame(width: 14)
+            HStack(spacing: 8) {
+                Image(systemName: "bubble.left.fill").font(.system(size: 12.5))
                 Text(tr("Send feedback", "Kirim masukan"))
-                Spacer(minLength: 4)
             }
-            .font(.system(size: 12.5)).foregroundStyle(Theme.ink)
-            .frame(height: 20)
+            .font(.system(size: 13.5, weight: .semibold)).foregroundStyle(Theme.brand)
+            .frame(maxWidth: .infinity).frame(height: 38)
+            .background(Theme.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 9))
             .contentShape(Rectangle())
         }
         .buttonStyle(RowStyle())
