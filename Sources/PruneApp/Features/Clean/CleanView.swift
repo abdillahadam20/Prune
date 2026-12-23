@@ -31,7 +31,7 @@ struct CleanView: View {
             .padding(.bottom, 48)
         }
         .disabled(state.isRunningPlan)
-        .onChange(of: state.storage) { _, _ in
+        .onChange(of: state.cleanItems.map(\.id)) { _, _ in
             if !isEnabled(part) { part = .all }
         }
     }
@@ -81,7 +81,7 @@ struct CleanView: View {
 
     private var cards: [ToolCard<Part>] {
         [
-            ToolCard(id: .all, symbol: "trash", title: tr("All", "Semua"), note: "",
+            ToolCard(id: .all, symbol: "trash", title: tr("All", "Semua"), note: tr("safe to delete", "aman dihapus"),
                      value: ByteFormat.gigabytes(state.cleanItems.total), isEnabled: isEnabled(.all)),
             ToolCard(id: .finished, symbol: "checkmark", title: tr("Finished tasks", "Pekerjaan selesai"),
                      note: tr("copies of merged work", "salinan yang sudah digabung"),

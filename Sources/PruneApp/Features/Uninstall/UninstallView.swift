@@ -70,7 +70,7 @@ struct UninstallView: View {
                      note: tr("for 3 months or more", "3 bulan atau lebih"),
                      value: "\(rare.count)", isEnabled: !rare.isEmpty),
             ToolCard(id: .all, symbol: "square.grid.2x2", title: tr("All apps", "Semua app"),
-                     note: "", value: "\(apps.count)", isEnabled: !apps.isEmpty),
+                     note: ByteFormat.gigabytes(apps.reduce(0) { $0 + $1.bytes }), value: "\(apps.count)", isEnabled: !apps.isEmpty),
             ToolCard(id: .largest, symbol: "chart.bar.xaxis", title: tr("Largest", "Terbesar"),
                      note: largest?.name ?? "", value: largest.map { ByteFormat.gigabytes($0.bytes) },
                      isEnabled: largest != nil),
