@@ -25,6 +25,12 @@ export interface Cleanable {
   worktrees: { path: string; bytes: number }[]
   caches: { id: string; name: string; path: string; bytes: number }[]
 }
+
+export type DiskKind = 'tool' | 'data'
+export interface DiskPart { name: string; bytes: number; isFolder: boolean; isReadable: boolean }
+export interface DiskFolder { path: string; kind: DiskKind; parts: DiskPart[]; isReadable: boolean }
+export interface DiskContents { parts: DiskPart[]; isReadable: boolean }
+
 export type Reason = 'alreadyGone' | 'programsUnknown' | 'changedSinceScan' | 'inUseOrEmpty' | 'filesOpen' | 'gitRefused' | 'notPermitted'
   | 'alreadyClosed' | 'offLimits' | 'programRunning' | 'notResponding' | 'stillOpen'
 export type Outcome =
@@ -78,6 +84,9 @@ async function ask<T>(command: string, input?: Record<string, unknown>): Promise
 export const readUsage = () => ask<Reading | null>('read_usage')
 export const scanWork = () => ask<Work>('scan_work')
 export const scanClean = () => ask<Cleanable>('scan_clean')
+/** Reads only. The map names its folders; only those may be opened afterwards. */
+export const diskMap = () => ask<DiskFolder[]>('read_disk_map')
+export const diskContents = (path: string) => ask<DiskContents>('read_disk_contents', { path })
 /** Null when Windows does not tell. */
 export const openApps = () => ask<OpenApp[] | null>('open_apps')
 export const openStartupList = () => ask<null>('open_startup_list')

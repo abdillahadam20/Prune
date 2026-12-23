@@ -1,9 +1,10 @@
 import { computed, reactive } from 'vue'
 import { openApps, readUsage, runPlan, scanClean, scanWork, type Cleanable, type OpenApp, type Outcome, type Reading, type Work, type WorkItem } from './api'
+import { disk, measure } from './disk'
 import { tr } from './language'
 import { displayName } from './wording'
 
-export type Section = 'overview' | 'work' | 'git' | 'clean' | 'optimize'
+export type Section = 'overview' | 'work' | 'git' | 'clean' | 'optimize' | 'disk'
 
 /** One thing the plan can delete or close. For an app, `bytes` is memory. */
 export interface PlanItem { id: string; name: string; bytes: number; path: string; work: WorkItem | null; app?: OpenApp }
@@ -84,6 +85,8 @@ export async function runConfirmed(items: PlanItem[]) {
     if (state.apps) state.apps = state.apps.filter((app) => !gone.has(`app:${app.pid}`))
   } catch { state.planFailed = true }
   state.ticked.clear()
+  // Sizes on the map are old now.
+  if (disk.folders) void measure()
   state.isRunningPlan = false
 }
 
