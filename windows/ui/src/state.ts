@@ -3,7 +3,7 @@ import { readUsage, runPlan, scanClean, scanWork, type Cleanable, type Outcome, 
 import { tr } from './language'
 import { displayName } from './wording'
 
-export type Section = 'overview' | 'work' | 'git' | 'clean'
+export type Section = 'overview' | 'work' | 'git' | 'clean' | 'disk'
 
 /** One thing the plan can delete. */
 export interface PlanItem { id: string; name: string; bytes: number; path: string; work: WorkItem | null }

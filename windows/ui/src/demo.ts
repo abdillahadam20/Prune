@@ -1,6 +1,6 @@
 import type {
-  Category, Cleanable, CommitDetails, CommitFile, DiffLine, GitBranch, GitCommit, GitCopy, GitHistory, GitRef, GraphRow, Ran,
-  Reading, State, Work, WorkItem,
+  Category, Cleanable, CommitDetails, CommitFile, DiffLine, DiskContents, DiskFolder, DiskPart, GitBranch, GitCommit, GitCopy,
+  GitHistory, GitRef, GraphRow, Ran, Reading, State, Work, WorkItem,
 } from './api'
 
 const GB = 1_000_000_000
@@ -225,8 +225,53 @@ const gitFileDiff = ({ repo, path }: { repo: string; path: string }): DiffLine[]
   return diffOf({ path: file.path, oldPath: null, added, removed })
 }
 
+const user = 'C:\\Users\\dina'
+const programs = 'C:\\Program Files'
+const programsX86 = 'C:\\Program Files (x86)'
+
+const piece = (name: string, bytes: number, isFolder = true, isReadable = true): DiskPart => ({ name, bytes, isFolder, isReadable })
+const place = (path: string, kind: DiskFolder['kind'], parts: DiskPart[], isReadable = true): DiskFolder => ({ path, kind, parts, isReadable })
+
+/** The folders Windows fills on Dina's PC, biggest first. */
+const map: DiskFolder[] = [
+  place('C:\\Windows', 'data', [piece('WinSxS', 9.8 * GB), piece('System32', 6.4 * GB), piece('SoftwareDistribution', 4.9 * GB),
+    piece('Installer', 3.1 * GB), piece('assembly', 2.0 * GB), piece('Fonts', 0.8 * GB)]),
+  place(`${user}\\AppData\\Local`, 'data', [piece('Microsoft', 8.4 * GB), piece('Packages', 4.6 * GB), piece('Google', 3.2 * GB),
+    piece('Programs', 2.1 * GB), piece('npm-cache', 1.8 * GB), piece('Temp', 1.3 * GB), piece('pip', 0.7 * GB), piece('pnpm', 0.5 * GB)]),
+  place(programs, 'data', [piece('Microsoft Office', 4.2 * GB), piece('Adobe', 3.1 * GB), piece('VideoEditor', 2.9 * GB),
+    piece('Docker', 2.4 * GB), piece('Common Files', 1.6 * GB), piece('Git', 0.4 * GB)]),
+  place(`${user}\\Videos`, 'data', [piece('clips', 6.8 * GB), piece('travel', 4.4 * GB), piece('screen recordings', 1.2 * GB)]),
+  place(`${user}\\Code`, 'data', [piece('web-shop', 6.2 * GB), piece('travel-blog', 2.4 * GB), piece('client-site', 1.1 * GB), piece('archive', 0.8 * GB)]),
+  place('C:\\ProgramData', 'data', [piece('Microsoft', 4.8 * GB), piece('NVIDIA', 2.1 * GB), piece('Package Cache', 1.9 * GB), piece('Adobe', 0.9 * GB)]),
+  place(`${user}\\Documents`, 'data', [piece('Projects', 4.2 * GB), piece('Invoices', 1.1 * GB), piece('design', 1.6 * GB), piece('notes.txt', 0.002 * GB, false)]),
+  place(programsX86, 'data', [piece('Steam', 3.1 * GB), piece('Microsoft', 1.9 * GB), piece('Common Files', 1.4 * GB)]),
+  place(`${user}\\AppData\\Roaming`, 'data', [piece('Code', 2.2 * GB), piece('Slack', 1.1 * GB), piece('discord', 0.9 * GB),
+    piece('Postman', 0.6 * GB), piece('Notion', 0.3 * GB), piece('Microsoft', 0, true, false)]),
+  place(`${user}\\.gradle`, 'tool', [piece('caches', 3.4 * GB), piece('wrapper', 0.9 * GB), piece('daemon', 0.3 * GB)]),
+  place(`${user}\\Downloads`, 'data', [piece('installers', 1.8 * GB), piece('photos', 1.4 * GB), piece('invoice.pdf', 0.003 * GB, false), piece('setup.exe', 0.9 * GB, false)]),
+  place(`${user}\\Pictures`, 'data', [piece('2025', 2.1 * GB), piece('screenshots', 1.4 * GB), piece('profile.png', 0.002 * GB, false)]),
+  place(`${user}\\.cargo`, 'tool', [piece('registry', 2.1 * GB), piece('bin', 0.6 * GB), piece('git', 0.2 * GB)]),
+]
+
+const inside: Record<string, DiskPart[]> = {
+  ...Object.fromEntries(map.map((folder) => [folder.path, folder.parts])),
+  [`${user}\\Code\\web-shop`]: [piece('node_modules', 3.4 * GB), piece('dist', 1.8 * GB), piece('src', 0.9 * GB), piece('public', 0.1 * GB)],
+  [`${user}\\Code\\travel-blog`]: [piece('node_modules', 1.6 * GB), piece('.git', 0.5 * GB), piece('content', 0.3 * GB)],
+  [`${user}\\AppData\\Local\\Temp`]: [piece('chunk-4471.tmp', 0.4 * GB, false), piece('node-compile-cache', 0.3 * GB), piece('chrome_drag', 0.2 * GB)],
+  [`${user}\\Documents\\Projects`]: [piece('web-shop', 2.6 * GB), piece('travel-blog', 1.1 * GB), piece('client-site', 0.5 * GB)],
+  [`${user}\\.gradle\\caches`]: [piece('modules-2', 2.4 * GB), piece('jars-9', 0.6 * GB), piece('transforms-3', 0.4 * GB)],
+  [programsX86 + '\\Steam']: [piece('steamapps', 2.9 * GB), piece('bin', 0.2 * GB)],
+}
+
+const diskContents = ({ path }: { path: string }): DiskContents => {
+  const parts = inside[path]
+  if (!parts) throw new Error('that folder was not in the last disk map')
+  return { parts, isReadable: true }
+}
+
 export const answers: Record<string, unknown> = {
   read_usage: usage, scan_work: work, scan_clean: clean, run_plan: run,
+  read_disk_map: map, read_disk_contents: diskContents,
   git_history: gitHistory, git_commit: gitCommit, git_commit_diff: gitCommitDiff,
   git_working_copy: gitWorkingCopy, git_file_diff: gitFileDiff, git_branches: ({ repo }: { repo: string }) => branchLists[repo] ?? [],
 }

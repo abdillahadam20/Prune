@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { LoaderCircle, RotateCw } from 'lucide-vue-next'
+import { ChevronRight, LoaderCircle, RotateCw } from 'lucide-vue-next'
 import { computed } from 'vue'
 import type { Level } from '../api'
 import { gigabytes, tr, today } from '../language'
@@ -54,8 +54,13 @@ const active = computed(() => openWork.value.filter((item) => item.category === 
       <i class="absolute -top-1.5 size-[18px] -translate-x-1/2 rounded-full border-[3px] border-white bg-ink" :style="{ left: `clamp(9px, ${state.reading.health.value}%, calc(100% - 9px))` }" />
     </div>
     <section class="mt-10 border-t border-line pt-8">
-      <h2 class="text-[17px] font-semibold">{{ tr('On your disk', 'Isi disk') }}
-        <span class="ml-4 text-[13px] font-normal text-dim">{{ gigabytes(state.reading.usage.diskFree) }} {{ tr('free of', 'kosong dari') }} {{ gigabytes(state.reading.usage.diskTotal) }}</span></h2>
+      <div class="flex items-center gap-4">
+        <h2 class="text-[17px] font-semibold">{{ tr('On your disk', 'Isi disk') }}
+          <span class="ml-4 text-[13px] font-normal text-dim">{{ gigabytes(state.reading.usage.diskFree) }} {{ tr('free of', 'kosong dari') }} {{ gigabytes(state.reading.usage.diskTotal) }}</span></h2>
+        <button class="ml-auto flex items-center gap-1.5 text-[13px] font-semibold text-brand hover:underline" @click="state.section = 'disk'">
+          {{ tr('See what is on it', 'Lihat isinya') }}<ChevronRight :size="13" :stroke-width="2.5" />
+        </button>
+      </div>
       <div class="mt-4 flex h-[30px] gap-[3px]" aria-hidden="true">
         <div class="rounded bg-faint" :style="{ flex: state.reading.usage.diskTotal - state.reading.usage.diskFree }" /><div class="rounded bg-track" :style="{ flex: state.reading.usage.diskFree }" />
       </div>

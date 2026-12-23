@@ -1,6 +1,7 @@
 // No console window behind the app.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod disk;
 mod git;
 
 use prune_core::caches::{self, Places};
@@ -106,8 +107,9 @@ async fn run_plan(worktrees: Vec<PathBuf>, caches: Vec<String>, scanned: State<'
 fn main() {
     tauri::Builder::default()
         .manage(Scanned::default())
+        .manage(disk::Listed::default())
         .invoke_handler(tauri::generate_handler![
-            read_usage, scan_work, scan_clean, run_plan,
+            read_usage, scan_work, scan_clean, run_plan, disk::read_disk_map, disk::read_disk_contents,
             git::git_history, git::git_commit, git::git_commit_diff, git::git_working_copy, git::git_file_diff, git::git_branches,
         ])
         .run(tauri::generate_context!())

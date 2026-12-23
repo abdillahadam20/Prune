@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { GitBranch, GitGraph, House, Trash2 } from 'lucide-vue-next'
+import { GitBranch, GitGraph, Grid2x2, House, Trash2 } from 'lucide-vue-next'
 import { computed } from 'vue'
 import { git, gitRepos, openGit } from '../git'
 import { gigabytes, memory, tr } from '../language'
@@ -13,6 +13,7 @@ const rows = computed(() => [
   { id: 'work' as Section, icon: GitBranch, title: tr('Work', 'Pekerjaan'), detail: state.work ? String(openWork.value.length) : '' },
   { id: 'git' as Section, icon: GitGraph, title: 'Git', detail: '' },
   { id: 'clean' as Section, icon: Trash2, title: tr('Clean', 'Bersihkan'), detail: cleanItems.value.length ? gigabytes(total(cleanItems.value)) : '' },
+  { id: 'disk' as Section, icon: Grid2x2, title: tr('Disk map', 'Jelajah disk'), detail: '' },
 ].filter((row) => row.id !== 'git' || state.section === 'git' || gitRepos.value.length > 0))
 
 const meters = computed(() => {

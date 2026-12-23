@@ -3,6 +3,7 @@ import { onMounted } from 'vue'
 import AppSidebar from './components/AppSidebar.vue'
 import PlanPanel from './components/PlanPanel.vue'
 import CleanScreen from './screens/CleanScreen.vue'
+import DiskScreen from './screens/DiskScreen.vue'
 import GitScreen from './screens/GitScreen.vue'
 import OverviewScreen from './screens/OverviewScreen.vue'
 import WelcomeScreen from './screens/WelcomeScreen.vue'
@@ -24,6 +25,7 @@ onMounted(() => {
       <OverviewScreen v-if="state.section === 'overview'" />
       <WorkScreen v-else-if="state.section === 'work'" />
       <GitScreen v-else-if="state.section === 'git'" />
+      <DiskScreen v-else-if="state.section === 'disk'" />
       <CleanScreen v-else />
     </main>
     <!-- Git has its own columns and needs the room. -->
