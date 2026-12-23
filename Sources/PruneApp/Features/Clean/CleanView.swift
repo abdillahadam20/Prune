@@ -4,22 +4,26 @@ import SwiftUI
 struct CleanView: View {
     @Environment(AppState.self) private var state
     @Environment(\.layout) private var layout
+    @State private var part: Part = .all
+
+    private enum Part: Hashable {
+        case all, finished, developer, apps
+    }
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 32) {
+            VStack(alignment: .leading, spacing: 24) {
                 ScreenHeader(title: title, subtitle: tr("Only things that are safe to delete show up here. Untick anything you want to keep.", "Hanya yang aman dihapus yang muncul di sini. Hapus centang kalau ada yang masih mau kamu simpan."))
-                VStack(alignment: .leading, spacing: 32) {
+                VStack(alignment: .leading, spacing: 24) {
                     if state.storage == nil {
-                        HStack(spacing: 10) {
-                            ProgressView().controlSize(.small)
-                            Text(tr("Measuring sizes…", "Menghitung ukuran…")).foregroundStyle(Theme.dim)
-                        }
+                        measuring
                     } else {
-                        group(tr("Finished tasks", "Pekerjaan yang sudah selesai"), unit: ("task", "pekerjaan"), items: worktrees,
-                              empty: tr("No task is safe to delete yet.", "Belum ada pekerjaan yang aman dihapus."))
-                        group(tr("Temporary files", "File sementara"), unit: ("kind", "jenis"), items: caches, empty: tr("No temporary files can be deleted right now.", "Tidak ada file sementara yang bisa dihapus sekarang."))
-                        note
+                        ToolCards(cards: cards, selection: $part)
+                        if let usage = state.usage {
+                            SplitView { lists } right: { panel(usage) }
+                        } else {
+                            lists
+                        }
                     }
                 }
                 .padding(.horizontal, layout.gutter)
@@ -27,6 +31,9 @@ struct CleanView: View {
             .padding(.bottom, 48)
         }
         .disabled(state.isRunningPlan)
+        .onChange(of: state.cleanItems.map(\.id)) { _, _ in
+            if !isEnabled(part) { part = .all }
+        }
     }
 
     private var title: String {
@@ -34,22 +41,140 @@ struct CleanView: View {
         return bytes == 0 ? tr("All clean", "Sudah bersih") : tr("\(ByteFormat.gigabytes(bytes)) can be freed", "\(ByteFormat.gigabytes(bytes)) bisa dibebaskan")
     }
 
+    private var measuring: some View {
+        HStack(spacing: 10) {
+            ProgressView().controlSize(.small)
+            Text(tr("Measuring sizes…", "Menghitung ukuran…")).foregroundStyle(Theme.dim)
+        }
+    }
+
     private var worktrees: [PlanItem] { state.cleanItems.filter(\.isWorktree) }
     private var caches: [PlanItem] { state.cleanItems.filter(\.isCache) }
+    private var developerCaches: [PlanItem] { caches.filter(isDeveloper) }
+    private var appCaches: [PlanItem] { caches.filter(isAppCache) }
 
-    private func group(_ title: String, unit: (String, String), items: [PlanItem], empty: String) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            GroupHeader(title: title, remark: items.isEmpty ? nil : "\(counted(items.count, unit.0, unit.1)), \(ByteFormat.gigabytes(items.total))")
-            if items.isEmpty {
-                Text(empty).font(.system(size: 14)).foregroundStyle(Theme.dim).padding(.vertical, 16)
-                Rectangle().fill(Theme.line).frame(height: 1)
-            }
-            let largest = items.map(\.bytes).max() ?? 1
-            ForEach(items) { item in
-                CleanRow(item: item, share: Double(item.bytes) / Double(max(largest, 1)))
-                Rectangle().fill(Theme.line).frame(height: 1)
+    private var developerKindNames: String {
+        let found = Set(caches.compactMap(cacheKind))
+        return CacheKind.allCases.filter { $0 != .apps && found.contains($0) }.map(\.name).joined(separator: ", ")
+    }
+
+    private func cacheKind(_ item: PlanItem) -> CacheKind? {
+        if case .cache(let kind) = item.target { return kind }
+        return nil
+    }
+
+    private func isDeveloper(_ item: PlanItem) -> Bool {
+        guard let kind = cacheKind(item) else { return false }
+        return kind != .apps
+    }
+
+    private func isAppCache(_ item: PlanItem) -> Bool { cacheKind(item) == .apps }
+
+    private func isEnabled(_ part: Part) -> Bool {
+        switch part {
+        case .all: !state.cleanItems.isEmpty
+        case .finished: !worktrees.isEmpty
+        case .developer: !developerCaches.isEmpty
+        case .apps: !appCaches.isEmpty
+        }
+    }
+
+    private var cards: [ToolCard<Part>] {
+        [
+            ToolCard(id: .all, symbol: "trash", title: tr("All", "Semua"), note: tr("safe to delete", "aman dihapus"),
+                     value: ByteFormat.gigabytes(state.cleanItems.total), isEnabled: isEnabled(.all)),
+            ToolCard(id: .finished, symbol: "checkmark", title: tr("Finished tasks", "Pekerjaan selesai"),
+                     note: tr("copies of merged work", "salinan yang sudah digabung"),
+                     value: ByteFormat.gigabytes(worktrees.total), isEnabled: isEnabled(.finished)),
+            ToolCard(id: .developer, symbol: "chevron.left.forwardslash.chevron.right", title: tr("Developer caches", "Cache developer"),
+                     note: developerKindNames, value: ByteFormat.gigabytes(developerCaches.total), isEnabled: isEnabled(.developer)),
+            ToolCard(id: .apps, symbol: "macwindow", title: tr("App caches", "Cache app"),
+                     note: "~/Library/Caches", value: ByteFormat.gigabytes(appCaches.total), isEnabled: isEnabled(.apps)),
+        ]
+    }
+
+    private var shownCaches: [PlanItem] {
+        switch part {
+        case .all: caches
+        case .finished: []
+        case .developer: developerCaches
+        case .apps: appCaches
+        }
+    }
+
+    private var shownWorktrees: [PlanItem] {
+        switch part {
+        case .all, .finished: worktrees
+        case .developer, .apps: []
+        }
+    }
+
+    private var lists: some View {
+        VStack(alignment: .leading, spacing: 32) {
+            group(tr("Temporary files", "File sementara"),
+                  remark: tr("apps make them again when needed", "app membuatnya lagi saat butuh"),
+                  items: shownCaches,
+                  empty: tr("No temporary files can be deleted right now.", "Tidak ada file sementara yang bisa dihapus sekarang."))
+            group(tr("Finished tasks", "Pekerjaan selesai"),
+                  remark: shownWorktrees.isEmpty ? nil : "\(counted(shownWorktrees.count, "task", "pekerjaan")), \(ByteFormat.gigabytes(shownWorktrees.total))",
+                  items: shownWorktrees,
+                  empty: tr("No task is safe to delete yet.", "Belum ada pekerjaan yang aman dihapus."))
+            note
+        }
+    }
+
+    @ViewBuilder private func group(_ title: String, remark: String?, items: [PlanItem], empty: String) -> some View {
+        if !items.isEmpty || part == .all {
+            VStack(alignment: .leading, spacing: 0) {
+                GroupHeader(title: title, remark: remark)
+                if items.isEmpty {
+                    Text(empty).font(.system(size: 14)).foregroundStyle(Theme.dim).padding(.vertical, 16)
+                    Rectangle().fill(Theme.line).frame(height: 1)
+                }
+                let largest = items.map(\.bytes).max() ?? 1
+                ForEach(items) { item in
+                    CleanRow(item: item, share: Double(item.bytes) / Double(max(largest, 1)))
+                    Rectangle().fill(Theme.line).frame(height: 1)
+                }
             }
         }
+    }
+
+    private func panel(_ usage: SystemUsage) -> some View {
+        let ticked = state.cleanItems.filter(state.isPlanned)
+        let freeing = ticked.total
+        let freeAfter = usage.diskFree + freeing
+        let usedAfter = max(usage.diskTotal - freeAfter, 0)
+        let bar: [(share: Double, color: Color)] = [
+            (Double(usedAfter), Theme.ink),
+            (Double(freeing), Theme.green),
+            (Double(usage.diskFree), Theme.track),
+        ]
+        let developer = ticked.filter(isDeveloper)
+        let apps = ticked.filter(isAppCache)
+        let tasks = ticked.filter(\.isWorktree)
+        var lines: [SidePanel<EmptyView>.Line] = []
+        if !developer.isEmpty {
+            lines.append(.init(id: tr("Developer caches", "Cache developer"), color: Theme.blue,
+                               value: ByteFormat.gigabytes(developer.total)))
+        }
+        if !apps.isEmpty {
+            lines.append(.init(id: tr("App caches", "Cache app"), color: Theme.amber,
+                               value: ByteFormat.gigabytes(apps.total)))
+        }
+        if !tasks.isEmpty {
+            lines.append(.init(id: tr("Finished tasks", "Pekerjaan selesai"), color: Theme.green,
+                               value: ByteFormat.gigabytes(tasks.total)))
+        }
+        return SidePanel(
+            title: tr("Disk after cleaning", "Disk setelah dibersihkan"),
+            headline: "\(ByteFormat.gigabytes(freeAfter)) \(tr("free", "kosong"))",
+            caption: tr("now \(ByteFormat.gigabytes(usage.diskFree)) of \(ByteFormat.gigabytes(usage.diskTotal))",
+                        "sekarang \(ByteFormat.gigabytes(usage.diskFree)) dari \(ByteFormat.gigabytes(usage.diskTotal))"),
+            bar: bar,
+            lines: lines,
+            note: tr("Your documents, photos, passwords and app settings are not touched.",
+                     "Dokumen, foto, password, dan pengaturan app tidak disentuh."))
     }
 
     private var note: some View {
@@ -74,6 +199,14 @@ private struct CleanRow: View {
     let item: PlanItem
     let share: Double
 
+    private var tint: Color {
+        switch item.target {
+        case .worktree: Theme.green
+        case .cache(let kind): kind == .apps ? Theme.amber : Theme.blue
+        case .app, .uninstall, .task, .folder: Theme.green
+        }
+    }
+
     var body: some View {
         let ticked = state.isPlanned(item)
         Button { state.toggle(item) } label: {
@@ -81,19 +214,21 @@ private struct CleanRow: View {
                 CheckBox(isOn: ticked)
                 switch item.target {
                 case .worktree(let work):
-                    Image(systemName: "checkmark").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.green)
+                    Image(systemName: "checkmark").font(.system(size: 13, weight: .semibold)).foregroundStyle(tint)
                         .frame(width: 32, height: 32)
-                        .background(Theme.green.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+                        .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
                     label(item.name, work.subtitle(short: layout.isCompact))
                     if !layout.isCompact { effect(work.isMergedOnGitHub ? tr("Deletes the copy, keeps the branch", "Salinan dihapus, branch disimpan")
                         : tr("Deletes the copy and its branch", "Salinan dan branch-nya dihapus")).frame(width: 230, alignment: .leading) }
                 case .cache(let kind):
-                    Image(systemName: "folder.fill").font(.system(size: 18)).foregroundStyle(Theme.green).frame(width: 32)
+                    Image(systemName: "folder.fill").font(.system(size: 18)).foregroundStyle(tint)
+                        .frame(width: 32, height: 32)
+                        .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
                     label(item.name, "~/" + kind.path)
                     if !layout.isCompact {
                         effect(tr("Rebuilt automatically", "Dibuat ulang otomatis")).frame(width: 150, alignment: .leading)
                         Capsule().fill(Theme.track)
-                            .overlay(alignment: .leading) { Capsule().fill(Theme.green).frame(width: max(70 * share, 2)) }
+                            .overlay(alignment: .leading) { Capsule().fill(tint).frame(width: max(70 * share, 2)) }
                             .frame(width: 70, height: 6)
                     }
                 case .app, .uninstall, .task, .folder:
