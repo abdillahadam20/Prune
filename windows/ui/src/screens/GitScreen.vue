@@ -1,12 +1,15 @@
 <script setup lang="ts">
-import { ChevronDown, GitBranch } from 'lucide-vue-next'
-import { computed, ref, useTemplateRef, watch } from 'vue'
+import { ChevronDown } from 'lucide-vue-next'
+import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
+import BranchMenu from '../components/git/BranchMenu.vue'
 import ChangesList from '../components/git/ChangesList.vue'
 import ChangedFilePane from '../components/git/ChangedFilePane.vue'
 import CommitDetail from '../components/git/CommitDetail.vue'
+import GitNotice from '../components/git/GitNotice.vue'
 import HistoryList from '../components/git/HistoryList.vue'
 import ProjectPicker from '../components/git/ProjectPicker.vue'
-import { closeGit, git, gitRepos, openGit, openTab } from '../git'
+import SyncBar from '../components/git/SyncBar.vue'
+import { closeGit, git, gitRepos, openGit, openTab, readCopy } from '../git'
 import { counted, tr } from '../language'
 import { folderName } from '../wording'
 
@@ -20,23 +23,29 @@ watch(gitRepos, (repos) => {
   if (!git.repo && first) openGit(first)
 }, { immediate: true })
 
+/** Files change in the editor meanwhile. */
+let timer = 0
+async function keepReading() {
+  if (document.visibilityState === 'visible') await readCopy()
+  // Still on this screen after the wait?
+  if (timer !== -1) timer = window.setTimeout(keepReading, 4000)
+}
+function lookAgain() {
+  git.looks++
+  void readCopy()
+}
+onMounted(() => {
+  if (git.folder) lookAgain()
+  timer = window.setTimeout(keepReading, 4000)
+  window.addEventListener('focus', lookAgain)
+})
+onUnmounted(() => {
+  window.clearTimeout(timer)
+  timer = -1
+  window.removeEventListener('focus', lookAgain)
+})
+
 const name = computed(() => (git.repo ? folderName(git.repo) : 'Git'))
-const branch = computed(() => {
-  if (!git.copy) return '…'
-  return git.copy.branch ?? tr('Not on any branch', 'Tidak di branch mana pun')
-})
-
-/** How the folder compares with the server, without asking it. */
-const status = computed(() => {
-  const copy = git.copy
-  if (!copy) return ''
-  if (copy.remote === null) return tr('Only on this PC, no server is set up.', 'Hanya di PC ini, belum terhubung ke server.')
-  if (copy.ahead > 0 && copy.behind > 0) return tr(`${copy.ahead} to push, ${copy.behind} to get`, `${copy.ahead} belum di-push, ${copy.behind} belum diambil`)
-  if (copy.ahead > 0) return counted(copy.ahead, 'commit', 'commit') + tr(' not pushed', ' belum di-push')
-  if (copy.behind > 0) return counted(copy.behind, 'new commit', 'commit baru') + tr(' on the server', ' di server')
-  return copy.isPublished ? tr('Everything is pushed', 'Semua sudah di-push') : tr('Not on the server yet', 'Belum ada di server')
-})
-
 const changes = computed(() => git.copy?.files.length ?? 0)
 const chosenFile = computed(() => git.copy?.files.find((file) => file.path === git.file) ?? null)
 
@@ -71,8 +80,9 @@ function close() {
           </button>
           <ProjectPicker v-if="isPicking" @pick="pick" @close="close" />
         </div>
-        <p class="mt-1.5 flex items-center gap-1.5 text-[14.5px] text-dim"><GitBranch :size="12" :stroke-width="2.5" class="shrink-0" /><span class="truncate">{{ branch }}</span></p>
-        <p v-if="status" class="mt-1.5 text-[13px] text-dim">{{ status }}</p>
+        <BranchMenu class="mt-1.5" />
+        <SyncBar />
+        <GitNotice />
         <div role="tablist" class="mt-3.5 flex gap-[22px] border-b border-line">
           <button v-for="tab in tabs" :key="tab.id" type="button" role="tab" :aria-selected="git.tab === tab.id"
             :aria-label="tab.count > 0 ? tab.title + ', ' + counted(tab.count, 'file', 'file') : tab.title"

@@ -48,7 +48,14 @@ export interface GitFile { path: string; kind: ChangedKind; mayHoldSecrets: bool
 export interface GitCopy {
   branch: string | null; head: string; files: GitFile[]
   author: string | null; remote: string | null; isPublished: boolean; ahead: number; behind: number
+  /** A merge or rebase was started and not finished. */
+  isUnfinished: boolean; mainBranch: string | null; canRequest: boolean
 }
+export interface SignIn { service: 'gitHub' | 'gitLab' | 'other'; need: 'account' | 'trustServer'; host: string; usesSsh: boolean }
+export type GitOutcome =
+  | { kind: 'done' | 'changedMeanwhile' | 'serverIsAhead' | 'diverged' | 'wouldLoseCommits' | 'offline' | 'timedOut' }
+  | { kind: 'notSignedIn'; signIn: SignIn }
+  | { kind: 'failed'; words: string }
 export interface GitBranch { name: string; remote: string | null; folder: string | null; date: number }
 
 /** In a browser there is no core to ask, so the screens show made-up data. Never in the app itself. */
@@ -73,3 +80,14 @@ export const gitCommitDiff = (repo: string, hash: string, file: string) => ask<D
 export const gitWorkingCopy = (repo: string) => ask<GitCopy>('git_working_copy', { repo })
 export const gitFileDiff = (repo: string, path: string) => ask<DiffLine[] | null>('git_file_diff', { repo, path })
 export const gitBranches = (repo: string) => ask<GitBranch[]>('git_branches', { repo })
+
+/** What the screen showed when the button was pressed. The core does nothing when the project moved on since. */
+const seen = ({ branch, head, remote }: GitCopy) => ({ branch, head, remote })
+export const gitCommitFiles = (folder: string, copy: GitCopy, files: string[], summary: string, body: string) =>
+  ask<GitOutcome>('git_commit_files', { folder, seen: seen(copy), files, summary, body })
+/** Only after the question that names the server and the branch. */
+export const gitPush = (folder: string, copy: GitCopy) => ask<GitOutcome>('git_push', { folder, seen: seen(copy) })
+export const gitUpdate = (folder: string, copy: GitCopy) => ask<GitOutcome>('git_update', { folder, seen: seen(copy) })
+export const gitSwitch = (folder: string, copy: GitCopy, branch: string) => ask<GitOutcome>('git_switch', { folder, seen: seen(copy), branch })
+export const gitCreateBranch = (folder: string, copy: GitCopy, text: string) => ask<GitOutcome>('git_create_branch', { folder, seen: seen(copy), text })
+export const gitOpenRequest = (folder: string) => ask<null>('git_open_request', { folder })

@@ -23,6 +23,10 @@ const locale = () => (language.value === 'id' ? 'id-ID' : 'en-US')
 const number = (value: number, digits = 1) =>
   value.toLocaleString(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits })
 
+/** Upper and lower case, and both slashes, mean the same folder on Windows. */
+export const sameFolder = (a: string | null | undefined, b: string | null | undefined) =>
+  !!a && !!b && a.replaceAll('\\', '/').toLowerCase() === b.replaceAll('\\', '/').toLowerCase()
+
 export function gigabytes(bytes: number) {
   if (bytes === 0) return '0 GB'
   // Below 0.1 GB the decimal would round to a misleading "0.0 GB".

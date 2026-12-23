@@ -1,7 +1,10 @@
 import { computed, reactive } from 'vue'
-import { gitCommit, gitHistory, gitWorkingCopy, type CommitDetails, type GitCommit, type GitCopy, type GraphRow } from './api'
-import { ago, counted, tr } from './language'
-import { state } from './state'
+import {
+  gitBranches, gitCommit, gitCommitFiles, gitCreateBranch, gitHistory, gitPush, gitSwitch, gitUpdate, gitWorkingCopy,
+  type CommitDetails, type GitBranch, type GitCommit, type GitCopy, type GitFile, type GitOutcome, type GraphRow, type SignIn,
+} from './api'
+import { ago, counted, sameFolder, tr } from './language'
+import { rescan, state } from './state'
 import { folderName } from './wording'
 
 /** One page of the history, as the Mac loads it at once. */
@@ -13,11 +16,16 @@ export const MOST_LANES = 8
 
 const noLanes: GraphRow = { lane: 0, incoming: [], passing: [], outgoing: [] }
 
+export type GitTask = 'commit' | 'push' | 'update' | 'branch'
+export type Notice = { kind: 'done'; text: string } | { kind: 'signIn'; signIn: SignIn } | { kind: 'problem'; text: string; details?: string }
+
 export interface HistoryRow { commit: GitCommit; graph: GraphRow }
 
 export const git = reactive({
   /** The project on screen. Everything else here belongs to it. */
   repo: null as string | null,
+  /** The project's own folder or one of its tasks. */
+  folder: null as string | null,
   tab: 'changes' as 'changes' | 'history',
   copy: null as GitCopy | null,
   isUnreadable: false,
@@ -32,6 +40,16 @@ export const git = reactive({
   details: null as CommitDetails | null,
   isLoadingDetails: false,
   detailsFailed: false,
+  /** What the folder can be switched to. Empty when git cannot say. */
+  branches: [] as GitBranch[],
+  running: null as GitTask | null,
+  notice: null as Notice | null,
+  /** Files the user flipped away from how they start. */
+  flipped: new Set<string>(),
+  /** Half-written messages, by folder, so they survive a look at another one. */
+  drafts: {} as Record<string, { summary: string; body: string }>,
+  /** Goes up when an open file has to be drawn again. */
+  looks: 0,
 })
 
 /** A slow answer must not land on a project the user has left. */
@@ -40,19 +58,24 @@ let historyAsk = 0
 let detailsAsk = 0
 
 export async function readCopy() {
-  const repo = git.repo
-  if (!repo) return
+  const folder = git.folder
+  if (!folder || git.running) return
   const ask = ++copyAsk
   git.isLoadingCopy = true
+  const isOld = () => ask !== copyAsk || folder !== git.folder
   try {
-    const copy = await gitWorkingCopy(repo)
-    if (ask !== copyAsk || repo !== git.repo) return
+    const [copy, branches] = await Promise.all([gitWorkingCopy(folder), gitBranches(folder).catch(() => [])])
+    if (isOld()) return
+    const old = git.copy
     git.copy = copy
+    git.branches = branches
     git.isUnreadable = false
     if (!copy.files.some((file) => file.path === git.file)) git.file = copy.files[0]?.path ?? null
+    if (old && (old.head !== copy.head || old.ahead !== copy.ahead || old.behind !== copy.behind)) void readHistory()
   } catch {
-    if (ask !== copyAsk || repo !== git.repo) return
+    if (isOld()) return
     git.copy = null
+    git.branches = []
     git.isUnreadable = true
     git.file = null
   } finally {
@@ -122,6 +145,10 @@ export function openTab(tab: 'changes' | 'history') {
 /** Away from every project: the lists have nothing to show. */
 export function closeGit() {
   git.repo = null
+  git.folder = null
+  git.branches = []
+  git.notice = null
+  git.flipped.clear()
   git.copy = null
   git.file = null
   git.rows = []
@@ -130,24 +157,122 @@ export function closeGit() {
   git.details = null
 }
 
-/** Both lists belong to one project, so the old ones go at once. */
-export function openGit(repo: string) {
+/** A project's own folder, or one of its tasks. The history belongs to the project, the rest to the folder. */
+export function openGit(repo: string, folder = repo) {
   if (repo !== git.repo) {
     git.repo = repo
-    git.copy = null
-    git.file = null
     git.rows = []
     git.hasMore = false
     git.limit = PAGE
     git.commit = null
     git.details = null
-    git.isUnreadable = false
     git.historyFailed = false
     git.detailsFailed = false
+  }
+  if (folder !== git.folder) {
+    git.folder = folder
+    git.copy = null
+    git.branches = []
+    git.file = null
+    git.isUnreadable = false
+    git.notice = null
+    git.flipped.clear()
   }
   void readCopy()
   void readHistory()
 }
+
+/** Files that may hold passwords start unticked. */
+export const isTicked = (file: GitFile) => git.flipped.has(file.path) === file.mayHoldSecrets
+export const ticked = computed(() => git.copy?.files.filter(isTicked) ?? [])
+
+export function toggleFile(file: GitFile) {
+  if (!git.flipped.delete(file.path)) git.flipped.add(file.path)
+}
+
+/** Ticks everything harmless, or nothing when all of that is ticked already. */
+export function toggleAllFiles() {
+  const files = git.copy?.files.filter((file) => !file.mayHoldSecrets) ?? []
+  const all = files.every(isTicked)
+  for (const file of files) if (all) git.flipped.add(file.path); else git.flipped.delete(file.path)
+}
+
+export const draft = computed(() => (git.folder ? (git.drafts[git.folder] ??= { summary: '', body: '' }) : { summary: '', body: '' }))
+
+/** The task that lives in the open folder, or the project itself. */
+export const openItem = computed(() => state.work?.items.find((item) => sameFolder(item.worktree.path, git.folder)))
+
+function noticeFor(outcome: GitOutcome, done: string): Notice {
+  switch (outcome.kind) {
+    case 'done': return { kind: 'done', text: done }
+    case 'notSignedIn': return { kind: 'signIn', signIn: outcome.signIn }
+    case 'changedMeanwhile': return { kind: 'problem', text: tr('The project changed in the meantime, so nothing was done. Look again and retry.', 'Proyeknya berubah di tengah jalan, jadi tidak ada yang dilakukan. Cek lagi lalu ulangi.') }
+    case 'serverIsAhead': return { kind: 'problem', text: tr('Someone pushed to this branch before you. Get updates first, then push again.', 'Ada yang push ke branch ini lebih dulu. Ambil pembaruan dulu, lalu push lagi.') }
+    case 'diverged': return { kind: 'problem', text: tr('You and the server both have new commits. Join them in your git app, then come back.', 'Kamu dan server sama-sama punya commit baru. Gabungkan dulu di aplikasi git kamu, lalu kembali ke sini.') }
+    case 'wouldLoseCommits': return { kind: 'problem', text: tr('This folder has commits that are on no branch. Create a branch first to keep them.', 'Folder ini punya commit yang belum ada di branch mana pun. Buat branch dulu supaya tidak hilang.') }
+    case 'offline': return { kind: 'problem', text: tr('No connection to the server. Check your internet, then try again.', 'Tidak ada koneksi ke server. Cek internet kamu, lalu coba lagi.') }
+    case 'timedOut': return { kind: 'problem', text: tr('Git took too long and was stopped. Look at the project before you try again.', 'Git terlalu lama dan dihentikan. Cek proyeknya dulu sebelum mencoba lagi.') }
+    case 'failed': return { kind: 'problem', text: tr('Git could not do this:', 'Git tidak bisa melakukannya:'), details: outcome.words.slice(-1500) }
+  }
+}
+
+async function run(task: GitTask, done: () => string, action: (folder: string, copy: GitCopy) => Promise<GitOutcome>) {
+  const { folder, copy } = git
+  if (git.running || !folder || !copy) return false
+  git.running = task
+  git.notice = null
+  // A read that is still on its way saw the project as it was before.
+  copyAsk++
+  git.isLoadingCopy = false
+  const outcome = await action(folder, copy).catch((error): GitOutcome => ({ kind: 'failed', words: String(error) }))
+  git.running = null
+  await readCopy()
+  void readHistory()
+  git.looks++
+  // The answer belongs to the folder it was asked for.
+  if (folder === git.folder) git.notice = noticeFor(outcome, done())
+  if (outcome.kind === 'done' && task !== 'update') void rescan()
+  return outcome.kind === 'done'
+}
+
+const onlyHere = () => tr(' It is only on this PC until you push.', ' Baru ada di PC ini sampai kamu push.')
+
+export async function commitTicked() {
+  const folder = git.folder
+  const branch = git.copy?.branch
+  const { summary, body } = draft.value
+  const files = ticked.value.map((file) => file.path)
+  const isDone = await run('commit', () => tr(`Committed to ${branch}.`, `Sudah di-commit ke ${branch}.`) + onlyHere(), (folder, copy) => gitCommitFiles(folder, copy, files, summary, body))
+  if (!isDone || !folder) return
+  delete git.drafts[folder]
+  if (folder === git.folder) git.flipped.clear()
+}
+
+export function push() {
+  const target = `${git.copy?.remote}/${git.copy?.branch}`
+  return run('push', () => tr(`Pushed to ${target}.`, `Sudah di-push ke ${target}.`), gitPush)
+}
+
+export const update = () => run('update', () => tr('Up to date with the server.', 'Sudah sama dengan yang ada di server.'), gitUpdate)
+
+export function switchTo(branch: string) {
+  const hasWork = !!git.copy?.files.length
+  return run('branch', () => tr(`Switched to ${branch}.`, `Sudah pindah ke ${branch}.`)
+    + (hasWork ? tr(' Your uncommitted changes came along.', ' Perubahan yang belum di-commit ikut pindah.') : ''), (folder, copy) => gitSwitch(folder, copy, branch))
+}
+
+export function createBranch(text: string) {
+  if (!branchName(text)) {
+    git.notice = { kind: 'problem', text: tr('Give the branch a name with letters or numbers.', 'Beri nama branch dengan huruf atau angka.') }
+    return
+  }
+  // The core has the last word on the name, so it is read back from the project.
+  return run('branch', () => tr(`Created ${git.copy?.branch} and switched to it.`, `Branch ${git.copy?.branch} dibuat dan sedang dipakai.`) + onlyHere(), (folder, copy) => gitCreateBranch(folder, copy, text))
+}
+
+/** To show what the core will make of it: "Fix the total" becomes "fix-the-total". */
+export const branchName = (text: string) => text.trim().toLowerCase().replace(/\s+/g, '-').replace(/[^\p{L}\p{N}\-_./]/gu, '')
+  .replace(/-+/g, '-').replace(/\/+/g, '/').replace(/\.+/g, '.').replace(/^[-./]+|[-./]+$/g, '')
 
 /** Projects, the one with the newest commit first, as the sidebar and the picker list them. */
 export const gitRepos = computed(() => {

@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod git;
+mod git_write;
 
 use prune_core::caches::{self, Places};
 use prune_core::cleaner::{self, Outcome};
@@ -109,6 +110,8 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             read_usage, scan_work, scan_clean, run_plan,
             git::git_history, git::git_commit, git::git_commit_diff, git::git_working_copy, git::git_file_diff, git::git_branches,
+            git_write::git_commit_files, git_write::git_push, git_write::git_update, git_write::git_switch, git_write::git_create_branch,
+            git_write::git_open_request,
         ])
         .run(tauri::generate_context!())
         .expect("Prune could not start");

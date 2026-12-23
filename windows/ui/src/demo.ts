@@ -1,5 +1,5 @@
 import type {
-  Category, Cleanable, CommitDetails, CommitFile, DiffLine, GitBranch, GitCommit, GitCopy, GitHistory, GitRef, GraphRow, Ran,
+  Category, Cleanable, CommitDetails, CommitFile, DiffLine, GitBranch, GitCommit, GitCopy, GitHistory, GitOutcome, GitRef, GraphRow, Ran,
   Reading, State, Work, WorkItem,
 } from './api'
 
@@ -145,6 +145,7 @@ const bodies: Record<string, string> = {
 const copies: Record<string, GitCopy> = {
   [shop]: {
     branch: 'main', head: hash(1), ahead: 2, behind: 0, remote: 'origin', isPublished: true, author: 'Dina Putri <dina@example.com>',
+    isUnfinished: false, mainBranch: 'main', canRequest: true,
     files: [
       { path: 'src/checkout/Basket.svelte', kind: 'changed', mayHoldSecrets: false },
       { path: 'src/checkout/Coupon.svelte', kind: 'added', mayHoldSecrets: false },
@@ -154,6 +155,7 @@ const copies: Record<string, GitCopy> = {
   },
   [blog]: {
     branch: 'main', head: hash(1), ahead: 0, behind: 0, remote: null, isPublished: false, author: 'Dina Putri <dina@example.com>', files: [],
+    isUnfinished: false, mainBranch: 'main', canRequest: false,
   },
 }
 
@@ -211,8 +213,20 @@ const gitCommitDiff = ({ repo, hash: wanted, file }: { repo: string; hash: strin
   return diffOf(changed)
 }
 
+const copyOf = (folder: string) => copies[folder] ??= {
+  branch: branchLists[shop]?.find((branch) => branch.folder === folder)?.name ?? 'feat/dark-mode', head: hash(3), ahead: 1, behind: 0, remote: 'origin', isPublished: false,
+  author: 'Dina Putri <dina@example.com>', files: [], isUnfinished: false, mainBranch: 'main', canRequest: true,
+}
+
+/** Changes nothing but the made-up project on screen. */
+const gitDone = (change: (copy: GitCopy, input: { files: string[]; branch: string; text: string }) => void) =>
+  (input: { folder: string; files: string[]; branch: string; text: string }): GitOutcome => {
+    change(copyOf(input.folder), input)
+    return { kind: 'done' }
+  }
+
 const gitWorkingCopy = ({ repo }: { repo: string }): GitCopy => {
-  const copy = copies[repo]
+  const copy = structuredClone(copyOf(repo))
   if (!copy) throw new Error('git cannot read this folder')
   return copy
 }
@@ -228,5 +242,9 @@ const gitFileDiff = ({ repo, path }: { repo: string; path: string }): DiffLine[]
 export const answers: Record<string, unknown> = {
   read_usage: usage, scan_work: work, scan_clean: clean, run_plan: run,
   git_history: gitHistory, git_commit: gitCommit, git_commit_diff: gitCommitDiff,
+  git_commit_files: gitDone((copy, { files }) => { copy.files = copy.files.filter((file) => !files.includes(file.path)); copy.ahead++ }),
+  git_push: gitDone((copy) => { copy.ahead = 0; copy.isPublished = true }), git_update: gitDone((copy) => { copy.behind = 0 }),
+  git_switch: gitDone((copy, { branch }) => { copy.branch = branch }), git_create_branch: gitDone((copy, { text }) => { copy.branch = text.trim().toLowerCase().replaceAll(' ', '-').replace(/[^a-z0-9/-]/g, '') }),
+  git_open_request: null,
   git_working_copy: gitWorkingCopy, git_file_diff: gitFileDiff, git_branches: ({ repo }: { repo: string }) => branchLists[repo] ?? [],
 }

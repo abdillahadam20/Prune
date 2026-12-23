@@ -36,6 +36,9 @@ pub struct Folder {
     is_published: bool,
     ahead: usize,
     behind: usize,
+    is_unfinished: bool,
+    main_branch: Option<String>,
+    can_request: bool,
 }
 
 #[derive(Serialize)]
@@ -57,12 +60,15 @@ impl Folder {
             is_published: copy.is_published,
             ahead: copy.ahead,
             behind: copy.behind,
+            is_unfinished: copy.is_unfinished,
+            main_branch: copy.main_branch,
+            can_request: copy.request_page.is_some(),
         }
     }
 }
 
 /// A folder may be read only when the last scan found it, as a project or as one of its worktrees.
-fn accepted(scanned: &Scanned, repo: &Path) -> Result<PathBuf, String> {
+pub fn accepted(scanned: &Scanned, repo: &Path) -> Result<PathBuf, String> {
     let scan = scanned.0.lock().map_err(|error| error.to_string())?;
     let key = paths::key(repo);
     let known = scan.repos.iter().any(|known| paths::key(known) == key)
@@ -78,13 +84,17 @@ fn is_hash(hash: &str) -> bool {
     matches!(hash.len(), 40 | 64) && hash.chars().all(|character| character.is_ascii_hexdigit())
 }
 
+pub async fn background<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Result<T, String> {
+    spawn_blocking(work).await.map_err(|error| error.to_string())
+}
+
 fn no_git() -> String { "git cannot read this project".into() }
 
 #[tauri::command]
 pub async fn git_history(scanned: State<'_, Scanned>, repo: PathBuf, limit: Option<usize>) -> Result<History, String> {
     let repo = accepted(&scanned, &repo)?;
     let limit = limit.unwrap_or(PAGE).clamp(1, MOST);
-    let mut commits = spawn_blocking(move || history::commits(&repo, limit + 1)).await.map_err(|error| error.to_string())?
+    let mut commits = background(move || history::commits(&repo, limit + 1)).await?
         .ok_or_else(no_git)?;
     let has_more = commits.len() > limit;
     commits.truncate(limit);
@@ -98,7 +108,7 @@ pub async fn git_commit(scanned: State<'_, Scanned>, repo: PathBuf, hash: String
     if !is_hash(&hash) {
         return Err("that is not a commit number".into());
     }
-    spawn_blocking(move || history::details(&hash, &repo)).await.map_err(|error| error.to_string())?
+    background(move || history::details(&hash, &repo)).await?
         .ok_or_else(|| "git cannot read this commit".into())
 }
 
@@ -109,7 +119,7 @@ pub async fn git_commit_diff(scanned: State<'_, Scanned>, repo: PathBuf, hash: S
     if !is_hash(&hash) {
         return Err("that is not a commit number".into());
     }
-    spawn_blocking(move || {
+    background(move || {
         let details = history::details(&hash, &repo).ok_or("git cannot read this commit")?;
         let changed = details.files.iter().find(|changed| changed.path == file).ok_or("that file is not in this commit")?;
         // A binary file counts as nothing, and git then prints "Binary files differ".
@@ -117,13 +127,13 @@ pub async fn git_commit_diff(scanned: State<'_, Scanned>, repo: PathBuf, hash: S
             return Ok(None);
         }
         Ok(history::diff(changed, &hash, &repo))
-    }).await.map_err(|error| error.to_string())?
+    }).await?
 }
 
 #[tauri::command]
 pub async fn git_working_copy(scanned: State<'_, Scanned>, repo: PathBuf) -> Result<Folder, String> {
     let repo = accepted(&scanned, &repo)?;
-    spawn_blocking(move || working_copy::read(&repo).map(Folder::of)).await.map_err(|error| error.to_string())?
+    background(move || working_copy::read(&repo).map(Folder::of)).await?
         .ok_or_else(|| "git cannot read this folder".into())
 }
 
@@ -131,18 +141,18 @@ pub async fn git_working_copy(scanned: State<'_, Scanned>, repo: PathBuf) -> Res
 #[tauri::command]
 pub async fn git_file_diff(scanned: State<'_, Scanned>, repo: PathBuf, path: String) -> Result<Option<Vec<DiffLine>>, String> {
     let repo = accepted(&scanned, &repo)?;
-    spawn_blocking(move || {
+    background(move || {
         // Read again, so only a file git lists now is opened.
         let copy = working_copy::read(&repo).ok_or("git cannot read this folder")?;
         let file = copy.files.iter().find(|file| file.path == path).ok_or("that file has not changed")?;
         Ok(working_copy::diff(file, &repo))
-    }).await.map_err(|error| error.to_string())?
+    }).await?
 }
 
 #[tauri::command]
 pub async fn git_branches(scanned: State<'_, Scanned>, repo: PathBuf) -> Result<Vec<branches::Branch>, String> {
     let repo = accepted(&scanned, &repo)?;
-    spawn_blocking(move || branches::branches(&repo)).await.map_err(|error| error.to_string())?
+    background(move || branches::branches(&repo)).await?
         .ok_or_else(no_git)
 }
 
