@@ -20,4 +20,5 @@ design/figcraft/import.json
 site/node_modules/
 site/.nuxt/
 site/.output/
+site/dist
 site/.data/

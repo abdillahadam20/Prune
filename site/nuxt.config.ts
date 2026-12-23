@@ -1,5 +1,9 @@
 import tailwindcss from '@tailwindcss/vite'
 
+// The static host's folder, read before the app is built so prerendering follows it.
+const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env
+const baseURL = env?.NUXT_APP_BASE_URL || '/'
+
 export default defineNuxtConfig({
   compatibilityDate: '2025-08-01',
   telemetry: false,
@@ -7,7 +11,8 @@ export default defineNuxtConfig({
   modules: ['@nuxtjs/i18n', 'shadcn-nuxt'],
 
   css: ['~/assets/css/tailwind.css'],
-  vite: { plugins: [tailwindcss()] },
+  vite: { plugins: [tailwindcss()], ssr: { noExternal: ['reka-ui', '@lucide/vue', '@vueuse/core'] } },
+  build: { transpile: ['reka-ui', '@lucide/vue', '@vueuse/core'] },
   shadcn: { prefix: '', componentDir: '@/components/ui' },
 
   runtimeConfig: {
@@ -19,7 +24,7 @@ export default defineNuxtConfig({
 
   app: {
     // '/' on our own domain, '/Prune/' on a github.io address. Override with NUXT_APP_BASE_URL.
-    baseURL: '/',
+    baseURL,
     head: {
       charset: 'utf-8',
       viewport: 'width=device-width, initial-scale=1',
@@ -42,7 +47,7 @@ export default defineNuxtConfig({
       crawlLinks: true,
       failOnError: true,
       // The guide arrives in the next step; until then, its links are skipped.
-      ignore: ['^/guide'],
+      ignore: [/\/guide(?:\/|$)/],
     },
   },
 })

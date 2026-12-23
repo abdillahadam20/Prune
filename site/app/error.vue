@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import type { NuxtError } from '#app'
+import { Button } from '@/components/ui/button'
 
 const props = defineProps<{ error: NuxtError }>()
 const { t } = useI18n()
+const localePath = useLocalePath()
 
 usePageSeo({
   title: t('error.title'),
@@ -13,13 +15,13 @@ usePageSeo({
 
 <template>
   <NuxtLayout>
-    <section class="wrap gone">
-      <h1 class="big">{{ t('error.title') }}</h1>
-      <p class="sub">{{ t('error.description') }}</p>
-      <div class="actions">
-        <button class="pill large" type="button" @click="clearError({ redirect: '/' })">{{ t('error.back') }}</button>
+    <section class="wrap pt-[170px] pb-[180px] text-center">
+      <h1 class="text-[clamp(36px,5vw,64px)]">{{ t('error.title') }}</h1>
+      <p class="mx-auto mt-5 mb-2 max-w-[33em] text-[clamp(18px,1.7vw,21px)] text-muted-foreground">{{ t('error.description') }}</p>
+      <div class="mt-[34px] flex flex-wrap justify-center gap-3">
+        <Button type="button" size="pill-lg" @click="clearError({ redirect: localePath('/') })">{{ t('error.back') }}</Button>
       </div>
-      <p class="small">{{ props.error.statusCode }}</p>
+      <p class="mt-[18px] text-[14.5px] text-muted-foreground">{{ props.error.statusCode }}</p>
     </section>
   </NuxtLayout>
 </template>

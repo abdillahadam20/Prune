@@ -1,0 +1,38 @@
+<script setup lang="ts">
+import { Button } from '@/components/ui/button'
+
+const { t } = useI18n()
+const localePath = useLocalePath()
+
+const icon = useAsset('/img/prune-icon.svg')
+const guide = computed(() => localePath('/guide'))
+const download = computed(() => ({ path: localePath('/'), hash: '#download' }))
+</script>
+
+<template>
+  <section class="bg-dots -mt-[72px] pt-[142px] pb-[72px] text-center">
+    <div class="wrap">
+      <img
+        :src="icon"
+        alt=""
+        width="108"
+        height="108"
+        class="mx-auto mb-[18px] w-[108px] drop-shadow-[0_10px_14px_color-mix(in_srgb,var(--foreground)_20%,transparent)]"
+      >
+      <h1 class="text-[clamp(44px,7vw,92px)]">{{ t('hero.line1') }}<br>{{ t('hero.line2') }}</h1>
+      <p class="mx-auto mt-5 max-w-[33em] text-[clamp(18px,1.7vw,21px)] text-balance text-muted-foreground">{{ t('hero.sub') }}</p>
+      <div class="mt-[34px] flex flex-wrap justify-center gap-3">
+        <Button as-child size="pill-lg">
+          <NuxtLink class="text-primary-foreground no-underline" :to="download">{{ t('hero.download') }}</NuxtLink>
+        </Button>
+        <Button as-child variant="secondary" size="pill-lg">
+          <NuxtLink class="no-underline" :to="guide">{{ t('hero.guide') }}</NuxtLink>
+        </Button>
+      </div>
+      <p class="mt-[18px] text-[14.5px] text-muted-foreground">{{ t('hero.small') }}</p>
+    </div>
+
+    <HeroDemo />
+    <p class="mt-[18px] text-[14.5px] text-muted-foreground">{{ t('demo.hint') }}</p>
+  </section>
+</template>

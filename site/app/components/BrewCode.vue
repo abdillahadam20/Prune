@@ -31,9 +31,13 @@ onBeforeUnmount(() => clearTimeout(timer))
 </script>
 
 <template>
-  <div class="code">
-    <pre><code ref="code">{{ commands }}</code></pre>
-    <button type="button" class="copy" @click="copy">
+  <div class="relative rounded-[14px] bg-night text-white">
+    <pre class="m-0 bg-none py-5 pr-24 pl-5 font-mono text-[14px] leading-[1.7] whitespace-pre-wrap break-words text-inherit"><code ref="code" class="bg-none p-0 font-[inherit] text-inherit">{{ commands }}</code></pre>
+    <button
+      type="button"
+      class="absolute top-3 right-3 min-h-[34px] rounded-[9px] border-0 bg-code-button px-3 text-[13.5px] font-semibold text-white hover:bg-code-button-hover"
+      @click="copy"
+    >
       {{ message === 'copied' ? t('install.brew.copied') : message === 'blocked' ? t('install.brew.copyBlocked') : t('install.brew.copy') }}
     </button>
   </div>

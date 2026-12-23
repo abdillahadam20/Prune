@@ -1,23 +1,16 @@
 <script setup lang="ts">
 // The screens tab strip: one picture and one line of text per screen.
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+
 const { t } = useI18n()
 
 const screens = ['overview', 'work', 'clean', 'optimize', 'uninstall'] as const
 type Screen = (typeof screens)[number]
 
 const active = ref<Screen>('overview')
-const buttons = ref<Array<HTMLButtonElement | null>>([])
 const images = Object.fromEntries(screens.map(name => [name, useAsset(`/img/screen-${name}.webp`)])) as Record<Screen, string>
 
 const label = (name: Screen) => t(`screens.tabs.${name}.label`)
-
-function move(event: KeyboardEvent, i: number) {
-  const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
-  if (!step) return
-  const next = (i + step + screens.length) % screens.length
-  buttons.value[next]?.focus()
-  active.value = screens[next] as Screen
-}
 
 onMounted(() => {
   screens.forEach(name => { new Image().src = images[name] })
@@ -25,27 +18,23 @@ onMounted(() => {
 </script>
 
 <template>
-  <section class="stage center">
-    <h2 class="big">{{ t('screens.title') }}</h2>
-    <div class="tabs" role="tablist" :aria-label="t('screens.tablist')">
-      <button
-        v-for="(name, i) in screens"
-        :key="name"
-        :ref="el => { buttons[i] = el as HTMLButtonElement | null }"
-        type="button"
-        role="tab"
-        aria-controls="screen"
-        :aria-selected="active === name"
-        :tabindex="active === name ? 0 : -1"
-        @click="active = name"
-        @keydown="move($event, i)"
-      >{{ label(name) }}</button>
-    </div>
-    <div id="screen" role="tabpanel">
-      <p id="screentext" class="sub">{{ t(`screens.tabs.${active}.text`) }}</p>
-      <div class="window">
-        <img id="shot" :src="images[active]" width="2240" height="863" :alt="t('screens.tabAlt', { tab: label(active) })">
-      </div>
-    </div>
+  <section class="mx-auto max-w-[1344px] overflow-hidden rounded-[32px] bg-night bg-dots-night px-gutter pt-[84px] text-center text-white max-sm:rounded-3xl max-sm:pt-[60px]">
+    <h2 class="text-[clamp(36px,5vw,64px)]">{{ t('screens.title') }}</h2>
+    <Tabs v-model="active" :aria-label="t('screens.tablist')" class="mt-9 gap-0">
+      <TabsList class="flex h-auto w-full flex-wrap justify-center gap-1.5 bg-transparent p-0">
+        <TabsTrigger
+          v-for="name in screens"
+          :key="name"
+          :value="name"
+          class="h-auto min-h-11 flex-none rounded-[22px] border-0 bg-night-soft px-5 text-[17px] font-[550] text-white transition-none hover:bg-night-hover data-[state=active]:bg-white! data-[state=active]:text-night! data-[state=active]:shadow-none max-sm:px-[15px] max-sm:text-[15px]"
+        >{{ label(name) }}</TabsTrigger>
+      </TabsList>
+      <TabsContent v-for="name in screens" :key="name" :value="name">
+        <p class="mx-auto mt-5 min-h-[3em] max-w-[33em] text-[clamp(18px,1.7vw,21px)] text-night-dim max-sm:min-h-[6em]">{{ t(`screens.tabs.${name}.text`) }}</p>
+        <div class="relative mx-auto mt-7 max-w-[1120px] overflow-hidden rounded-t-2xl bg-white before:absolute before:top-4 before:left-[18px] before:size-3 before:rounded-full before:bg-mac-red before:shadow-[20px_0_var(--color-mac-yellow),40px_0_var(--color-mac-green)] max-sm:mr-[calc(var(--gutter)*-1)] max-sm:rounded-tl-xl max-sm:rounded-tr-none">
+          <img :src="images[name]" width="2240" height="863" :alt="t('screens.tabAlt', { tab: label(name) })" class="max-sm:w-[210%] max-sm:max-w-none">
+        </div>
+      </TabsContent>
+    </Tabs>
   </section>
 </template>
