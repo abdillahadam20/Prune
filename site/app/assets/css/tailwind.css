@@ -162,3 +162,92 @@
   background-size: 24px 24px;
   background-position: 50% 0;
 }
+
+/* Markdown of the guide and the blog, with the sizes of the old site's .doc. */
+@layer components {
+  .doc h2 {
+    font-size: 32px;
+    margin-top: 76px;
+  }
+  .doc h3 {
+    font-size: 20px;
+    letter-spacing: -0.01em;
+    margin-top: 34px;
+  }
+  .doc p,
+  .doc ul,
+  .doc ol,
+  .doc table,
+  .doc pre,
+  .doc blockquote {
+    margin-top: 16px;
+  }
+  .doc p,
+  .doc li {
+    max-width: 68ch;
+  }
+  .doc img {
+    margin-block: 26px;
+    border: 1px solid var(--color-border);
+    border-radius: 14px;
+  }
+  .doc ul {
+    list-style: disc;
+    padding-left: 24px;
+  }
+  .doc ol {
+    list-style: decimal;
+    padding-left: 24px;
+  }
+  .doc li {
+    margin-top: 8px;
+  }
+  .doc li::marker {
+    color: var(--color-primary);
+    font-weight: 650;
+  }
+  .doc strong {
+    font-weight: 650;
+  }
+  .doc table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 16px;
+  }
+  .doc th {
+    text-align: left;
+    border-bottom: 2px solid var(--color-foreground);
+    padding: 8px 16px 8px 0;
+  }
+  .doc td {
+    border-bottom: 1px solid var(--color-border);
+    padding: 12px 16px 12px 0;
+    vertical-align: top;
+  }
+  .doc td:first-child {
+    font-weight: 600;
+  }
+  .doc code {
+    font: 0.9em var(--font-mono);
+    background: var(--color-muted);
+    padding: 2px 6px;
+    border-radius: 5px;
+    overflow-wrap: anywhere;
+  }
+  .doc pre {
+    background: var(--color-muted);
+    border-radius: 12px;
+    padding: 18px 20px;
+    overflow-x: auto;
+  }
+  .doc pre code {
+    padding: 0;
+    background: none;
+    overflow-wrap: normal;
+  }
+  .doc blockquote {
+    border-left: 3px solid var(--color-border);
+    padding-left: 18px;
+    color: var(--color-muted-foreground);
+  }
+}

@@ -3,13 +3,18 @@ import { Menu } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 
-const { t } = useI18n()
+const { locale, t } = useI18n()
 const localePath = useLocalePath()
 const route = useRoute()
 
 const mark = useAsset('/img/prune-mark.svg')
 const home = computed(() => localePath('/'))
 const onGuide = computed(() => route.path.startsWith(localePath('/guide')))
+const onBlog = computed(() => route.path.startsWith(localePath('/blog')))
+
+// The blog joins the menu by itself, once the first post is written.
+const { data: posts } = await useAsyncData(`blog-count-${locale.value}`, () => postList(locale.value))
+const hasBlog = computed(() => Boolean(posts.value?.length))
 
 // The links that are hidden in the bar on narrow screens.
 const hiddenLinks = computed(() => [
@@ -38,6 +43,13 @@ const hiddenLinks = computed(() => [
         :to="localePath('/guide')"
         :aria-current="onGuide ? 'page' : undefined"
       >{{ t('nav.guide') }}</NuxtLink>
+      <NuxtLink
+        v-if="hasBlog"
+        class="no-underline hover:text-primary"
+        :class="onBlog ? 'font-semibold text-primary' : 'text-foreground'"
+        :to="localePath('/blog')"
+        :aria-current="onBlog ? 'page' : undefined"
+      >{{ t('nav.blog') }}</NuxtLink>
       <a class="hidden text-foreground no-underline hover:text-primary md:inline" href="https://github.com/abdillahadam20/Prune">{{ t('nav.github') }}</a>
 
       <Button as-child size="pill">
@@ -61,6 +73,9 @@ const hiddenLinks = computed(() => [
               </SheetClose>
               <SheetClose as-child>
                 <NuxtLink class="rounded-lg px-3 py-2.5 text-foreground no-underline hover:bg-muted" :to="localePath('/guide')">{{ t('nav.guide') }}</NuxtLink>
+              </SheetClose>
+              <SheetClose v-if="hasBlog" as-child>
+                <NuxtLink class="rounded-lg px-3 py-2.5 text-foreground no-underline hover:bg-muted" :to="localePath('/blog')">{{ t('nav.blog') }}</NuxtLink>
               </SheetClose>
               <SheetClose as-child>
                 <a class="rounded-lg px-3 py-2.5 text-foreground no-underline hover:bg-muted" href="https://github.com/abdillahadam20/Prune">{{ t('nav.github') }}</a>

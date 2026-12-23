@@ -15,7 +15,6 @@ const DEFAULT_LOCALE = 'en'
  * for one page in one language.
  */
 export function usePageSeo({ title, description, image, type = 'website', noindex = false }: SeoOptions) {
-  const route = useRoute()
   const { locale, locales } = useI18n()
   const config = useRuntimeConfig()
   const base = config.app.baseURL.endsWith('/') ? config.app.baseURL : config.app.baseURL + '/'
@@ -26,15 +25,7 @@ export function usePageSeo({ title, description, image, type = 'website', noinde
   )
 
   // The page without its language prefix, so both languages point at the same page.
-  const bare = computed(() => {
-    const path = route.path || '/'
-    for (const code of codes.value) {
-      if (code === DEFAULT_LOCALE) continue
-      if (path === `/${code}`) return '/'
-      if (path.startsWith(`/${code}/`)) return path.slice(code.length + 1)
-    }
-    return path
-  })
+  const bare = useBarePath()
 
   const pathIn = (code: string) => {
     const rest = bare.value === '/' ? '' : bare.value

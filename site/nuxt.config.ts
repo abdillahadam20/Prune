@@ -3,12 +3,15 @@ import tailwindcss from '@tailwindcss/vite'
 // The static host's folder, read before the app is built so prerendering follows it.
 const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env
 const baseURL = env?.NUXT_APP_BASE_URL || '/'
+// The address, in one place. Override with NUXT_PUBLIC_SITE_URL.
+const siteUrl = env?.NUXT_PUBLIC_SITE_URL || 'https://getprune.web.id'
+
 
 export default defineNuxtConfig({
   compatibilityDate: '2025-08-01',
   telemetry: false,
 
-  modules: ['@nuxtjs/i18n', 'shadcn-nuxt'],
+  modules: ['@nuxtjs/i18n', 'shadcn-nuxt', '@nuxt/content', '@nuxtjs/sitemap'],
 
   css: ['~/assets/css/tailwind.css'],
   vite: { plugins: [tailwindcss()], ssr: { noExternal: ['reka-ui', '@lucide/vue', '@vueuse/core'] } },
@@ -17,9 +20,22 @@ export default defineNuxtConfig({
 
   runtimeConfig: {
     public: {
-      // The one place the address lives. Override with NUXT_PUBLIC_SITE_URL.
-      siteUrl: 'https://getprune.web.id',
+      siteUrl,
     },
+  },
+
+  content: {
+    // Node's own SQLite, so no extra package is needed.
+    experimental: { sqliteConnector: 'native' },
+  },
+
+  site: { url: siteUrl },
+
+  sitemap: {
+    // Both languages are in the sitemap. The blog has no posts yet, so its list
+    // page stays out. Delete this line with the first post: the articles, and the
+    // list page after that, join by themselves.
+    exclude: ['/blog'],
   },
 
   app: {
@@ -46,8 +62,7 @@ export default defineNuxtConfig({
     prerender: {
       crawlLinks: true,
       failOnError: true,
-      // The guide arrives in the next step; until then, its links are skipped.
-      ignore: [/\/guide(?:\/|$)/],
+      routes: ['/robots.txt'],
     },
   },
 })

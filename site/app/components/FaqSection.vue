@@ -4,7 +4,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/
 
 const { t } = useI18n()
 const localePath = useLocalePath()
-const guideInstall = computed(() => `${localePath('/guide')}#install`)
+const guideInstall = computed(() => localePath('/guide/install'))
 
 const questions = ['notDeveloper', 'finished', 'undo', 'warning', 'finishedYet']
 const trigger = 'group px-0 py-[22px] text-[19px] font-semibold hover:no-underline'

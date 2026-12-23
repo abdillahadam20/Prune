@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button'
 
 const { t } = useI18n()
 const localePath = useLocalePath()
-const guideInstall = computed(() => `${localePath('/guide')}#install`)
+const guideInstall = computed(() => localePath('/guide/install'))
 
 const card = 'flex min-w-0 flex-col rounded-3xl border border-border bg-white p-8'
 const code = 'rounded-[5px] bg-muted px-1.5 py-0.5 font-mono text-[.9em] break-words'

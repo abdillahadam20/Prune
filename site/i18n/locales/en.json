@@ -8,6 +8,7 @@
     "safety": "Safety",
     "questions": "Questions",
     "guide": "Guide",
+    "blog": "Blog",
     "github": "GitHub",
     "download": "Download",
     "menu": "Menu"
@@ -15,6 +16,20 @@
   "lang": {
     "current": "English",
     "other": "Indonesia"
+  },
+  "breadcrumb": {
+    "home": "Home"
+  },
+  "guide": {
+    "contents": "Guide contents",
+    "pager": "Guide pages",
+    "anchor": "Link to this heading"
+  },
+  "blog": {
+    "title": "Blog",
+    "description": "Notes on Prune, on cleaning up a Mac and on git worktrees.",
+    "empty": "No posts yet.",
+    "all": "All posts"
   },
   "hero": {
     "line1": "Your Mac grew wild.",

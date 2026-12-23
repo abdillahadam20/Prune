@@ -18,7 +18,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <section class="mx-auto max-w-[1344px] overflow-hidden rounded-[32px] bg-night bg-dots-night px-gutter pt-[84px] text-center text-white max-sm:rounded-3xl max-sm:pt-[60px]">
+  <section id="screens" class="mx-auto max-w-[1344px] overflow-hidden rounded-[32px] bg-night bg-dots-night px-gutter pt-[84px] text-center text-white max-sm:rounded-3xl max-sm:pt-[60px]">
     <h2 class="text-[clamp(36px,5vw,64px)]">{{ t('screens.title') }}</h2>
     <Tabs v-model="active" :aria-label="t('screens.tablist')" class="mt-9 gap-0">
       <TabsList class="flex h-auto w-full flex-wrap justify-center gap-1.5 bg-transparent p-0">
