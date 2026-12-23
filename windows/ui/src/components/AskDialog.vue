@@ -3,7 +3,7 @@ import { onMounted, useTemplateRef, type Component } from 'vue'
 import { tr } from '../language'
 
 /** Prune's own question before something happens. The window behind it waits. */
-withDefaults(defineProps<{ icon: Component; title: string; action: string; isDestructive?: boolean; isReady?: boolean }>(), { isReady: true })
+withDefaults(defineProps<{ icon: Component; title: string; action: string; isDestructive?: boolean; isReady?: boolean; hasCancel?: boolean }>(), { isReady: true, hasCancel: true })
 defineEmits<{ cancel: []; confirm: [] }>()
 
 const dialog = useTemplateRef('dialog')
@@ -18,7 +18,7 @@ onMounted(() => dialog.value?.showModal())
       <div class="mt-2"><slot /></div>
       <!-- Cancel comes first, so it has the focus and Return does not go ahead by itself. -->
       <div class="mt-6 flex gap-2.5 text-sm font-semibold">
-        <button type="button" class="h-[42px] flex-1 rounded-[10px] bg-selected text-ink" @click="$emit('cancel')">{{ tr('Cancel', 'Batal') }}</button>
+        <button v-if="hasCancel" type="button" class="h-[42px] flex-1 rounded-[10px] bg-selected text-ink" @click="$emit('cancel')">{{ tr('Cancel', 'Batal') }}</button>
         <button :disabled="!isReady" class="h-[42px] flex-1 rounded-[10px] text-white disabled:opacity-45" :class="isDestructive ? 'bg-red' : 'bg-brand'">{{ action }}</button>
       </div>
     </form>

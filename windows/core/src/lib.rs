@@ -6,6 +6,7 @@ pub mod branches;
 pub mod caches;
 pub mod cleaner;
 pub mod disk_map;
+pub mod feedback;
 pub mod folder_size;
 pub mod git_writer;
 pub mod health;

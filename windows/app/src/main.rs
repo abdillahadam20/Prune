@@ -130,7 +130,7 @@ fn main() {
         .manage(disk::Listed::default())
         .manage(Installed::default())
         .invoke_handler(tauri::generate_handler![
-            read_usage, scan_work, scan_clean, run_plan, optimize::open_apps, optimize::open_startup_list, installed::scan_installed, installed::open_app_settings, browser::open_feedback,
+            read_usage, scan_work, scan_clean, run_plan, optimize::open_apps, optimize::open_startup_list, installed::scan_installed, installed::open_app_settings, browser::open_feedback, browser::send_feedback,
             disk::read_disk_map, disk::read_disk_contents,
             git::git_history, git::git_commit, git::git_commit_diff, git::git_working_copy, git::git_file_diff, git::git_branches,
             git_write::git_commit_files, git_write::git_push, git_write::git_update, git_write::git_switch, git_write::git_create_branch,
