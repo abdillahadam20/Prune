@@ -8,7 +8,7 @@ export function useGuideSeo({ title, description, path }: { title: string, descr
   const guide = useAbsolute(localePath('/guide'))
   const url = usePageUrl()
 
-  usePageSeo({ title: `Prune guide: ${title}`, description })
+  usePageSeo({ title: t('meta.guideTitle', { title }), description })
 
   useJsonLd(() => ({
     '@context': 'https://schema.org',

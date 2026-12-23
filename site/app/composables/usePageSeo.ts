@@ -44,7 +44,9 @@ export function usePageSeo({ title, description, image, type = 'website', noinde
       { rel: 'canonical', href: canonical.value },
       ...codes.value.map(code => ({ rel: 'alternate' as const, hreflang: code, href: absolute(pathIn(code)) })),
       { rel: 'alternate', hreflang: 'x-default', href: absolute(pathIn(DEFAULT_LOCALE)) },
+      { rel: 'icon', sizes: '32x32', href: `${base}favicon.ico` },
       { rel: 'icon', type: 'image/svg+xml', href: `${base}img/prune-icon.svg` },
+      { rel: 'apple-touch-icon', href: `${base}apple-touch-icon.png` },
     ],
     meta: [
       ...(noindex ? [{ name: 'robots', content: 'noindex' }] : []),

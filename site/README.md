@@ -39,6 +39,12 @@ The address sits in two places, both environment variables:
 
 Do not write the address anywhere else.
 
+## Publish
+
+Vercel builds the site from `main`. The project's root directory is `site`; the
+rest is in `vercel.json`, which also fixes the pnpm version. Every page is a static
+file, so there is no server to run.
+
 ## The download button
 
 `app/data/downloads.ts` holds every system and its files. The button reads it, so
