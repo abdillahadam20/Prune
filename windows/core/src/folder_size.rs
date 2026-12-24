@@ -33,7 +33,7 @@ impl FolderSize {
     pub fn measure(path: &Path) -> FolderSize {
         let mut size = FolderSize::default();
         let Ok(meta) = std::fs::symlink_metadata(path) else { return size };
-        if is_link(&meta) { return size }
+        if is_link(&meta) || is_cloud(&meta) { return size }
         if !meta.is_dir() {
             size.count(path, &meta);
             return size;
@@ -44,7 +44,8 @@ impl FolderSize {
             for entry in entries.flatten() {
                 // Comes with the listing on Windows, so nothing is opened.
                 let Ok(meta) = entry.metadata() else { continue };
-                if is_link(&meta) { continue }
+                // Listing a folder kept in the cloud would ask the cloud for it.
+                if is_link(&meta) || is_cloud(&meta) { continue }
                 if meta.is_dir() { waiting.push(entry.path()) } else { size.count(&entry.path(), &meta) }
             }
         }

@@ -52,7 +52,7 @@ pub fn recent(places: &[PathBuf], repos: &[PathBuf], now: i64) -> Vec<FolderWork
                 found.push(work);
             }
         }
-        for child in children.iter().filter(|child| is_plain_folder(child)) {
+        for child in children.iter().filter(|child| is_plain_folder(child) && !is_in_cloud(child)) {
             if SKIPPED.iter().any(|name| child.file_name().is_some_and(|own| own == *name)) {
                 continue;
             }
@@ -137,6 +137,10 @@ fn change(name: &str, meta: &std::fs::Metadata, now: i64) -> Option<i64> {
     }
     let changed_at = meta.modified().ok()?.duration_since(UNIX_EPOCH).ok()?.as_secs() as i64;
     (changed_at <= now).then_some(changed_at)
+}
+
+fn is_in_cloud(path: &Path) -> bool {
+    std::fs::symlink_metadata(path).is_ok_and(|meta| is_cloud(&meta))
 }
 
 fn is_plain_folder(path: &Path) -> bool {
