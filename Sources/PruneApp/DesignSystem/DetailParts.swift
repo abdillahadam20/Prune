@@ -86,7 +86,7 @@ struct ActionButton: View {
             }
             .foregroundStyle(prominent ? .white : Theme.ink)
             .padding(.horizontal, 14).frame(height: 38)
-            .background(prominent ? Theme.brand : .white, in: RoundedRectangle(cornerRadius: 9))
+            .background(prominent ? Theme.brand : Theme.surface, in: RoundedRectangle(cornerRadius: 9))
             .overlay { if !prominent { RoundedRectangle(cornerRadius: 9).strokeBorder(Theme.line) } }
             .contentShape(Rectangle())
         }

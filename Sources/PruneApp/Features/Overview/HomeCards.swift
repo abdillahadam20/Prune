@@ -197,22 +197,21 @@ struct DiskHomeCard: View {
                  background: Theme.rail, symbolColor: Theme.ink, titleColor: Theme.ink) {
             VStack(alignment: .leading, spacing: 10) {
                 if let usage = state.usage {
-                    Text(usageLine(usage))
-                        .font(.system(size: 13))
-                        .foregroundStyle(Theme.dim)
-                        .lineLimit(1)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(tr("\(ByteFormat.gigabytes(usage.diskFree)) free of \(ByteFormat.gigabytes(usage.diskTotal))",
+                                "\(ByteFormat.gigabytes(usage.diskFree)) kosong dari \(ByteFormat.gigabytes(usage.diskTotal))"))
+                        // The rest are on the Disk map screen.
+                        ForEach(state.volumes.filter { !$0.isStartup }.prefix(2)) { Text("\($0.name): \($0.freeOfTotal)") }
+                    }
+                    .font(.system(size: 13))
+                    .foregroundStyle(Theme.dim)
+                    .lineLimit(1).truncationMode(.middle)
                     treemap(usage: usage)
                 }
             }
             .padding(.top, 4)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-    }
-
-    private func usageLine(_ usage: SystemUsage) -> String {
-        let used = max(usage.diskTotal - usage.diskFree, 0)
-        return tr("\(ByteFormat.gigabytes(used)) used, \(ByteFormat.gigabytes(usage.diskFree)) free",
-                  "\(ByteFormat.gigabytes(used)) terpakai, \(ByteFormat.gigabytes(usage.diskFree)) kosong")
     }
 
     private func parts(usage: SystemUsage) -> [Part] {
@@ -266,7 +265,7 @@ struct OptimizeHomeCard: View {
     private var summary: String {
         let idle = state.idleApps
         if !idle.isEmpty {
-            let memory = idle.reduce(Int64(0)) { $0 + $1.memory }
+            let memory = idle.reduce(Int64(0)) { $0 + $1.inMemory }
             return counted(idle.count, "app", "app") + tr(" not in use, ", " tidak dipakai, ")
                 + ByteFormat.appMemory(memory) + tr(" of memory", " memori")
         }
@@ -395,7 +394,7 @@ private struct StatBox: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .padding(.horizontal, 14)
         .frame(height: 62)
-        .background(.white, in: RoundedRectangle(cornerRadius: 10))
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 10))
     }
 }
 

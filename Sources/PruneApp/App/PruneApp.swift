@@ -12,8 +12,7 @@ struct PruneApp: App {
         if Bundle.main.bundleIdentifier == nil, let icon = NSImage(contentsOfFile: "packaging/Prune.icns") {
             NSApplication.shared.applicationIconImage = icon
         }
-        // The design is light only, so menus and dialogs must not follow a dark system theme either.
-        NSApplication.shared.appearance = NSAppearance(named: .aqua)
+        Appearance.saved.apply()
     }
 
     var body: some Scene {

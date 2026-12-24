@@ -110,6 +110,8 @@ private extension ActionOutcome.Note {
         case .branchKept: tr("branch kept", "branch disimpan")
         case .foldersKept(let count): counted(count, "folder", "folder") + tr(" skipped", " dilewati")
         case .leftoversKept(let count): counted(count, "file", "sisa file") + tr(" left behind", " tertinggal")
+        case .helpersRunning(let count): tr("closed, but \(counted(count, "part", "bagian")) of it still \(count == 1 ? "runs" : "run") in the background, so that memory is still in use",
+                                            "sudah ditutup, tapi \(count) bagiannya masih jalan di belakang, jadi memorinya masih dipakai")
         case .homebrewUnfinished(let command): tr("the app is gone, but Homebrew did not finish. In the Terminal: ", "app-nya sudah terhapus, tapi Homebrew belum selesai. Di Terminal: ") + command
         }
     }

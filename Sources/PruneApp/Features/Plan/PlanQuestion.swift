@@ -4,10 +4,13 @@ import SwiftUI
 /// The last look before the plan runs: every item by name, under what will happen to it.
 struct PlanQuestion: View {
     let items: [PlanItem]
-    let onAction: (Remover.Way) -> Void
+    /// With the items as they are now: files the user unticked are no longer part of them.
+    let onAction: ([PlanItem], Remover.Way) -> Void
     /// The Trash unless the user says otherwise, because this work exists nowhere else.
     @State private var way = Remover.Way.trash
     @State private var listHeight: CGFloat = 0
+    /// Files of the apps to uninstall that stay after all.
+    @State private var kept: Set<URL> = []
 
     private var worktrees: [PlanItem] { items.filter(\.isWorktree) }
     private var caches: [PlanItem] { items.filter(\.isCache) }
@@ -16,6 +19,12 @@ struct PlanQuestion: View {
     private var own: [PlanItem] { items.filter(\.isOwnWork) }
     private var deleted: [PlanItem] { worktrees + caches + (way == .permanent ? own : []) }
     private var trashed: [PlanItem] { way == .trash ? own : [] }
+
+    private func asChosen(_ item: PlanItem) -> PlanItem {
+        guard case .uninstall(let app) = item.target else { return item }
+        let chosen = app.keeping(kept)
+        return PlanItem(target: .uninstall(chosen), bytes: chosen.bytes)
+    }
 
     private var title: String {
         var steps: [String] = []
@@ -35,7 +44,7 @@ struct PlanQuestion: View {
 
     var body: some View {
         AskDialog(symbol: items.count > apps.count ? "trash" : "power", title: title, action: action,
-                  isDestructive: items.count > apps.count, onAction: { onAction(way) }) {
+                  isDestructive: items.count > apps.count, onAction: { onAction(items.map(asChosen), way) }) {
             // As tall as the list, until it would push the buttons off a small screen.
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
@@ -55,11 +64,11 @@ struct PlanQuestion: View {
                           tr("Deleted for good, not to the Trash. Apps make them again when they need them.",
                              "Dihapus permanen, tidak masuk ke Trash. App membuatnya lagi saat butuh."))
                     group("Uninstall", uninstalls.filter { !$0.isDeletedByHomebrew },
-                          tr("The apps, their settings and saved data move to the Trash, so you can still put them back.",
-                             "App, pengaturan, dan data tersimpannya dipindah ke Trash, jadi masih bisa dikembalikan."))
+                          tr("The apps and the ticked files move to the Trash, so you can still put them back.",
+                             "App dan file yang dicentang dipindah ke Trash, jadi masih bisa dikembalikan."))
                     group(tr("Uninstall with Homebrew", "Uninstall lewat Homebrew"), uninstalls.filter(\.isDeletedByHomebrew),
-                          tr("Homebrew deletes these apps for good; you can install them again. Their settings and saved data move to the Trash.",
-                             "Homebrew menghapus app ini permanen, tapi bisa dipasang lagi. Pengaturan dan data tersimpannya dipindah ke Trash."))
+                          tr("Homebrew deletes these apps for good; you can install them again. The ticked files move to the Trash.",
+                             "Homebrew menghapus app ini permanen, tapi bisa dipasang lagi. File yang dicentang dipindah ke Trash."))
                     uninstallNotes
                     group(tr("Apps to quit", "App yang ditutup"), apps,
                           tr("They quit the normal way. An app may ask you to save first.",
@@ -113,7 +122,7 @@ struct PlanQuestion: View {
         return Button { way = value } label: {
             HStack(alignment: .top, spacing: 10) {
                 Image(systemName: isChosen ? "largecircle.fill.circle" : "circle").font(.system(size: 15))
-                    .foregroundStyle(isChosen ? Theme.brand : Theme.faint)
+                    .foregroundStyle(isChosen ? Theme.accent : Theme.faint)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(name).fontWeight(.semibold).foregroundStyle(Theme.ink)
                     Text(note).font(.system(size: 12.5)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
@@ -121,11 +130,36 @@ struct PlanQuestion: View {
                 Spacer(minLength: 0)
             }
             .padding(12)
-            .background(isChosen ? Theme.brand.opacity(0.08) : Theme.paper, in: RoundedRectangle(cornerRadius: 10))
+            .background(isChosen ? Theme.accent.opacity(0.08) : Theme.paper, in: RoundedRectangle(cornerRadius: 10))
             .contentShape(Rectangle())
         }
         .buttonStyle(RowStyle())
         .accessibilityAddTraits(isChosen ? .isSelected : [])
+    }
+
+    /// Every file that goes along with the app. An unticked one stays where it is.
+    private func leftovers(of app: InstalledApp) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(app.leftovers, id: \.self) { file in
+                let isKept = kept.contains(file)
+                let path = NSString(string: file.path).abbreviatingWithTildeInPath
+                Button { if isKept { kept.remove(file) } else { kept.insert(file) } } label: {
+                    HStack(spacing: 9) {
+                        CheckBox(isOn: !isKept)
+                        Text(path).foregroundStyle(isKept ? Theme.dim : Theme.ink).lineLimit(1).truncationMode(.middle)
+                        Spacer(minLength: 6)
+                        if let size = app.leftoverSizes[file] { Text(ByteFormat.gigabytes(size)).monospacedDigit().fixedSize() }
+                    }
+                    .font(.system(size: 12.5))
+                    .frame(minHeight: 25)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(RowStyle())
+                .help(path)
+                .accessibilityAddTraits(isKept ? [] : .isSelected)
+            }
+        }
+        .padding(.leading, 2).padding(.top, -3)
     }
 
     @ViewBuilder private func group(_ heading: String, _ items: [PlanItem], _ note: String) -> some View {
@@ -137,8 +171,9 @@ struct PlanQuestion: View {
                     HStack(spacing: 12) {
                         Text(item.name).foregroundStyle(Theme.ink).lineLimit(1).truncationMode(.middle)
                         Spacer(minLength: 0)
-                        Text(item.size).monospacedDigit()
+                        Text(asChosen(item).size).monospacedDigit()
                     }
+                    if case .uninstall(let app) = item.target { leftovers(of: app) }
                     if case .task(let task) = item.target {
                         Text(task.reason).font(.system(size: 12.5)).foregroundStyle(Theme.amber).padding(.top, -6)
                     }

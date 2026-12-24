@@ -1,0 +1,39 @@
+name: Mac
+
+on:
+  push:
+    branches: [main]
+    paths: ["Sources/**", "Tests/**", "Package.swift", "scripts/**", "packaging/**", ".github/workflows/mac.yml"]
+  pull_request:
+    paths: ["Sources/**", "Tests/**", "Package.swift", "scripts/**", "packaging/**", ".github/workflows/mac.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with: { persist-credentials: false }
+      - run: ./scripts/test.sh
+
+  # Without the certificate, which only a release may use.
+  app:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - run: SIGN_IDENTITY=- ./scripts/release.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: prune-mac
+          path: dist/Prune.dmg
+          if-no-files-found: error
+          retention-days: 14

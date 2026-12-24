@@ -62,7 +62,7 @@ struct BranchLines: View {
         ForEach(opened.contains(group) ? members : Array(members.prefix(Self.atFirst))) { line in row(line) }
         if members.count > Self.atFirst, !opened.contains(group) {
             Button(tr("\(members.count - Self.atFirst) more", "\(members.count - Self.atFirst) lagi")) { opened.insert(group) }
-                .buttonStyle(RowStyle()).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(Theme.brand)
+                .buttonStyle(RowStyle()).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(Theme.accent)
                 .padding(.horizontal, 12).frame(height: 30)
         }
     }

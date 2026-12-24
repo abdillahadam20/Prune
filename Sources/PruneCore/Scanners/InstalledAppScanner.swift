@@ -35,14 +35,21 @@ public enum InstalledAppScanner {
             return InstalledApp(url: app.url, bundleID: app.id, name: app.name, lastSign: sign?.date, evidence: sign?.evidence,
                                 leftovers: leftovers, appBytes: 0, leftoverBytes: 0,
                                 blocker: blocker(access: access, cask: cask), cask: cask,
-                                isRunning: programs.contains { isRunning($0, of: app.url) }, asksPassword: access == .password)
+                                isRunning: programs.contains { isRunning($0, of: app.url) }, asksPassword: access == .password,
+                                installedAt: addedAt(app.url))
         }
     }
 
     private static func measured(_ app: InstalledApp) -> InstalledApp {
         var app = app
         app.appBytes = FolderSize.measure(app.url).freeable
-        app.leftoverBytes = app.leftovers.reduce(FolderSize.zero) { $0 + FolderSize.measure($1) }.freeable
+        var files = FolderSize.zero
+        for file in app.leftovers {
+            let size = FolderSize.measure(file)
+            app.leftoverSizes[file] = size.freeable
+            files = files + size
+        }
+        app.leftoverBytes = files.freeable
         return app
     }
 
@@ -91,10 +98,14 @@ public enum InstalledAppScanner {
         ]
         let isPlainName = name.count > 2 && !name.contains("/") && !name.hasPrefix(".") && !reservedNames.contains(name.lowercased())
         if isPlainName { paths += ["Application Support/\(name)", "Caches/\(name)", "Logs/\(name)"] }
-        return paths.map { library.appendingPathComponent($0) }.filter { exists($0) && !isLink($0) }
+        return paths.map { library.appendingPathComponent($0) }.filter { !OffLimits.contains($0) && exists($0) && !isLink($0) }
     }
 
     // MARK: Last use
+
+    private static func addedAt(_ app: URL) -> Date? {
+        try? app.resourceValues(forKeys: [.addedToDirectoryDateKey]).addedToDirectoryDate
+    }
 
     private static func lastSign(of app: URL, leftovers: [URL]) -> (date: Date, evidence: InstalledApp.Evidence)? {
         var signs: [(Date, InstalledApp.Evidence)] = []
@@ -105,7 +116,7 @@ public enum InstalledAppScanner {
         let files = leftovers + leftovers.flatMap(children(of:))
         signs += files.compactMap { try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate }
             .map { ($0, .dataChanged) }
-        if let added = try? app.resourceValues(forKeys: [.addedToDirectoryDateKey]).addedToDirectoryDate {
+        if let added = addedAt(app) {
             signs.append((added, .installed))
         }
         return signs.filter { $0.0 <= Date() }.max { $0.0 < $1.0 }.map { (date: $0.0, evidence: $0.1) }

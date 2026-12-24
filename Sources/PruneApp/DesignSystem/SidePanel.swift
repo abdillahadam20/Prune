@@ -34,7 +34,7 @@ struct SidePanel<Extra: View>: View {
                 HStack(alignment: .top, spacing: 8) {
                     Image(systemName: "checkmark.shield")
                         .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(Theme.brand)
+                        .foregroundStyle(Theme.accent)
                     Text(note)
                         .font(.system(size: 13)).foregroundStyle(Theme.dim)
                         .fixedSize(horizontal: false, vertical: true)

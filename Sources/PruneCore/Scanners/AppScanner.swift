@@ -9,6 +9,17 @@ public enum AppScanner {
         var responsible: pid_t
         var name: String
         var memory: Int64
+        var inMemory: Int64 = 0
+        /// Tells a process from a later one with the same pid. 0 when macOS does not say.
+        var startedAt: UInt64 = 0
+    }
+
+    /// An app with everything that counts towards it.
+    struct Load {
+        var nodes: [Node] = []
+        var program: String?
+        var memory: Int64 { nodes.reduce(0) { $0 + $1.memory } }
+        var inMemory: Int64 { nodes.reduce(0) { $0 + $1.inMemory } }
     }
 
     /// Finder is part of macOS and Prune cannot quit itself.
@@ -25,7 +36,7 @@ public enum AppScanner {
             let pid = app.processIdentifier
             guard !isOffLimits(pid: pid, bundleID: app.bundleIdentifier), let load = loads[pid] else { return nil }
             return OpenApp(pid: pid, bundleID: app.bundleIdentifier, name: name(of: app),
-                           launchedAt: app.launchDate, memory: load.memory, program: load.program)
+                           launchedAt: app.launchDate, memory: load.memory, inMemory: load.inMemory, program: load.program)
         }
         .sorted { $0.memory > $1.memory }
     }
@@ -39,7 +50,7 @@ public enum AppScanner {
     }
 
     /// Gives every process to the nearest app above it, or else to the app responsible for it.
-    static func loads(of apps: Set<pid_t>, among nodes: [Node]) -> [pid_t: (memory: Int64, program: String?)] {
+    static func loads(of apps: Set<pid_t>, among nodes: [Node]) -> [pid_t: Load] {
         let byPID = Dictionary(nodes.map { ($0.pid, $0) }) { first, _ in first }
         func owner(of node: Node) -> pid_t? {
             var current = node, steps = 0
@@ -51,11 +62,11 @@ public enum AppScanner {
             }
             return apps.contains(node.responsible) ? node.responsible : nil
         }
-        var result: [pid_t: (memory: Int64, program: String?)] = [:]
+        var result: [pid_t: Load] = [:]
         for node in nodes {
             guard let owner = owner(of: node) else { continue }
-            var load = result[owner] ?? (0, nil)
-            load.memory += node.memory
+            var load = result[owner] ?? Load()
+            load.nodes.append(node)
             let inShell = byPID[node.parent].map { ProcessScanner.isShell($0.name) } ?? false
             let isProgram = node.name == "claude" || inShell && !ProcessScanner.isShell(node.name) && !promptHelpers.contains(node.name)
             if node.pid != owner, isProgram, load.program != "claude" { load.program = node.name }
@@ -72,17 +83,26 @@ public enum AppScanner {
             var info = proc_bsdshortinfo()
             let size = Int32(MemoryLayout<proc_bsdshortinfo>.size)
             guard proc_pidinfo(pid, PROC_PIDT_SHORTBSDINFO, 0, &info, size) == size else { return nil }
+            let usage = usage(of: pid)
+            let memory = Int64(usage?.ri_phys_footprint ?? 0)
             return Node(pid: pid, parent: pid_t(info.pbsi_ppid), responsible: responsible(pid) ?? pid,
-                        name: ProcessScanner.name(of: pid), memory: footprint(of: pid))
+                        name: ProcessScanner.name(of: pid), memory: memory,
+                        // Resident memory can hold files that other apps use too, and those stay.
+                        inMemory: min(memory, Int64(usage?.ri_resident_size ?? 0)), startedAt: usage?.ri_proc_start_abstime ?? 0)
         }
     }
 
-    private static func footprint(of pid: pid_t) -> Int64 {
+    static func isAlive(_ node: Node) -> Bool {
+        if kill(node.pid, 0) == -1, errno == ESRCH { return false }
+        return usage(of: node.pid)?.ri_proc_start_abstime ?? 0 == node.startedAt
+    }
+
+    private static func usage(of pid: pid_t) -> rusage_info_v4? {
         var usage = rusage_info_v4()
         let result = withUnsafeMutablePointer(to: &usage) {
             $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(pid, RUSAGE_INFO_V4, $0) }
         }
-        return result == 0 ? Int64(usage.ri_phys_footprint) : 0
+        return result == 0 ? usage : nil
     }
 
     /// Not in Apple's public headers, so it is looked up at run time; without it only parents count.

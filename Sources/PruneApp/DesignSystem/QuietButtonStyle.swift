@@ -16,10 +16,10 @@ struct QuietButtonStyle: ButtonStyle {
         var body: some View {
             configuration.label
                 .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(isTinted ? Theme.brand : Theme.ink)
+                .foregroundStyle(isTinted ? Theme.accent : Theme.ink)
                 .textSelection(.disabled)
                 .padding(.horizontal, 12).frame(height: 32)
-                .background(isTinted ? Theme.brand.opacity(isHovered ? 0.18 : 0.11) : isHovered ? Theme.rail : .white,
+                .background(isTinted ? Theme.accent.opacity(isHovered ? 0.18 : 0.11) : isHovered ? Theme.rail : Theme.surface,
                             in: RoundedRectangle(cornerRadius: 8))
                 .overlay { if !isTinted { RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.line) } }
                 .contentShape(Rectangle())

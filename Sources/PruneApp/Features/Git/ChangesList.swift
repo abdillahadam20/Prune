@@ -165,7 +165,7 @@ private struct CommitForm: View {
                 if text.wrappedValue.isEmpty { Text(prompt).font(.system(size: 13.5)).fontWeight(.regular).foregroundStyle(Theme.faint).allowsHitTesting(false) }
             }
             .padding(.horizontal, 11).padding(.vertical, 9)
-            .background(.white, in: RoundedRectangle(cornerRadius: 8))
+            .background(Theme.surface, in: RoundedRectangle(cornerRadius: 8))
             .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.line) }
             .disabled(git.running != nil)
     }

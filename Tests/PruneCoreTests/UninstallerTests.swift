@@ -204,3 +204,33 @@ private func uninstall(_ app: InstalledApp, _ box: Sandbox) -> ActionOutcome {
     app.isRunning = true
     #expect(!app.isRare())
 }
+
+@Test func leavesTheFilesTheUserUnticked() async throws {
+    let box = try Sandbox()
+    defer { box.remove() }
+    try addApp(box, "Paint", id: "dev.sample.paint")
+    try box.write("Library/Preferences/dev.sample.paint.plist")
+    try box.write("Library/Application Support/Paint/drawing", String(repeating: "x", count: 300_000))
+    let app = try #require(await InstalledAppScanner.scan(home: box.root, folders: [box.folder("Applications")]).first)
+    let drawings = try #require(app.leftovers.first { $0.lastPathComponent == "Paint" })
+    #expect(app.leftoverSizes.count == 2 && app.leftoverSizes[drawings]! >= 300_000 && app.installedAt != nil)
+
+    let chosen = app.keeping([drawings])
+    #expect(chosen.leftovers.map(\.lastPathComponent) == ["dev.sample.paint.plist"])
+    #expect(chosen.leftoverBytes == app.leftoverBytes - app.leftoverSizes[drawings]!)
+    guard case .done(let freed, nil) = uninstall(chosen, box) else { Issue.record("not uninstalled"); return }
+    #expect(freed < 300_000)
+    #expect(exists(box, "Library/Application Support/Paint/drawing") && !exists(box, "Library/Preferences/dev.sample.paint.plist"))
+    #expect(!exists(box, "Applications/Paint.app"))
+}
+
+@Test func sortsApps() {
+    let app = { (name: String, bytes: Int64, installed: Double?) in
+        InstalledApp(url: URL(fileURLWithPath: "/\(name).app"), bundleID: "a.b", name: name, lastSign: nil, evidence: nil, leftovers: [],
+                     appBytes: bytes, leftoverBytes: 0, blocker: nil, installedAt: installed.map(Date.init(timeIntervalSince1970:)))
+    }
+    let apps = [app("beta", 5, 100), app("Alpha", 5, nil), app("gamma", 9, 50)]
+    #expect(InstalledAppOrder.size.sorted(apps).map(\.name) == ["gamma", "Alpha", "beta"])
+    #expect(InstalledAppOrder.name.sorted(apps).map(\.name) == ["Alpha", "beta", "gamma"])
+    #expect(InstalledAppOrder.installed.sorted(apps).map(\.name) == ["beta", "gamma", "Alpha"])
+}

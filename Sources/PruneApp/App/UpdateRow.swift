@@ -34,7 +34,7 @@ struct UpdateRow: View {
                     if problem != .offline {
                         Button(tr("Open the download page", "Buka halaman unduhan")) { NSWorkspace.shared.open(AppUpdater.releasePage) }
                             .buttonStyle(RowStyle())
-                            .font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.brand)
+                            .font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.accent)
                     }
                 }
             }

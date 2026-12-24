@@ -55,3 +55,37 @@ import Testing
     }
     #expect(Treemap.tiles([], in: area).isEmpty)
 }
+
+@Test func mapsAnotherDiskFromItsTop() async throws {
+    let box = try Sandbox()
+    defer { box.remove() }
+    try box.write("Photos/2024/a", String(repeating: "x", count: 200_000))
+    try box.write("Backup/b")
+    try box.write("notes.txt")
+    try box.write(".hidden/c")
+    try box.write(".Trashes/501/gone")
+    let map = await DiskMapScanner.scan(disk: box.root)
+    #expect(map.first?.path == "Photos" && map.first?.parts.map(\.name) == ["2024"])
+    // Loose files share one entry, and nothing on another disk may be cleaned.
+    #expect(Set(map.map(\.path)) == ["Photos", "Backup", ".hidden", ""])
+    #expect(map.first { $0.path.isEmpty }?.parts == [.init(name: "notes.txt", bytes: map.first { $0.path.isEmpty }!.bytes, isFolder: false)])
+    #expect(map.allSatisfy { $0.kind == .data })
+}
+
+@Test func showsOnlyDisksThatStay() {
+    let isShown = { (change: (inout VolumeScanner.Facts) -> Void) in
+        var facts = VolumeScanner.Facts(connection: "USB", total: 1_000)
+        change(&facts)
+        return facts.isShown
+    }
+    // An external disk, and a card in a built-in reader.
+    #expect(isShown { _ in } && isShown { $0.isInternal = true; $0.isRemovable = true })
+    #expect(!isShown { $0.isRemovable = true } && !isShown { $0.isLocal = false } && !isShown { $0.isBrowsable = false })
+    #expect(!isShown { $0.connection = "Virtual Interface" } && !isShown { $0.connection = nil } && !isShown { $0.total = 0 })
+}
+
+@Test func findsTheStartupDisk() throws {
+    let startup = try #require(VolumeScanner.scan().first)
+    #expect(startup.isStartup && startup.url.path == "/" && startup.free > 0 && startup.free < startup.total)
+    #expect(Volume(url: startup.url, name: "x", isStartup: false, free: 9, total: 100).isAlmostFull)
+}

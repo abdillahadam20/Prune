@@ -92,7 +92,7 @@ struct OnboardingView: View {
             }
             .foregroundStyle(prominent ? .white : Theme.ink)
             .padding(20)
-            .background(prominent ? Theme.brand : .white, in: RoundedRectangle(cornerRadius: 12))
+            .background(prominent ? Theme.brand : Theme.surface, in: RoundedRectangle(cornerRadius: 12))
             .overlay { if !prominent { RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.line) } }
             .contentShape(Rectangle())
         }

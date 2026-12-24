@@ -26,7 +26,7 @@ struct PlanDetails: View {
                 .overlay { ScrollView { padded }.scrollBounceBehavior(.basedOnSize) }
         }
         .frame(width: 380)
-        .background(.white)
+        .background(Theme.surface)
     }
 
     private var header: some View {
@@ -114,6 +114,34 @@ struct PlanDetails: View {
         .font(.system(size: 13.5))
     }
 
+    /// What macOS says before and after, next to what the rows above add up to.
+    private func measured(_ change: UsageChange, freed: Int64) -> some View {
+        func line(_ name: String, _ before: String, _ after: String) -> some View {
+            HStack(spacing: 6) {
+                Text(name).foregroundStyle(Theme.ink)
+                Spacer()
+                Text(before).foregroundStyle(Theme.dim)
+                Image(systemName: "arrow.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.faint)
+                    .accessibilityLabel(tr("to", "menjadi"))
+                Text(after).fontWeight(.medium).foregroundStyle(Theme.ink)
+            }
+            .font(.system(size: 13.5)).monospacedDigit().lineLimit(1)
+        }
+        let (before, after) = (change.before, change.after)
+        return VStack(alignment: .leading, spacing: 9) {
+            Rectangle().fill(Theme.line).frame(height: 1)
+            Text(tr("Before and after", "Sebelum dan sesudah")).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.ink)
+            line(tr("Memory used", "Memori terpakai"), ByteFormat.memory(before.memoryUsed, unit: false), ByteFormat.memory(after.memoryUsed))
+            line("Swap", ByteFormat.memory(before.swapUsed, unit: false), ByteFormat.memory(after.swapUsed))
+            line(tr("Free disk space", "Disk kosong"), ByteFormat.gigabytes(before.diskFree), ByteFormat.gigabytes(after.diskFree))
+            if change.fellShort(of: freed) {
+                Text(tr("Memory did not drop as much as the apps used. Other apps took it, or macOS used it for what was in swap.",
+                        "Memori tidak turun sebanyak yang tadi dipakai app-nya. Dipakai app lain, atau dipakai macOS untuk isi swap."))
+                    .font(.system(size: 12.5)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
     private func resultRows(_ results: [PlanResult]) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Rectangle().fill(Theme.line).frame(height: 1)
@@ -131,6 +159,7 @@ struct PlanDetails: View {
                     }
                 }
             }
+            if let change = state.planChange { measured(change, freed: results.filter(\.item.isApp).reduce(0) { $0 + $1.freed }) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

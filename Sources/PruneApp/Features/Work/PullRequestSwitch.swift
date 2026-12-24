@@ -35,7 +35,7 @@ struct PullRequestNotice: View {
 
     var body: some View {
         if !state.showsPullRequests, !state.declinedPullRequests, state.hasGitHubTasks {
-            box(symbol: "arrow.triangle.pull", tint: Theme.brand,
+            box(symbol: "arrow.triangle.pull", tint: Theme.accent,
                 title: tr("See where your pull requests stand?", "Lihat status pull request kamu?"),
                 text: tr("Prune asks GitHub which ones are approved, waiting or merged. This uses the internet and the gh tool you signed in to.",
                          "Prune bertanya ke GitHub mana yang sudah disetujui, menunggu, atau digabung. Ini memakai internet dan alat gh yang sudah kamu login.")) {

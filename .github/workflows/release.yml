@@ -1,0 +1,108 @@
+# Builds the Mac and Windows apps from main and puts both in a draft release.
+# Nobody sees the draft until someone reads it and presses Publish.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version, such as 0.3.0"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+
+env:
+  VERSION: ${{ inputs.version }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with: { persist-credentials: false }
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          [ "$GITHUB_REF" = refs/heads/main ] || fail "Releases are built from main only."
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "Not a version: use numbers such as 0.3.0."
+          grep -qxF "version = \"$VERSION\"" windows/Cargo.toml || fail "windows/Cargo.toml has another version."
+          grep -qF "version: \"$VERSION\"" Sources/PruneCore/Support/ReleaseNotes.swift || fail "What's new in the Mac app does not have this version."
+          grep -qF "version: '$VERSION'" windows/ui/src/news.ts || fail "What's new in the Windows app does not have this version."
+          [ -f "docs/releases/$VERSION.md" ] || fail "docs/releases/$VERSION.md is missing."
+          if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then fail "v$VERSION is already there."; fi
+
+  mac:
+    needs: check
+    runs-on: macos-26
+    timeout-minutes: 45
+    # Holds the certificate, and gives it to main only.
+    environment: release
+    steps:
+      - uses: actions/checkout@v6
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - run: ./scripts/test.sh
+      - name: Unlock the certificate
+        env:
+          CERTIFICATE: ${{ secrets.MAC_CERTIFICATE }}
+          PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
+        run: |
+          KEYCHAIN="$RUNNER_TEMP/release.keychain-db"
+          OWN="$(openssl rand -hex 24)"
+          umask 077
+          printf '%s' "$CERTIFICATE" | base64 -d > "$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$OWN" "$KEYCHAIN"
+          security set-keychain-settings -t 3600 "$KEYCHAIN"
+          security unlock-keychain -p "$OWN" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$KEYCHAIN" -P "$PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/certificate.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$OWN" "$KEYCHAIN" >/dev/null
+          # codesign only finds keychains on this list.
+          security list-keychains -d user -s "$KEYCHAIN" login.keychain-db
+      - run: ./scripts/release.sh
+      - name: Is it signed the way every release is?
+        run: codesign --verify --deep --strict -R='identifier "io.github.abdillahadam20.prune" and certificate leaf = H"41ac90748daafa80e6ebae19317ea343c279cfef"' dist/Prune.app
+      - if: always()
+        run: security delete-keychain "$RUNNER_TEMP/release.keychain-db" || true
+      - uses: actions/upload-artifact@v7
+        with: { name: mac, path: dist/Prune.dmg, if-no-files-found: error, retention-days: 7 }
+
+  windows:
+    needs: check
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v6
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - run: cargo test --locked --no-fail-fast -p prune-core
+        working-directory: windows
+      - run: npm install --global pnpm@12.9.1 && pnpm --dir ui install --frozen-lockfile
+        working-directory: windows
+      - run: ../ui/node_modules/.bin/tauri build --ci
+        working-directory: windows/app
+      # The app looks for exactly this name when it updates.
+      - run: cp "windows/target/release/bundle/nsis/Prune_${VERSION}_x64-setup.exe" Prune-Setup.exe
+      - uses: actions/upload-artifact@v7
+        with: { name: windows, path: Prune-Setup.exe, if-no-files-found: error, retention-days: 7 }
+
+  draft:
+    needs: [mac, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@v8
+        with: { path: files, merge-multiple: true }
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          (cd files && sha256sum Prune.dmg Prune-Setup.exe) | tee -a "$GITHUB_STEP_SUMMARY"
+          gh release create "v$VERSION" files/Prune.dmg files/Prune-Setup.exe --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "Prune $VERSION" --notes-file "docs/releases/$VERSION.md" --draft

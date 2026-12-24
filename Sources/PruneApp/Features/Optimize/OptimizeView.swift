@@ -1,6 +1,5 @@
 import AppKit
 import PruneCore
-import ServiceManagement
 import SwiftUI
 
 struct OptimizeView: View {
@@ -27,6 +26,7 @@ struct OptimizeView: View {
         .disabled(state.isRunningPlan)
         // Nothing counts as unused in the first half hour, and an empty list is a poor start.
         .onAppear { if !state.idleApps.isEmpty { card = .notInUse } }
+        .task { await state.readStartupItems() }
     }
 
     private var cards: [ToolCard<Card>] {
@@ -44,7 +44,7 @@ struct OptimizeView: View {
             ToolCard(id: Card.memory, symbol: "waveform.path.ecg", title: tr("Memory graph", "Grafik memori"),
                      note: chartNote, value: percent),
             ToolCard(id: Card.login, symbol: "power", title: tr("At login", "Saat login"),
-                     note: tr("opens with your Mac", "ikut menyala")),
+                     note: tr("starts with your Mac", "ikut menyala"), value: state.startupItems.map { "\($0.count)" }),
         ]
     }
 
@@ -83,7 +83,7 @@ struct OptimizeView: View {
                 }
             }
         case .login:
-            LoginItems()
+            StartupList()
         }
     }
 
@@ -120,7 +120,7 @@ struct OptimizeView: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(tr("Apps are quit normally, the same as Cmd-Q. Most apps ask first when something is not saved.", "App ditutup secara normal, sama seperti Cmd-Q. Kalau ada file belum disimpan, app-nya biasanya bertanya dulu."))
                 Text(tr("Servers and databases that an app runs stop with it. A terminal that is running a program cannot be ticked.", "Server atau database yang dijalankan sebuah app ikut berhenti. Terminal yang sedang menjalankan program tidak bisa dicentang."))
-                Text(tr("App sizes include the part that sits in swap, so together they can exceed your Mac's memory.", "Ukuran app mencakup bagiannya yang ada di swap, jadi jumlahnya bisa melebihi memori Mac kamu."))
+                Text(tr("App sizes include what is compressed or in swap, like in Activity Monitor. The plan counts only what is in memory now, because that is what quitting gives back.", "Ukuran app mencakup bagiannya yang dikompres atau ada di swap, sama seperti Activity Monitor. Rencana hanya menghitung yang ada di memori sekarang, karena itu yang kembali saat app ditutup."))
             }
             .fixedSize(horizontal: false, vertical: true)
         }
@@ -139,6 +139,7 @@ private struct MemoryAfterQuitting: View {
     var body: some View {
         let ticked = state.appItems.filter(state.isPlanned)
         let tickedBytes = ticked.reduce(0) { $0 + $1.bytes }
+        let parked = ticked.reduce(Int64(0)) { if case .app(let app) = $1.target { $0 + app.memory - app.inMemory } else { $0 } }
         let remaining = max(usage.memoryUsed - tickedBytes, 0)
         let used = Double(usage.memoryUsed)
         let total = Double(max(usage.memoryTotal, 1))
@@ -156,8 +157,8 @@ private struct MemoryAfterQuitting: View {
             + ByteFormat.memory(usage.memoryTotal, digits: 0)
         return SidePanel(
             title: tr("Memory after quitting", "Memori setelah ditutup"),
-            headline: ByteFormat.memory(remaining) + " " + tr("used", "terpakai"),
-            caption: ticked.isEmpty ? now : now + tr(". You may get back a little less.", ". Yang kembali bisa sedikit lebih kecil."),
+            headline: (ticked.isEmpty ? "" : "± ") + ByteFormat.memory(remaining) + " " + tr("used", "terpakai"),
+            caption: ticked.isEmpty ? now : now + "." + (parked < 100_000_000 ? "" : tr(" Another \(ByteFormat.appMemory(parked)) of these apps is compressed or in swap.", " \(ByteFormat.appMemory(parked)) lagi dari app ini sedang dikompres atau ada di swap.")),
             bar: [(restShare / total, Theme.ink), (tickedShare / total, Theme.amber), (freeShare / total, Theme.track)],
             lines: lines,
             note: tr("Apps are quit normally, so they can ask you to save first.",
@@ -222,7 +223,7 @@ private struct AppRow: View {
     let share: Double
 
     var body: some View {
-        let item = PlanItem(target: .app(app), bytes: app.memory)
+        let item = PlanItem(target: .app(app), bytes: app.inMemory)
         let ticked = state.isPlanned(item)
         Button { state.toggle(item) } label: {
             HStack(spacing: 14) {
@@ -255,32 +256,6 @@ private struct AppRow: View {
             Image(nsImage: image).resizable()
         } else {
             Image(systemName: "app").font(.system(size: 20)).foregroundStyle(Theme.faint)
-        }
-    }
-}
-
-/// macOS does not let one app read or change what another starts at login, so this only leads there.
-private struct LoginItems: View {
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            GroupHeader(title: tr("Opens when your Mac starts", "Ikut menyala saat Mac dinyalakan"))
-            HStack(spacing: 20) {
-                Text(tr("macOS does not let other apps read this list. You can see it and turn items off in System Settings.", "macOS tidak mengizinkan app lain membaca daftar ini. Kamu bisa melihat dan mematikannya di Pengaturan Sistem."))
-                    .font(.system(size: 14)).foregroundStyle(Theme.dim)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Button { SMAppService.openSystemSettingsLoginItems() } label: {
-                    HStack(spacing: 6) {
-                        Text(tr("Open the list", "Buka daftarnya"))
-                        Image(systemName: "arrow.up.right").font(.system(size: 11, weight: .semibold))
-                    }
-                    .font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.brand)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(RowStyle())
-            }
-            .padding(.vertical, 14)
-            Rectangle().fill(Theme.line).frame(height: 1)
         }
     }
 }

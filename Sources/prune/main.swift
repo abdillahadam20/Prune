@@ -99,7 +99,7 @@ func printMap() async {
 
 func printApps() {
     for app in AppScanner.openApps() {
-        print("\(ByteFormat.appMemory(app.memory))  \(app.name)" + (app.program.map { "  (menjalankan \($0))" } ?? ""))
+        print("\(ByteFormat.appMemory(app.memory))  (\(ByteFormat.appMemory(app.inMemory)) di memori)  \(app.name)" + (app.program.map { "  (menjalankan \($0))" } ?? ""))
     }
 }
 

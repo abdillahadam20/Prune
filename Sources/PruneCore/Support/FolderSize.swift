@@ -32,15 +32,19 @@ public struct FolderSize: Sendable {
         return sum
     }
 
-    /// Stays on the folder's own disk and never follows symlinks. Unreadable folders count as empty.
+    /// Stays on the folder's own disk and never follows symlinks. Unreadable folders and what is off limits count as empty.
     public static func measure(_ folder: URL) -> FolderSize {
         var size = FolderSize()
-        guard let path = strdup(folder.path) else { return size }
+        guard !OffLimits.contains(folder), let path = strdup(folder.path) else { return size }
         defer { free(path) }
         var paths: [UnsafeMutablePointer<CChar>?] = [path, nil]
         guard let tree = fts_open(&paths, FTS_PHYSICAL | FTS_NOCHDIR | FTS_XDEV, nil) else { return size }
         defer { fts_close(tree) }
         while let entry = fts_read(tree) {
+            if Int32(entry.pointee.fts_info) == FTS_D, OffLimits.contains(path: String(cString: entry.pointee.fts_path)) {
+                fts_set(tree, entry, FTS_SKIP)
+                continue
+            }
             switch Int32(entry.pointee.fts_info) {
             case FTS_DP, FTS_NS, FTS_ERR, FTS_DC: continue
             default: break

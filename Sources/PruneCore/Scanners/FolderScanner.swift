@@ -53,9 +53,9 @@ public enum FolderScanner {
         let isHome = root.resolvingSymlinksInPath().path == home.resolvingSymlinksInPath().path
         let skipped = isHome ? skippedNames.union(["Library", "Applications"]) : skippedNames
         chosen.folders = await withTaskGroup(of: FolderWork?.self) { group in
-            let children = children(of: root)
+            let children = children(of: root, home: home)
             group.addTask { loose(in: root, children: children, now: now) }
-            for child in children where isPlainFolder(child) && !hasGit(child) && !skipped.contains(child.lastPathComponent) {
+            for child in children where !skipped.contains(child.lastPathComponent) && isPlainFolder(child) && !hasGit(child) {
                 let path = child.resolvingSymlinksInPath().path
                 guard !taken.contains(where: { $0.hasPrefix(path + "/") }) else { continue }
                 group.addTask { folder(child, now: now) }
@@ -135,7 +135,8 @@ public enum FolderScanner {
         return values.isDirectory == true && values.isPackage != true && values.isSymbolicLink != true
     }
 
-    private static func children(of folder: URL) -> [URL] {
-        (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: Array(keys), options: .skipsHiddenFiles)) ?? []
+    private static func children(of folder: URL, home: URL = FileManager.default.homeDirectoryForCurrentUser) -> [URL] {
+        ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: Array(keys), options: .skipsHiddenFiles)) ?? [])
+            .filter { !OffLimits.isMediaFolder($0, home: home) }
     }
 }

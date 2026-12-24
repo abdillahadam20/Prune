@@ -18,7 +18,7 @@ public struct DiskFolder: Equatable, Sendable, Identifiable {
         public var isFolder: Bool
     }
 
-    /// Relative to the home folder.
+    /// Relative to the home folder, or to the disk when another disk is mapped. Empty for the files that lie loose on that disk.
     public var path: String
     public var kind: Kind
     /// What is directly inside, biggest first.

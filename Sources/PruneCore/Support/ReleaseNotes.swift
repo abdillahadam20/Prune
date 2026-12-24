@@ -1,0 +1,42 @@
+/// What changed in a version, in the words of someone who uses Prune.
+public struct ReleaseNotes: Equatable, Sendable, Identifiable {
+    public let version: String
+    public let lines: [String]
+    public var id: String { version }
+
+    /// The newest version first. A new version gets its lines at the top, before it is released.
+    public static var all: [ReleaseNotes] {
+        [
+            ReleaseNotes(version: "0.3.0", lines: [
+                tr("A dark look. Pick light, dark or the same as macOS in the settings.",
+                   "Tampilan gelap. Pilih terang, gelap, atau ikut macOS di pengaturan."),
+                tr("The disk map shows every disk, with how much of it is free.",
+                   "Jelajah disk menampilkan semua disk, lengkap dengan sisa ruangnya."),
+                tr("Quitting apps counts only the memory that really comes back, and shows memory, swap and disk before and after.",
+                   "Saat menutup app, yang dihitung hanya memori yang benar-benar kembali. Memori, swap, dan disk sebelum dan sesudahnya juga ditampilkan."),
+                tr("See what starts with your Mac, who made it and where it is.",
+                   "Lihat apa saja yang ikut menyala bersama Mac, siapa pembuatnya, dan di mana letaknya."),
+                tr("Uninstall: sort by size, name or install date, and choose which leftover files go along.",
+                   "Uninstall: urutkan menurut ukuran, nama, atau tanggal pasang, dan pilih sisa file mana yang ikut dibuang."),
+                tr("Home shows your Mac's model, processor, memory and disks.",
+                   "Beranda menampilkan model, prosesor, memori, dan disk Mac kamu."),
+                tr("Fixed: a scan no longer asks for access to Apple Music.", "Perbaikan: pemindaian tidak lagi meminta akses ke Apple Music."),
+            ]),
+            ReleaseNotes(version: "0.2.0", lines: [
+                tr("A new look: the menu is at the top, and Home starts with one scan button.",
+                   "Tampilan baru: menunya di atas, dan Beranda dimulai dari satu tombol pindai."),
+                tr("Work: tick any task or folder, then choose the Trash or deleting it for good.",
+                   "Pekerjaan: centang pekerjaan atau folder mana saja, lalu pilih Trash atau hapus permanen."),
+                tr("Uninstall also handles apps from Homebrew, open apps and apps that need your Mac's password.",
+                   "Uninstall juga bisa untuk app dari Homebrew, app yang masih terbuka, dan app yang butuh password Mac."),
+                tr("Git shows the history of every branch.", "Git menampilkan riwayat semua branch."),
+                tr("Send feedback from inside the app.", "Kirim masukan langsung dari app."),
+                tr("The first version for Windows.", "Versi pertama untuk Windows."),
+            ]),
+            ReleaseNotes(version: "0.1.0", lines: [
+                tr("The first version: Clean, Optimize, Uninstall, Disk map, Work and Git, in English and Indonesian.",
+                   "Versi pertama: Bersihkan, Optimalkan, Uninstall, Jelajah disk, Pekerjaan, dan Git, dalam bahasa Inggris dan Indonesia."),
+            ]),
+        ]
+    }
+}

@@ -5,7 +5,6 @@ public enum DiskMapScanner {
     /// Named one by one: other Library folders hold mail, contacts or data of single apps,
     /// and only looking inside them makes macOS ask the user for permission.
     private static let library = ["Application Support", "Developer", "Android", "pnpm", "Java", "Python", "Logs", "Fonts", "org.swift.swiftpm"]
-    private static let privateNames: Set<String> = ["AddressBook", "CallHistoryDB", "CallHistoryTransactions", "com.apple.TCC", "MobileSync"]
     private static let tools: Set<String> = [
         ".android", ".bun", ".cargo", ".cocoapods", ".colima", ".deno", ".docker", ".gem", ".gradle", ".m2", ".npm", ".nvm",
         ".orbstack", ".pub-cache", ".pyenv", ".rbenv", ".rustup", ".sdkman", ".swiftpm", ".vscode",
@@ -23,9 +22,9 @@ public enum DiskMapScanner {
         for path in paths {
             let folder = home.appendingPathComponent(path)
             guard isFolder(folder) else { continue }
-            for child in (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [] {
+            for child in children(of: folder) {
                 // A cache inside another folder is an entry of its own.
-                guard caches[path + "/" + child.lastPathComponent] == nil, !privateNames.contains(child.lastPathComponent) else { continue }
+                guard caches[path + "/" + child.lastPathComponent] == nil else { continue }
                 work.append((path, child))
             }
         }
@@ -38,10 +37,38 @@ public enum DiskMapScanner {
         .sorted { ($0.bytes, $1.path) > ($1.bytes, $0.path) }
     }
 
+    /// What macOS keeps on every disk for itself, and the Trash.
+    private static let diskParts: Set<String> = [
+        ".Spotlight-V100", ".fseventsd", ".Trashes", ".DocumentRevisions-V100", ".TemporaryItems", ".PKInstallSandboxManager",
+        ".PKInstallSandboxManager-SystemSoftware", ".com.apple.timemachine.donotpresent", "System Volume Information", "$RECYCLE.BIN",
+    ]
+
+    /// Every folder at the top of a disk that is not the startup disk. All of it is the user's own, so none of it can be cleaned.
+    /// A home folder that was moved to this disk is left out: the map of the startup disk covers it, without its guarded parts.
+    public static func scan(disk: URL, home: URL = FileManager.default.homeDirectoryForCurrentUser) async -> [DiskFolder] {
+        let isHome = { (url: URL) in url.standardizedFileURL.path == home.standardizedFileURL.path }
+        let top = children(of: disk).filter { !diskParts.contains($0.lastPathComponent) && !isHome($0) }
+        var work: [(folder: String, child: URL)] = []
+        for item in top {
+            guard isFolder(item) else { work.append(("", item)); continue }
+            for child in children(of: item) where !isHome(child) {
+                work.append((item.lastPathComponent, child))
+            }
+        }
+        return await measure(work).map { DiskFolder(path: $0, kind: .data, parts: sorted($1)) }
+            .filter { $0.bytes > 0 }
+            .sorted { ($0.bytes, $1.path) > ($1.bytes, $0.path) }
+    }
+
     /// What is directly inside any folder, biggest first.
     public static func contents(of folder: URL) async -> [DiskFolder.Part] {
-        let children = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
-        return sorted(await measure(children.map { ("", $0) })[""] ?? [])
+        return sorted(await measure(children(of: folder).map { ("", $0) })[""] ?? [])
+    }
+
+    /// Without what is off limits, so nothing after this looks at it.
+    private static func children(of folder: URL) -> [URL] {
+        guard !OffLimits.contains(folder) else { return [] }
+        return ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []).filter { !OffLimits.contains($0) }
     }
 
     private static func sorted(_ parts: [DiskFolder.Part]) -> [DiskFolder.Part] {

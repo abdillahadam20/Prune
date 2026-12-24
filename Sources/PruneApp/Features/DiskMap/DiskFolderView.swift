@@ -12,8 +12,8 @@ struct DiskFolderView: View {
     /// What is in the last of them; nil while it is being measured.
     @State private var inner: [DiskFolder.Part]?
 
-    private var path: String { ([folder.path] + trail).joined(separator: "/") }
-    private var url: URL { FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(path) }
+    private var path: String { ([folder.path] + trail).filter { !$0.isEmpty }.joined(separator: "/") }
+    private var url: URL { path.isEmpty ? state.mapRoot : state.mapRoot.appendingPathComponent(path) }
     private var parts: [DiskFolder.Part]? { trail.isEmpty ? folder.parts : inner }
 
     var body: some View {
@@ -24,8 +24,8 @@ struct DiskFolderView: View {
                         if trail.isEmpty { state.openedDiskFolder = nil } else { open(trail.dropLast()) }
                     }
                     DetailHeader(pill: folder.group.title, symbol: "folder.fill", tint: folder.group.tint,
-                                 title: trail.last ?? folder.title, subtitle: "~/" + path,
-                                 statement: trail.isEmpty ? folder.group.statement : tr("Part of \(folder.title).", "Bagian dari \(folder.title)."),
+                                 title: trail.last ?? folder.title, subtitle: state.mapPath(path),
+                                 statement: trail.isEmpty ? statement : tr("Part of \(folder.title).", "Bagian dari \(folder.title)."),
                                  advice: trail.isEmpty ? advice : innerAdvice)
                 }
                 FactGrid {
@@ -67,6 +67,10 @@ struct DiskFolderView: View {
         }
     }
 
+    private var statement: String {
+        state.pickedVolume.map { tr("This is on the disk \($0.name).", "Ini ada di disk \($0.name).") } ?? folder.group.statement
+    }
+
     private func open(_ names: [String]) {
         inner = nil
         trail = names
@@ -81,7 +85,8 @@ struct DiskFolderView: View {
     }
 
     private var advice: String {
-        switch folder.kind {
+        if state.pickedVolume != nil { return DiskFolder.ownFilesNote }
+        return switch folder.kind {
         case .cache:
             state.planItem(for: folder) == nil
                 ? tr("Nothing in it can be cleaned right now, because its app or tool is running.", "Belum ada yang bisa dibersihkan sekarang, karena app atau alatnya sedang jalan.")
@@ -121,7 +126,7 @@ private struct PartList: View {
             if parts.count > shown, !showsAll {
                 Button { showsAll = true } label: {
                     Text(tr("Show \(parts.count - shown) more", "Tampilkan \(parts.count - shown) lagi"))
-                        .font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.brand).contentShape(Rectangle())
+                        .font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.accent).contentShape(Rectangle())
                 }
                 .buttonStyle(RowStyle())
                 .padding(.top, 14)
@@ -189,8 +194,13 @@ extension DiskFolder {
         }
     }
 
+    static var ownFilesNote: String {
+        tr("These are your own files. Prune only shows how much room they take.", "Ini file kamu sendiri. Prune hanya menunjukkan ukurannya.")
+    }
+
     var title: String {
         if case .cache(let kind) = kind { return kind.name }
+        if path.isEmpty { return tr("Files outside folders", "File di luar folder") }
         return switch path {
         case "Library/Application Support": tr("App data", "Data app")
         case "Library/Android": "Android SDK"

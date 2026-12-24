@@ -32,15 +32,45 @@ public struct InstalledApp: Equatable, Sendable {
     public var isRunning = false
     /// Finder has to move it, and macOS asks for the Mac's password.
     public var asksPassword = false
+    /// When it came into its folder. An update that replaces the whole app counts as well.
+    public var installedAt: Date?
+    /// What each of `leftovers` takes. Empty until measured.
+    public var leftoverSizes: [URL: Int64] = [:]
 
     /// Homebrew deletes the app for good, so only its files can be put back.
     public var isDeletedByHomebrew: Bool { cask != nil && !asksPassword }
 
     public var bytes: Int64 { appBytes + leftoverBytes }
 
+    /// The same app, but uninstalling it leaves these files where they are.
+    public func keeping(_ kept: Set<URL>) -> InstalledApp {
+        var app = self
+        app.leftovers.removeAll(where: kept.contains)
+        app.leftoverBytes = max(leftoverBytes - leftovers.filter(kept.contains).reduce(0) { $0 + (leftoverSizes[$1] ?? 0) }, 0)
+        return app
+    }
+
     /// No sign of use for three months. Without any date nothing is claimed.
     public func isRare(now: Date = Date()) -> Bool {
         guard !isRunning, let lastSign else { return false }
         return now.timeIntervalSince(lastSign) > Self.rareAfter
+    }
+}
+
+public enum InstalledAppOrder: CaseIterable, Sendable {
+    /// Biggest first, or newest first.
+    case size, name, installed
+
+    public func sorted(_ apps: [InstalledApp]) -> [InstalledApp] {
+        let byName = { (a: InstalledApp, b: InstalledApp) in a.name.localizedCaseInsensitiveCompare(b.name) == .orderedAscending }
+        return switch self {
+        case .size: apps.sorted { $0.bytes == $1.bytes ? byName($0, $1) : $0.bytes > $1.bytes }
+        case .name: apps.sorted(by: byName)
+        // Without a date it goes last.
+        case .installed: apps.sorted { a, b in
+            let (first, second) = (a.installedAt ?? .distantPast, b.installedAt ?? .distantPast)
+            return first == second ? byName(a, b) : first > second
+        }
+        }
     }
 }

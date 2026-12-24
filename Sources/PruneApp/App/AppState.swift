@@ -67,7 +67,15 @@ final class AppState {
         }
     }
 
+    var appearance = Appearance.light {
+        didSet {
+            appearance.apply()
+            UserDefaults.standard.set(appearance.rawValue, forKey: "appearance")
+        }
+    }
+
     init() {
+        appearance = .saved
         // didSet does not run here, so set both.
         if let saved = UserDefaults.standard.string(forKey: "language").flatMap(Language.init) {
             Language.current = saved
@@ -289,6 +297,75 @@ final class AppState {
         if scanStep == .hiddenFolders { scanStep = nil }
     }
 
+    /// The startup disk first.
+    private(set) var volumes: [Volume] = []
+    /// The disk shown on the Disk map screen; nil for the startup disk.
+    private(set) var pickedVolume: Volume?
+    /// Maps of the other disks, by where they are mounted. Kept until Prune closes or the user scans again.
+    private(set) var otherMaps: [String: [DiskFolder]] = [:]
+    private var mappingVolumes: Set<String> = []
+
+    var shownMap: [DiskFolder]? { pickedVolume.map { otherMaps[$0.id] } ?? diskMap }
+    var isMappingShown: Bool { pickedVolume.map { mappingVolumes.contains($0.id) } ?? isMappingDisk }
+    /// Where the paths on the shown map start.
+    var mapRoot: URL { pickedVolume?.url ?? FileManager.default.homeDirectoryForCurrentUser }
+
+    func mapPath(_ path: String) -> String { (pickedVolume.map { $0.url.path + "/" } ?? "~/") + path }
+
+    /// Another disk is measured right away, because picking it is asking for it.
+    func pick(_ volume: Volume) {
+        openedDiskFolder = nil
+        pickedVolume = volume.isStartup ? nil : volume
+        if !volume.isStartup, otherMaps[volume.id] == nil { Task { await map(volume) } }
+    }
+
+    func mapShown() async {
+        if let pickedVolume { await map(pickedVolume) } else { await mapDisk() }
+    }
+
+    private func map(_ volume: Volume) async {
+        guard mappingVolumes.insert(volume.id).inserted else { return }
+        let found = await DiskMapScanner.scan(disk: volume.url)
+        mappingVolumes.remove(volume.id)
+        // It may have been taken out in the meantime.
+        if volumes.contains(where: { $0.id == volume.id }) { otherMaps[volume.id] = found }
+    }
+
+    /// What this Mac is; nil until it is read once.
+    private(set) var device: DeviceInfo?
+    /// By where the disk is mounted. Without an entry the disk said nothing.
+    private(set) var diskHealth: [String: DiskHealth] = [:]
+    private var askedHealth: Set<String> = []
+
+    /// Once for every disk that shows up: it takes a moment, and it does not change by the minute.
+    private func readHealth() async {
+        let mounted = Set(volumes.map(\.id))
+        askedHealth.formIntersection(mounted)
+        diskHealth = diskHealth.filter { mounted.contains($0.key) }
+        for volume in volumes where askedHealth.insert(volume.id).inserted {
+            diskHealth[volume.id] = await Task.detached(priority: .utility) { DeviceScanner.health(of: volume.url) }.value
+        }
+    }
+
+    private func refreshVolumes() async {
+        volumes = await Task.detached(priority: .utility) { VolumeScanner.scan() }.value
+        let mounted = Set(volumes.map(\.id))
+        otherMaps = otherMaps.filter { mounted.contains($0.key) }
+        if let picked = pickedVolume, !mounted.contains(picked.id) {
+            openedDiskFolder = nil
+            pickedVolume = nil
+        }
+    }
+
+    func watchVolumes() async {
+        device = DeviceScanner.scan()
+        while !Task.isCancelled {
+            await refreshVolumes()
+            await readHealth()
+            try? await Task.sleep(for: .seconds(10))
+        }
+    }
+
     // MARK: Git tasks
 
     /// Last finished worktree scan; nil until the first one completes.
@@ -335,6 +412,8 @@ final class AppState {
     private(set) var isRunningPlan = false
     /// Shown in the plan panel until dismissed.
     private(set) var planResults: [PlanResult]?
+    /// Measured, not added up: other apps go on using memory and disk meanwhile.
+    private(set) var planChange: UsageChange?
 
     var cleanItems: [PlanItem] {
         guard let storage else { return [] }
@@ -343,7 +422,7 @@ final class AppState {
     }
 
     var appItems: [PlanItem] {
-        (apps ?? []).filter { $0.program == nil }.map { PlanItem(target: .app($0), bytes: $0.memory) }
+        (apps ?? []).filter { $0.program == nil }.map { PlanItem(target: .app($0), bytes: $0.inMemory) }
     }
 
     /// Apps in the Applications folders, biggest first; nil until the first scan completes.
@@ -379,17 +458,19 @@ final class AppState {
         } else if unticked.remove(item.id) == nil { unticked.insert(item.id) }
     }
 
-    func dismissResults() { planResults = nil }
+    func dismissResults() { planResults = nil; planChange = nil }
 
     /// The full scan decides what may go, so nothing runs before it is done.
     var canRunPlan: Bool { !isRunningPlan && !isScanningWork && !isLoadingPullRequests }
 
-    /// Quits apps and deletes for good. Only a PlanQuestion calls this, with exactly the items it named.
+    /// Quits apps and deletes for good. Only a PlanQuestion calls this, with exactly the items and files it named.
     /// `way` is for work that is not finished. The rest has only one way to go.
     func runPlan(_ items: [PlanItem], _ way: Remover.Way) async {
         guard canRunPlan else { return }
         isRunningPlan = true
         planResults = nil
+        planChange = nil
+        let before = SystemScanner.usage()
         let openApps = OpenApps.names()
         // Together, because one app may sit waiting for an answer from the user.
         var outcomes: [String: ActionOutcome] = [:]
@@ -414,6 +495,9 @@ final class AppState {
             }.value
             if let outcome = outcomes[item.id] { takeOffLists(item, outcome) }
         }
+        // macOS needs a moment to take the memory back.
+        try? await Task.sleep(for: .seconds(1.5))
+        if let before, let after = SystemScanner.usage() { planChange = UsageChange(before: before, after: after) }
         planResults = items.compactMap { item in outcomes[item.id].map { PlanResult(item: item, outcome: $0, isInTrash: (item.isUninstall && !item.isDeletedByHomebrew) || (item.isOwnWork && way == .trash)) } }
         // What else was ticked stays ticked.
         tickedApps.subtract(items.map(\.id))
@@ -439,6 +523,15 @@ final class AppState {
         case .uninstall(let app): installed?.removeAll { $0.url == app.url }
         case .app: break
         }
+    }
+
+    // MARK: Startup
+
+    /// What starts with the Mac; nil until it is read.
+    private(set) var startupItems: [StartupItem]?
+
+    func readStartupItems() async {
+        startupItems = await Task.detached(priority: .userInitiated) { StartupScanner.scan() }.value
     }
 
     // MARK: Memory

@@ -38,7 +38,7 @@ public enum CacheKind: String, CaseIterable, Sendable {
         guard self == .apps else { return children }
         return children.filter { child in
             let name = child.lastPathComponent.lowercased()
-            return !Self.systemCaches.contains(name) && !name.hasPrefix("com.apple.") && !name.hasPrefix(".")
+            return !Self.systemCaches.contains(name) && !OffLimits.contains(child) && !name.hasPrefix(".")
                 && !openApps.contains { name == $0 || name.hasPrefix($0 + ".") }
         }
     }

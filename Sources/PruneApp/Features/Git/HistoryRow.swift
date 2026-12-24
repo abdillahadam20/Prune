@@ -77,7 +77,7 @@ struct Avatar: View {
     var body: some View {
         Text(initials).font(.system(size: 10.5, weight: .bold)).foregroundStyle(color)
             .frame(width: 26, height: 26)
-            .background(.white, in: Circle())
+            .background(Theme.surface, in: Circle())
             .overlay { Circle().fill(color.opacity(0.13)) }
             .accessibilityLabel(name)
     }
@@ -88,7 +88,7 @@ struct Avatar: View {
 
     private var color: Color {
         // Swift's own hash changes with every start of the app.
-        let colors = [Theme.brand, Theme.violet, Theme.blue, Theme.amber]
+        let colors = [Theme.accent, Theme.violet, Theme.blue, Theme.amber]
         return colors[Int(name.unicodeScalars.reduce(UInt32(7)) { $0 &* 31 &+ $1.value } % UInt32(colors.count))]
     }
 }
@@ -127,7 +127,7 @@ struct GraphCell: View {
             for lane in row.outgoing { line(dot, CGPoint(x: x(lane), y: size.height), lane) }
             let radius: CGFloat = isSmall ? 3.5 : 5
             let circle = Path(ellipseIn: CGRect(x: dot.x - radius, y: dot.y - radius, width: radius * 2, height: radius * 2))
-            canvas.fill(circle, with: .color(isHollow ? .white : color(row.lane)))
+            canvas.fill(circle, with: .color(isHollow ? Theme.surface : color(row.lane)))
             if isHollow { canvas.stroke(circle, with: .color(color(row.lane)), lineWidth: 2) }
         }
         .frame(width: CGFloat(lanes) * Self.step, height: height)
@@ -163,7 +163,7 @@ struct RefTags: View {
     /// The rest become a number.
     let shown: Int
     /// The colour of the branch line they sit on.
-    var tint = Theme.brand
+    var tint = Theme.accent
     var here: String?
     /// Leaves more of a narrow row to the commit's title.
     var isShort = false
@@ -178,7 +178,7 @@ struct RefTags: View {
                 Text(shortened(ref.name) + (isHere && !isShort ? tr(", you are here", ", kamu di sini") : ""))
                     .font(.system(size: 11.5, weight: .semibold)).lineLimit(1)
             }
-            .foregroundStyle(isHere ? .white : color)
+            .foregroundStyle(isHere ? Theme.surface : color)
             .padding(.horizontal, 7).frame(height: 20)
             .background(color.opacity(isHere ? 1 : 0.12), in: RoundedRectangle(cornerRadius: 5))
             .fixedSize()

@@ -247,7 +247,7 @@ private struct CommitList: View {
             HStack(spacing: 10) {
                 GraphCell(row: start.graph, lanes: lanes, height: 60, tint: Theme.green)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(tr("Continues from \(main)", "Lanjutan dari \(main)")).font(.system(size: 13.5, weight: .semibold)).foregroundStyle(Theme.brand)
+                    Text(tr("Continues from \(main)", "Lanjutan dari \(main)")).font(.system(size: 13.5, weight: .semibold)).foregroundStyle(Theme.accent)
                     Text(start.commit.subject + ", " + ago(start.commit.date)).font(.system(size: 12.5)).foregroundStyle(Theme.dim)
                 }
                 .lineLimit(1)
