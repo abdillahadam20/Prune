@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** Privacy and Terms: one text per language, with the day it last changed. */
+/** Privacy, Terms and What's new: one text per language, with the day it last changed. */
 const { locale, t } = useI18n()
 const bare = useBarePath()
 

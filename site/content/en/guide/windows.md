@@ -19,7 +19,7 @@ The Work and Git screens use git. Without it, the rest of Prune works as usual.
 
 | On Windows | What to expect |
 | --- | --- |
-| Uninstall | Prune opens the app's own uninstaller. That cannot be undone. Only the folders an app leaves in AppData go to the Recycle Bin. |
+| Uninstall | Prune opens the app's own uninstaller. That cannot be undone. What the app leaves behind is listed first, and what you leave ticked goes to the Recycle Bin. |
 | Microsoft Store apps | Not listed. Remove them in the Windows settings. |
 | Caches | The caches of a browser or app are only cleaned while it is closed. |
 | Tasks that are not finished, and folders without git | You choose between the Recycle Bin and deleting for good. |

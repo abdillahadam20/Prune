@@ -20,3 +20,7 @@ The row says when something is different:
 | asks for your password | macOS shows its own password window. Prune never sees what you type. |
 | needs permission | Turn on Prune under App Management in Privacy & Security, then open Prune again. |
 | Copy brew command | Prune cannot do this one. Paste the command into your terminal. |
+
+You can sort the list by size, name or install date.
+
+Before anything is uninstalled, Prune lists the files each app leaves behind with their sizes. Take the tick off what you want to keep, for example when you plan to install the app again.

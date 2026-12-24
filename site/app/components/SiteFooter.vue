@@ -10,7 +10,7 @@ const groups = computed(() => [
     { text: t('nav.download'), to: `${localePath('/')}#download` },
     { text: t('nav.guide'), to: localePath('/guide') },
     { text: t('nav.blog'), to: localePath('/blog') },
-    { text: t('footer.releases'), href: `${REPO}/releases` },
+    { text: t('footer.releases'), to: localePath('/changelog') },
   ] },
   { title: t('footer.project'), links: [
     { text: t('footer.source'), href: REPO },

@@ -24,7 +24,7 @@ const blog = {
   }),
 }
 
-// Privacy and Terms.
+// Privacy, Terms and What's new.
 const legal = {
   type: 'page' as const,
   schema: z.object({

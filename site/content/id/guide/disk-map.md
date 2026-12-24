@@ -12,3 +12,5 @@ Finder menyembunyikan folder seperti `.cache` dan `Library`. Klik **Ukur folder 
 | Hijau, bisa dibersihkan | Cache yang sama seperti di layar Bersihkan. Centang satu untuk menambahkannya ke rencana. |
 | Cokelat, bersihkan di alatnya | Unduhan sebuah alat developer, misalnya emulator Android atau versi Node. Hapus yang lama dari dalam alatnya. |
 | Biru, hanya dilihat | Pengaturan dan data. Prune hanya menampilkannya. |
+
+Kalau komputermu punya lebih dari satu disk, pilih disknya di bagian atas. Tiap disk punya petanya sendiri.
