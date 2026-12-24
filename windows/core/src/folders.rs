@@ -254,6 +254,8 @@ mod tests {
     #[cfg(windows)]
     fn link(from: &Path, to: &Path) {
         use std::process::Command;
+        // mklink takes a '/' in a path for one of its options.
+        let [from, to] = [from, to].map(|path| path.to_string_lossy().replace('/', "\\"));
         let made = Command::new("cmd").args(["/C", "mklink", "/J"]).arg(from).arg(to).output().unwrap();
         assert!(made.status.success());
     }

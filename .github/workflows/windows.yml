@@ -25,7 +25,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with: { persist-credentials: false }
-      - run: cargo test --locked -p prune-core
+      - run: cargo test --locked --no-fail-fast -p prune-core
       - run: cargo clippy --locked -p prune-core --all-targets -- -D warnings
 
   app:
