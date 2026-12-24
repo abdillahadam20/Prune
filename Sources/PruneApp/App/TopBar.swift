@@ -10,6 +10,8 @@ struct TopBar: View {
     @State private var showsSettings = false
     /// Held until the settings have closed, because macOS drops a dialog shown while a popover is closing.
     @State private var showsUpdate = false
+    @State private var wantsNews = false
+    @State private var showsNews = false
     @State private var notchWidth: CGFloat = 480
 
     private var updates: UpdateState { state.updates }
@@ -51,6 +53,7 @@ struct TopBar: View {
             .frame(width: box.size.width, height: 60)
             .background(TitleBar())
             .sheet(isPresented: Bindable(state).isGivingFeedback) { FeedbackDialog(note: $note) }
+            .sheet(isPresented: $showsNews) { NewsDialog() }
             .onChange(of: updates.isAsking) { _, isAsking in
                 if isAsking, showsSettings { showsSettings = false } else { showsUpdate = isAsking }
             }
@@ -59,7 +62,13 @@ struct TopBar: View {
                 if case .installing = old, case .failed = new { showsSettings = true }
             }
             .onChange(of: showsSettings) { _, isOpen in
-                guard !isOpen, updates.isAsking else { return }
+                guard !isOpen else { return }
+                if wantsNews {
+                    wantsNews = false
+                    Task { @MainActor in showsNews = true }
+                    return
+                }
+                guard updates.isAsking else { return }
                 Task { @MainActor in showsUpdate = true }
             }
             .onPreferenceChange(NotchWidthKey.self) { width in
@@ -180,7 +189,7 @@ struct TopBar: View {
         .buttonStyle(RowStyle())
         .help(tr("Settings", "Pengaturan"))
         .accessibilityLabel(tr("Settings", "Pengaturan"))
-        .popover(isPresented: $showsSettings, arrowEdge: .bottom) { SettingsPanel() }
+        .popover(isPresented: $showsSettings, arrowEdge: .bottom) { SettingsPanel { wantsNews = true; showsSettings = false } }
     }
 
     @ViewBuilder private var updateQuestion: some View {
