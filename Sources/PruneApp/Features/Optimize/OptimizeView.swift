@@ -120,7 +120,7 @@ struct OptimizeView: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(tr("Apps are quit normally, the same as Cmd-Q. Most apps ask first when something is not saved.", "App ditutup secara normal, sama seperti Cmd-Q. Kalau ada file belum disimpan, app-nya biasanya bertanya dulu."))
                 Text(tr("Servers and databases that an app runs stop with it. A terminal that is running a program cannot be ticked.", "Server atau database yang dijalankan sebuah app ikut berhenti. Terminal yang sedang menjalankan program tidak bisa dicentang."))
-                Text(tr("App sizes include the part that sits in swap, so together they can exceed your Mac's memory.", "Ukuran app mencakup bagiannya yang ada di swap, jadi jumlahnya bisa melebihi memori Mac kamu."))
+                Text(tr("App sizes include what is compressed or in swap, like in Activity Monitor. The plan counts only what is in memory now, because that is what quitting gives back.", "Ukuran app mencakup bagiannya yang dikompres atau ada di swap, sama seperti Activity Monitor. Rencana hanya menghitung yang ada di memori sekarang, karena itu yang kembali saat app ditutup."))
             }
             .fixedSize(horizontal: false, vertical: true)
         }
@@ -139,6 +139,7 @@ private struct MemoryAfterQuitting: View {
     var body: some View {
         let ticked = state.appItems.filter(state.isPlanned)
         let tickedBytes = ticked.reduce(0) { $0 + $1.bytes }
+        let parked = ticked.reduce(Int64(0)) { if case .app(let app) = $1.target { $0 + app.memory - app.inMemory } else { $0 } }
         let remaining = max(usage.memoryUsed - tickedBytes, 0)
         let used = Double(usage.memoryUsed)
         let total = Double(max(usage.memoryTotal, 1))
@@ -156,8 +157,8 @@ private struct MemoryAfterQuitting: View {
             + ByteFormat.memory(usage.memoryTotal, digits: 0)
         return SidePanel(
             title: tr("Memory after quitting", "Memori setelah ditutup"),
-            headline: ByteFormat.memory(remaining) + " " + tr("used", "terpakai"),
-            caption: ticked.isEmpty ? now : now + tr(". You may get back a little less.", ". Yang kembali bisa sedikit lebih kecil."),
+            headline: (ticked.isEmpty ? "" : "± ") + ByteFormat.memory(remaining) + " " + tr("used", "terpakai"),
+            caption: ticked.isEmpty ? now : now + "." + (parked < 100_000_000 ? "" : tr(" Another \(ByteFormat.appMemory(parked)) of these apps is compressed or in swap.", " \(ByteFormat.appMemory(parked)) lagi dari app ini sedang dikompres atau ada di swap.")),
             bar: [(restShare / total, Theme.ink), (tickedShare / total, Theme.amber), (freeShare / total, Theme.track)],
             lines: lines,
             note: tr("Apps are quit normally, so they can ask you to save first.",
@@ -222,7 +223,7 @@ private struct AppRow: View {
     let share: Double
 
     var body: some View {
-        let item = PlanItem(target: .app(app), bytes: app.memory)
+        let item = PlanItem(target: .app(app), bytes: app.inMemory)
         let ticked = state.isPlanned(item)
         Button { state.toggle(item) } label: {
             HStack(spacing: 14) {

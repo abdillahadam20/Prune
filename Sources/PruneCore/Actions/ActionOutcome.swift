@@ -4,6 +4,8 @@ public enum ActionOutcome: Equatable, Sendable {
         case branchKept
         case foldersKept(Int)
         case leftoversKept(Int)
+        /// The app closed, but this many of its helpers go on.
+        case helpersRunning(Int)
         case homebrewUnfinished(command: String)
     }
 

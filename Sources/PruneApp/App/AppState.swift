@@ -394,6 +394,8 @@ final class AppState {
     private(set) var isRunningPlan = false
     /// Shown in the plan panel until dismissed.
     private(set) var planResults: [PlanResult]?
+    /// Measured, not added up: other apps go on using memory and disk meanwhile.
+    private(set) var planChange: UsageChange?
 
     var cleanItems: [PlanItem] {
         guard let storage else { return [] }
@@ -402,7 +404,7 @@ final class AppState {
     }
 
     var appItems: [PlanItem] {
-        (apps ?? []).filter { $0.program == nil }.map { PlanItem(target: .app($0), bytes: $0.memory) }
+        (apps ?? []).filter { $0.program == nil }.map { PlanItem(target: .app($0), bytes: $0.inMemory) }
     }
 
     /// Apps in the Applications folders, biggest first; nil until the first scan completes.
@@ -438,7 +440,7 @@ final class AppState {
         } else if unticked.remove(item.id) == nil { unticked.insert(item.id) }
     }
 
-    func dismissResults() { planResults = nil }
+    func dismissResults() { planResults = nil; planChange = nil }
 
     /// The full scan decides what may go, so nothing runs before it is done.
     var canRunPlan: Bool { !isRunningPlan && !isScanningWork && !isLoadingPullRequests }
@@ -449,6 +451,8 @@ final class AppState {
         guard canRunPlan else { return }
         isRunningPlan = true
         planResults = nil
+        planChange = nil
+        let before = SystemScanner.usage()
         let openApps = OpenApps.names()
         // Together, because one app may sit waiting for an answer from the user.
         var outcomes: [String: ActionOutcome] = [:]
@@ -473,6 +477,9 @@ final class AppState {
             }.value
             if let outcome = outcomes[item.id] { takeOffLists(item, outcome) }
         }
+        // macOS needs a moment to take the memory back.
+        try? await Task.sleep(for: .seconds(1.5))
+        if let before, let after = SystemScanner.usage() { planChange = UsageChange(before: before, after: after) }
         planResults = items.compactMap { item in outcomes[item.id].map { PlanResult(item: item, outcome: $0, isInTrash: (item.isUninstall && !item.isDeletedByHomebrew) || (item.isOwnWork && way == .trash)) } }
         // What else was ticked stays ticked.
         tickedApps.subtract(items.map(\.id))

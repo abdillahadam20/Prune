@@ -40,3 +40,35 @@ private func node(_ pid: pid_t, parent: pid_t = 1, responsible: pid_t? = nil, _ 
     #expect(AppScanner.isOffLimits(pid: 1, bundleID: "com.apple.finder"))
     #expect(AppScanner.isOffLimits(pid: getpid(), bundleID: nil))
 }
+
+@Test func countsOnlyWhatIsInMemory() throws {
+    let own = try #require(AppScanner.nodes().first { $0.pid == getpid() })
+    #expect(own.inMemory > 0 && own.inMemory <= own.memory && own.startedAt > 0)
+    var parked = node(11, parent: 10, "Helper", 30)
+    parked.inMemory = 4
+    let load = AppScanner.loads(of: [10], among: [node(10, "Browser", 100), parked])[10]
+    #expect(load?.memory == 130 && load?.inMemory == 4)
+}
+
+@Test func countsOnlyHelpersThatReallyEnded() async throws {
+    let programs = try (0..<2).map { _ in try Process.run(URL(fileURLWithPath: "/bin/sleep"), arguments: ["30"]) }
+    defer { programs[1].terminate() }
+    var nodes = AppScanner.nodes().filter { node in programs.contains { $0.processIdentifier == node.pid } }
+    #expect(nodes.count == 2 && nodes.allSatisfy(AppScanner.isAlive))
+    for index in nodes.indices { nodes[index].inMemory = nodes[index].pid == programs[0].processIdentifier ? 5 : 70 }
+    programs[0].terminate()
+    programs[0].waitUntilExit()
+    let result = await AppQuitter.settle(nodes, patience: .milliseconds(300))
+    #expect(result.freed == 5 && result.stillRunning == 1)
+    // The same pid, but started at another moment.
+    var reused = try #require(nodes.first { $0.pid == programs[1].processIdentifier })
+    reused.startedAt += 1
+    #expect(!AppScanner.isAlive(reused))
+}
+
+@Test func saysWhenMemoryDidNotComeBack() {
+    let usage = { (used: Int64) in SystemUsage(memoryUsed: used, memoryTotal: 100, swapUsed: 0, swapTotal: 0, diskFree: 1, diskTotal: 2) }
+    #expect(UsageChange(before: usage(90), after: usage(80)).fellShort(of: 30))
+    #expect(!UsageChange(before: usage(90), after: usage(70)).fellShort(of: 30))
+    #expect(!UsageChange(before: usage(90), after: usage(95)).fellShort(of: 0))
+}

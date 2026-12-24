@@ -19,10 +19,25 @@ public enum AppQuitter {
         let deadline = ContinuousClock.now + patience
         while ContinuousClock.now < deadline {
             // isTerminated only updates with a main run loop, so ask the kernel.
-            if kill(app.pid, 0) == -1, errno == ESRCH { return .done(freed: load?.memory ?? app.memory, note: nil) }
+            if kill(app.pid, 0) == -1, errno == ESRCH {
+                let (freed, helpers) = await settle(load?.nodes ?? [])
+                return .done(freed: freed, note: helpers > 0 ? .helpersRunning(helpers) : nil)
+            }
             try? await Task.sleep(for: .milliseconds(200))
         }
         return .skipped(.stillOpen)
+    }
+
+    /// Gives the app's helpers a moment to end too. Only what really ended counts as freed.
+    static func settle(_ nodes: [AppScanner.Node], patience: Duration = .seconds(5)) async -> (freed: Int64, stillRunning: Int) {
+        let deadline = ContinuousClock.now + patience
+        var alive = nodes.filter(AppScanner.isAlive)
+        while !alive.isEmpty, ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(200))
+            alive = alive.filter(AppScanner.isAlive)
+        }
+        let left = Set(alive.map(\.pid))
+        return (nodes.reduce(0) { left.contains($1.pid) ? $0 : $0 + $1.inMemory }, alive.count)
     }
 
     /// Asks everything the app has open to quit, also what sits in the menu bar. Returns why it is still there, or nil.

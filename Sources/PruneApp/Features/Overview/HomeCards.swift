@@ -265,7 +265,7 @@ struct OptimizeHomeCard: View {
     private var summary: String {
         let idle = state.idleApps
         if !idle.isEmpty {
-            let memory = idle.reduce(Int64(0)) { $0 + $1.memory }
+            let memory = idle.reduce(Int64(0)) { $0 + $1.inMemory }
             return counted(idle.count, "app", "app") + tr(" not in use, ", " tidak dipakai, ")
                 + ByteFormat.appMemory(memory) + tr(" of memory", " memori")
         }
