@@ -6,6 +6,7 @@ struct InstalledRow: View {
     @Environment(AppState.self) private var state
     let app: InstalledApp
     let largest: Int64
+    var showsInstallDate = false
     /// Asks first, about this app alone.
     let onUninstall: () -> Void
 
@@ -49,11 +50,16 @@ struct InstalledRow: View {
     }
 
     private var remark: String {
-        var parts = [app.signOfUse]
+        var parts = [showsInstallDate ? installed : app.signOfUse]
         if app.isRunning { parts.append(tr("still open", "masih terbuka")) }
         if app.cask != nil { parts.append(tr("from Homebrew", "dari Homebrew")) }
         if app.asksPassword { parts.append(tr("asks for your password", "minta password")) }
         return parts.joined(separator: ", ")
+    }
+
+    private var installed: String {
+        guard let date = app.installedAt else { return tr("no install date", "tanggal pasang tidak ada") }
+        return tr("installed ", "dipasang ") + date.formatted(.dateTime.day().month(.abbreviated).year().locale(Language.current.locale))
     }
 
     private var sizes: some View {

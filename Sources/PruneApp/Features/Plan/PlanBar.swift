@@ -97,7 +97,7 @@ struct PlanBar: View {
         .background(Theme.paper)
         .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: 1) }
         .sheet(isPresented: $isConfirming) {
-            PlanQuestion(items: items) { [items] way in Task { await state.runPlan(items, way) } }
+            PlanQuestion(items: items) { items, way in Task { await state.runPlan(items, way) } }
         }
         .onChange(of: hasResults) { _, hasResults in
             if hasResults {

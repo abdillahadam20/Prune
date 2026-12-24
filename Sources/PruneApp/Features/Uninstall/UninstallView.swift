@@ -6,6 +6,7 @@ struct UninstallView: View {
     @Environment(AppState.self) private var state
     @Environment(\.layout) private var layout
     @State private var part: Part = .rare
+    @State private var order: InstalledAppOrder = .size
     @State private var didPickInitial = false
     /// The one app whose own button was clicked. The rest of the plan stays out of it.
     @State private var asked: PlanItem?
@@ -37,8 +38,9 @@ struct UninstallView: View {
         }
         .disabled(state.isRunningPlan)
         .sheet(item: $asked) { item in
-            PlanQuestion(items: [item]) { way in Task { await state.runPlan([item], way) } }
+            PlanQuestion(items: [item]) { items, way in Task { await state.runPlan(items, way) } }
         }
+        .onChange(of: part) { order = part == .all ? .name : .size }
         .onAppear { pickInitial() }
         .onChange(of: state.installed) { _, apps in
             guard apps != nil else { return }
@@ -83,14 +85,7 @@ struct UninstallView: View {
     }
 
     private func shownApps(_ apps: [InstalledApp]) -> [InstalledApp] {
-        func bySize(_ a: InstalledApp, _ b: InstalledApp) -> Bool {
-            a.bytes == b.bytes ? a.name.localizedCaseInsensitiveCompare(b.name) == .orderedAscending : a.bytes > b.bytes
-        }
-        switch part {
-        case .rare: return apps.filter { $0.isRare() }.sorted(by: bySize)
-        case .all: return apps.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
-        case .largest: return apps.sorted(by: bySize)
-        }
+        order.sorted(part == .rare ? apps.filter { $0.isRare() } : apps)
     }
 
     private var listTitle: String {
@@ -102,9 +97,10 @@ struct UninstallView: View {
     }
 
     private var listRemark: String {
-        switch part {
-        case .rare, .largest: tr("largest first", "diurutkan dari yang terbesar")
-        case .all: tr("by name", "urut nama")
+        switch order {
+        case .size: tr("largest first", "diurutkan dari yang terbesar")
+        case .name: tr("by name", "urut nama")
+        case .installed: tr("newest first", "yang terbaru dulu")
         }
     }
 
@@ -120,13 +116,22 @@ struct UninstallView: View {
         let largest = apps.map(\.bytes).max() ?? 1
         return VStack(alignment: .leading, spacing: 32) {
             VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 12) {
+                    Text(tr("Sort by", "Urutkan")).font(.system(size: 13)).foregroundStyle(Theme.dim)
+                    SegmentSwitch(label: tr("Sort by", "Urutkan"), options: [
+                        (value: InstalledAppOrder.size, name: tr("Size", "Ukuran")), (value: .name, name: tr("Name", "Nama")),
+                        (value: .installed, name: tr("Installed", "Tanggal pasang")),
+                    ], selection: order) { order = $0 }
+                    .frame(width: 330)
+                }
+                .padding(.bottom, 18)
                 GroupHeader(title: listTitle, remark: listRemark)
                 if shown.isEmpty {
                     Text(emptyText).font(.system(size: 14)).foregroundStyle(Theme.dim).padding(.vertical, 16)
                     Rectangle().fill(Theme.line).frame(height: 1)
                 }
                 ForEach(shown, id: \.url) { app in
-                    InstalledRow(app: app, largest: largest) { asked = PlanItem(target: .uninstall(app), bytes: app.bytes) }
+                    InstalledRow(app: app, largest: largest, showsInstallDate: order == .installed) { asked = PlanItem(target: .uninstall(app), bytes: app.bytes) }
                     Rectangle().fill(Theme.line).frame(height: 1)
                 }
             }
@@ -170,6 +175,9 @@ struct UninstallView: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(tr("Apps and their files move to the Trash, so you can still put them back. Apps from Homebrew are deleted by Homebrew, and only their files go to the Trash. Apps that come with macOS are not listed.", "App dan sisa filenya dipindah ke Trash, jadi masih bisa dikembalikan. App dari Homebrew dihapus oleh Homebrew, cuma sisa filenya yang masuk Trash. App bawaan macOS tidak ditampilkan."))
                 Text(tr("macOS does not always record when an app was opened. Without a record, Prune uses the date its data last changed.", "macOS tidak selalu mencatat kapan app dibuka. Kalau tidak ada, Prune memakai tanggal data app itu terakhir berubah."))
+                if order == .installed {
+                    Text(tr("The date is when the app came into its folder. For an app that updates itself, that can be its last update.", "Tanggalnya adalah saat app masuk ke foldernya. Untuk app yang memperbarui diri sendiri, itu bisa jadi tanggal pembaruan terakhirnya."))
+                }
                 Text(tr("App data that macOS guards (the Containers folder) is left in place.", "Data app yang dijaga macOS (folder Containers) tidak ikut dipindah."))
             }
             .fixedSize(horizontal: false, vertical: true)

@@ -445,7 +445,7 @@ final class AppState {
     /// The full scan decides what may go, so nothing runs before it is done.
     var canRunPlan: Bool { !isRunningPlan && !isScanningWork && !isLoadingPullRequests }
 
-    /// Quits apps and deletes for good. Only a PlanQuestion calls this, with exactly the items it named.
+    /// Quits apps and deletes for good. Only a PlanQuestion calls this, with exactly the items and files it named.
     /// `way` is for work that is not finished. The rest has only one way to go.
     func runPlan(_ items: [PlanItem], _ way: Remover.Way) async {
         guard canRunPlan else { return }
