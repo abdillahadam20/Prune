@@ -15,6 +15,8 @@ public struct Commit: Equatable, Sendable, Identifiable {
     public var subject: String
     /// Branches and tags that point here.
     public var refs: [Ref]
+    /// How many files it changed. Only read for the commits of one branch.
+    public var fileCount: Int?
     public var id: String { hash }
 }
 

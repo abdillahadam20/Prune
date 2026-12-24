@@ -29,7 +29,10 @@ struct BranchMenu: View {
                 Text(branch).lineLimit(1).truncationMode(.middle)
                 Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold))
             }
-            .font(.system(size: 14.5)).foregroundStyle(Theme.dim).contentShape(Rectangle())
+            .font(.system(size: 14, weight: .semibold)).foregroundStyle(tint)
+            .padding(.horizontal, 12).frame(height: 32)
+            .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 9))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .help(tr("Switch branch or folder", "Ganti branch atau folder"))
@@ -116,6 +119,12 @@ struct BranchMenu: View {
 
     private var workingProgram: String? {
         state.work?.items.first { $0.worktree.path == git.folder?.path }?.runningProgram
+    }
+
+    /// The same colour the branch has in the history.
+    private var tint: Color {
+        guard let copy = git.copy, let branch = copy.branch else { return Theme.dim }
+        return branch == copy.mainBranch ? Theme.brand : Theme.blue
     }
 
     private var branch: String {

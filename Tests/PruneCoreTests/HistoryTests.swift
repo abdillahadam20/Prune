@@ -58,6 +58,50 @@ import Testing
     #expect(merge.isMerge && merge.files.count == 2)
 }
 
+@Test func holdsBranchesAgainstTheMainOne() throws {
+    let box = try Sandbox()
+    defer { box.remove() }
+    try FileManager.default.createDirectory(at: box.folder("app"), withIntermediateDirectories: true)
+    try box.git(["init", "-q", "-b", "main"], in: "app")
+    #expect(HistoryScanner.lines(in: box.folder("app")) == [])
+    try box.commit("first", in: "app")
+    try box.git(["switch", "-q", "-c", "done"], in: "app")
+    try box.commit("done", in: "app")
+    try box.git(["switch", "-q", "main"], in: "app")
+    try box.git(["merge", "-q", "--no-ff", "-m", "Merge done", "done"], in: "app")
+    try box.git(["init", "-q", "--bare", "server"], in: ".")
+    try box.git(["remote", "add", "origin", box.folder("server").path], in: "app")
+    #expect(HistoryScanner.unpushed(in: box.folder("app")).count == 3)
+    try box.git(["push", "-q", "origin", "main"], in: "app")
+    try box.git(["switch", "-q", "-c", "feat/side"], in: "app")
+    try box.commit("one", in: "app")
+    try box.git(["push", "-q", "origin", "feat/side"], in: "app")
+    try box.write("app/extra", "x")
+    try box.commit("two", in: "app")
+    // Bringing main in must not count main's commits as the branch's own.
+    try box.git(["switch", "-q", "main"], in: "app")
+    try box.commit("later", in: "app")
+    try box.git(["switch", "-q", "feat/side"], in: "app")
+    try box.git(["merge", "-q", "--no-ff", "-m", "Merge main", "main"], in: "app")
+
+    let repo = box.folder("app")
+    let lines = Dictionary(uniqueKeysWithValues: try #require(HistoryScanner.lines(in: repo)).map { ($0.id, $0) })
+    #expect(lines.mapValues(\.ahead) == ["main": 0, "done": 0, "feat/side": 3])
+    #expect(lines.values.filter(\.isMain).map(\.id) == ["main"])
+
+    let sideLine = try #require(lines["feat/side"])
+    let side = try #require(HistoryScanner.commits(of: sideLine, in: repo, limit: 10))
+    #expect(side.own.map(\.subject) == ["Merge main", "two", "one"])
+    #expect(side.own.map(\.fileCount) == [nil, 2, 1])
+    #expect(side.start?.subject == "later")
+    // The main line keeps a merge as one entry.
+    let mainLine = try #require(lines["main"])
+    let main = try #require(HistoryScanner.commits(of: mainLine, in: repo, limit: 10))
+    #expect(main.own.map(\.subject) == ["later", "Merge done", "first"] && main.start == nil)
+    // "later" sits on main only on this Mac.
+    #expect(HistoryScanner.unpushed(in: repo).count == 3)
+}
+
 @Test func findsTheCommitPage() {
     let page = { WebPage(remote: $0)?.commit("abc")?.absoluteString }
     #expect(page("https://github.com/a/b.git") == "https://github.com/a/b/commit/abc")

@@ -52,26 +52,15 @@ struct GitView: View {
                 }
             }
         } else {
-            HStack(spacing: 0) {
-                HistoryList()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                Rectangle().fill(Theme.line).frame(width: 1)
-                detail
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .frame(width: layout.isCompact ? 390 : 560)
-                    .background(Theme.paper)
-            }
+            HistoryView()
         }
     }
 
     @ViewBuilder private var detail: some View {
-        if git.tab == .history, let repo = git.repo, let commit = git.commit {
-            CommitDetailView(repo: repo, hash: commit).id(commit)
-        } else if git.tab == .changes, let folder = git.folder, let file = git.copy?.files.first(where: { $0.path == git.file }) {
+        if let folder = git.folder, let file = git.copy?.files.first(where: { $0.path == git.file }) {
             ChangedFileView(folder: folder, file: file).id(file.path)
         } else {
-            Text(git.tab == .history ? tr("Click a commit to see what changed.", "Klik satu commit untuk melihat apa yang berubah.")
-                 : tr("Changed files are shown here.", "File yang berubah tampil di sini."))
+            Text(tr("Changed files are shown here.", "File yang berubah tampil di sini."))
                 .font(.system(size: 14)).foregroundStyle(Theme.dim)
         }
     }

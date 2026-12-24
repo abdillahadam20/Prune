@@ -8,7 +8,10 @@ struct DiffView: View {
     let read: @Sendable () -> [DiffLine]?
     @State private var lines: [DiffLine]?
     @State private var isTooBig = false
-    private let shown = 400
+    /// More lines than this wait for a click.
+    var atFirst = 400
+    private let most = 400
+    @State private var isWhole = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -18,8 +21,12 @@ struct DiffView: View {
                 if lines.isEmpty {
                     note(emptyNote)
                 }
+                let shown = isWhole ? most : atFirst
                 ForEach(Array(lines.prefix(shown).enumerated()), id: \.offset) { _, line in row(line) }
-                if lines.count > shown {
+                if lines.count > shown, shown < most {
+                    Button(tr("Show the rest", "Tampilkan sisanya")) { isWhole = true }
+                        .buttonStyle(RowStyle()).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(Theme.brand).padding(12)
+                } else if lines.count > shown {
                     note(tr("and \(lines.count - shown) more lines", "dan \(lines.count - shown) baris lagi"))
                 }
             } else {

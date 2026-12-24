@@ -12,7 +12,7 @@ struct CommitDetailView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
+            VStack(alignment: .leading, spacing: 20) {
                 if let details {
                     message(details)
                     files(details)
@@ -22,15 +22,15 @@ struct CommitDetailView: View {
                     ProgressView().controlSize(.small)
                 }
             }
-            .padding(.horizontal, 28)
-            .padding(.top, 30)
-            .padding(.bottom, 40)
+            .padding(24)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .task {
             let (repo, hash) = (repo, hash)
             let read = await Task.detached(priority: .userInitiated) { HistoryScanner.details(of: hash, in: repo) }.value
             details = read
+            // One look at the first change says more than a list of names.
+            opened = read?.files.first { $0.added != nil }?.path
             isUnreadable = read == nil
         }
     }
@@ -38,8 +38,12 @@ struct CommitDetailView: View {
     private func message(_ details: CommitDetails) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(details.subject).font(.system(size: 19, weight: .bold)).foregroundStyle(Theme.ink)
-            Text(details.author + ", " + details.date.formatted(Date.FormatStyle(date: .long, time: .shortened, locale: Locale(identifier: tr("en_GB", "id_ID")))))
-                .font(.system(size: 13)).foregroundStyle(Theme.dim).padding(.top, 8)
+            HStack(spacing: 10) {
+                Avatar(name: details.author)
+                Text(details.author + ", " + details.date.formatted(Date.FormatStyle(date: .long, time: .shortened, locale: Locale(identifier: tr("en_GB", "id_ID")))))
+                    .font(.system(size: 13)).foregroundStyle(Theme.dim)
+            }
+            .padding(.top, 12)
             if !details.body.isEmpty {
                 Text(details.body).font(.system(size: 14)).lineSpacing(3).foregroundStyle(Theme.ink).padding(.top, 16)
             }
@@ -63,16 +67,37 @@ struct CommitDetailView: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 
+    /// How much was added and removed, as numbers and as a bar.
+    private func summary(_ details: CommitDetails) -> some View {
+        let added = details.files.reduce(0) { $0 + ($1.added ?? 0) }, removed = details.files.reduce(0) { $0 + ($1.removed ?? 0) }
+        return HStack(spacing: 12) {
+            Text(counted(details.files.count, "file", "file") + (details.isMerge ? tr(" brought in", " dibawa masuk") : "")).foregroundStyle(Theme.ink)
+            if added > 0 { Text("+\(added)").foregroundStyle(Theme.green) }
+            if removed > 0 { Text("−\(removed)").foregroundStyle(Theme.red) }
+            if added + removed > 0 {
+                GeometryReader { box in
+                    let gap: CGFloat = added > 0 && removed > 0 ? 3 : 0
+                    HStack(spacing: gap) {
+                        if added > 0 { Capsule().fill(Theme.green).frame(width: max((box.size.width - gap) * CGFloat(added) / CGFloat(added + removed), 4)) }
+                        if removed > 0 { Capsule().fill(Theme.red) }
+                    }
+                }
+                .frame(height: 7).accessibilityHidden(true)
+            }
+        }
+        .font(.system(size: 13, weight: .semibold)).lineLimit(1)
+    }
+
     private func files(_ details: CommitDetails) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            GroupHeader(title: details.isMerge ? tr("Brought in by this merge", "Dibawa masuk oleh merge ini") : tr("Changed files", "File yang berubah"),
-                        remark: "\(details.files.count)")
+            summary(details).padding(.bottom, 14)
+            Rectangle().fill(Theme.line).frame(height: 1)
             LazyVStack(alignment: .leading, spacing: 0) {
                 ForEach(details.files, id: \.path) { file in
                     FileRow(file: file, isOpen: opened == file.path) { opened = opened == file.path ? nil : file.path }
-                    if opened == file.path { DiffView(emptyNote: file.added == nil ? tr("Not a text file.", "Bukan file teks.") : tr("No text changed.", "Tidak ada teks yang berubah.")) { [repo, hash] in
+                    if opened == file.path { DiffView(emptyNote: file.added == nil ? tr("Not a text file.", "Bukan file teks.") : tr("No text changed.", "Tidak ada teks yang berubah."), read: { [repo, hash] in
                             (file.added ?? 0) + (file.removed ?? 0) > HistoryScanner.largestDiff ? nil : HistoryScanner.diff(of: file, commit: hash, in: repo) ?? []
-                        }
+                        }, atFirst: 14)
                         .padding(.bottom, 12) }
                     Rectangle().fill(Theme.line).frame(height: 1)
                 }
@@ -86,12 +111,17 @@ private struct FileRow: View {
     let isOpen: Bool
     let action: () -> Void
 
+    private var name: String { (file.path as NSString).lastPathComponent }
+    private var folder: String { (file.path as NSString).deletingLastPathComponent }
+
     var body: some View {
         Button(action: action) {
             HStack(spacing: 8) {
                 Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.faint)
                     .rotationEffect(.degrees(isOpen ? 90 : 0))
-                Text(file.path).font(.system(size: 13)).foregroundStyle(Theme.ink).lineLimit(1).truncationMode(.head)
+                Text(name).font(.system(size: 13, weight: isOpen ? .semibold : .medium)).foregroundStyle(Theme.ink)
+                    .lineLimit(1).truncationMode(.middle).layoutPriority(1)
+                Text(folder).font(.system(size: 12, weight: .regular)).foregroundStyle(Theme.dim).lineLimit(1).truncationMode(.head)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if let added = file.added, let removed = file.removed {
                     if added > 0 { Text("+\(added)").foregroundStyle(Theme.green) }

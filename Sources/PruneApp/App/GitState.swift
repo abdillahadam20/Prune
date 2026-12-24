@@ -6,6 +6,8 @@ import PruneCore
 @MainActor @Observable
 final class GitState {
     enum Tab { case changes, history }
+    /// Which commits the history shows.
+    enum Scope: Hashable { case current, branch(String), all }
     enum Task { case commit, push, update, branch }
     struct Draft: Equatable { var summary = "", body = "" }
     enum Notice: Equatable { case done(String), signIn(SignIn), problem(String, details: String? = nil) }
@@ -23,6 +25,9 @@ final class GitState {
     /// The file and the commit shown at the right.
     var file: String?
     var commit: String?
+    private(set) var scope = Scope.current
+    /// Asked before every push, from the card and from the history.
+    var isConfirmingPush = false
     /// Goes up when the history has to be read again.
     private(set) var changes = 0
 
@@ -47,7 +52,15 @@ final class GitState {
         self.repo = repo
         self.folder = folder
         self.commit = commit
+        scope = .current
         if let tab { self.tab = tab }
+    }
+
+    /// The newest commit is picked again, unless one is named.
+    func show(_ scope: Scope, commit: String? = nil) {
+        self.scope = scope
+        self.commit = commit
+        tab = .history
     }
 
     func isTicked(_ file: WorkDetails.ChangedFile) -> Bool { flipped.contains(file.path) == file.mayHoldSecrets }
@@ -139,7 +152,7 @@ final class GitState {
         switch outcome {
         case .done: .done(done)
         case .changedMeanwhile: .problem(tr("The project changed in the meantime, so nothing was done. Look again and retry.", "Proyeknya berubah di tengah jalan, jadi tidak ada yang dilakukan. Cek lagi lalu ulangi."))
-        case .serverIsAhead: .problem(tr("Someone pushed to this branch before you. Get updates first, then push again.", "Ada yang push ke branch ini lebih dulu. Ambil pembaruan dulu, lalu push lagi."))
+        case .serverIsAhead: .problem(tr("Someone pushed to this branch before you. Pull first, then push again.", "Ada yang push ke branch ini lebih dulu. Pull dulu, lalu push lagi."))
         case .diverged: .problem(tr("You and the server both have new commits. Join them in your git app, then come back.", "Kamu dan server sama-sama punya commit baru. Gabungkan dulu di aplikasi git kamu, lalu kembali ke sini."))
         case .wouldLoseCommits: .problem(tr("This folder has commits that are on no branch. Create a branch first to keep them.", "Folder ini punya commit yang belum ada di branch mana pun. Buat branch dulu supaya tidak hilang."))
         case .notSignedIn(let signIn): .signIn(signIn)

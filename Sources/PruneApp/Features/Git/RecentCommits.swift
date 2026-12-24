@@ -23,7 +23,7 @@ struct RecentCommits: View {
 
     private var header: some View {
         HStack {
-            Text(tr("History", "Riwayat"))
+            Text("History")
                 .font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
             Spacer()
             Button(tr("See all", "Lihat semua")) { state.git.tab = .history }
@@ -42,9 +42,9 @@ struct RecentCommits: View {
         let lanes = min(newest.map(\.width).max() ?? 1, GraphCell.mostLanes)
         return VStack(spacing: 0) {
             ForEach(newest) { row in
-                HistoryRow(content: row, lanes: lanes, isSelected: row.id == state.git.commit) {
-                    state.git.commit = row.id
-                    state.git.tab = .history
+                HistoryRow(content: row, lanes: lanes, time: ago(row.commit.date), here: state.git.copy?.branch, isSelected: false) {
+                    // These come from every branch, so the one picked may not be on the current branch.
+                    state.git.show(.all, commit: row.id)
                 }
             }
         }
@@ -63,9 +63,9 @@ struct RecentCommits: View {
             shownRepo = repo
         }
         // Enough commits behind the ones shown for the branch lines to be right.
-        let read = await CommitHistory.load(repo: repo, limit: 30)
+        let read = await CommitHistory.load(repo: repo, line: nil, limit: 30)
         // Another project may have been chosen in the meantime.
         guard !Task.isCancelled, repo == state.git.repo else { return }
-        rows = read ?? []
+        rows = read?.rows ?? []
     }
 }
