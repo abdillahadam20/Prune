@@ -3,12 +3,12 @@ import Observation
 import PruneCore
 
 enum Section: String, CaseIterable, Identifiable {
-    case overview, work, git, clean, optimize, uninstall, diskMap
+    case overview, clean, optimize, uninstall, diskMap, work, git
     var id: Self { self }
 
     var title: String {
         switch self {
-        case .overview: tr("Overview", "Ringkasan")
+        case .overview: tr("Home", "Beranda")
         case .work: tr("Work", "Pekerjaan")
         case .git: "Git"
         case .clean: tr("Clean", "Bersihkan")
@@ -23,9 +23,9 @@ enum Section: String, CaseIterable, Identifiable {
         case .overview: "house"
         case .work: "arrow.triangle.branch"
         case .git: "point.3.connected.trianglepath.dotted"
-        case .clean: "sparkles"
-        case .optimize: "bolt"
-        case .uninstall: "trash"
+        case .clean: "trash"
+        case .optimize: "memorychip"
+        case .uninstall: "xmark.app"
         case .diskMap: "square.split.2x2"
         }
     }
@@ -92,6 +92,13 @@ final class AppState {
     func open(_ folder: FolderWork) {
         openedWork = folder.url.path
         section = .work
+    }
+
+    func go(to section: Section) {
+        openedWork = nil
+        openedDiskFolder = nil
+        if section == .git, git.repo == nil, let first = gitRepos.first { git.open(repo: first, folder: first) }
+        self.section = section
     }
 
     /// Recently used folders that are not under git.
@@ -190,6 +197,7 @@ final class AppState {
     }
 
     let updates = UpdateState()
+    var isGivingFeedback = false
 
     // MARK: Git
 
@@ -290,7 +298,7 @@ final class AppState {
     private(set) var scannedAt: Date?
     private(set) var scanStep: ScanStep?
 
-    /// The user asked for a full scan; the Overview shows it step by step.
+    /// The user asked for a full scan; Home shows it step by step.
     private(set) var isScanningSystem = false
 
     /// Everything Prune can look at, in one go. Only reads.
@@ -347,7 +355,18 @@ final class AppState {
         (installed ?? []).filter { $0.blocker == nil }.map { PlanItem(target: .uninstall($0), bytes: $0.bytes) }
     }
 
-    var planItems: [PlanItem] { (cleanItems + appItems + uninstallItems).filter(isPlanned) }
+    /// Work that is not finished. What a program uses or git locked cannot be picked.
+    var ownItems: [PlanItem] {
+        openWork.filter { $0.category() != .done && $0.canBeRemoved }.map(planItem) + allFolders.map(planItem)
+    }
+
+    func planItem(_ item: WorkItem) -> PlanItem {
+        PlanItem(target: item.category() == .done ? .worktree(item) : .task(item), bytes: storage?.worktrees[item.worktree.path] ?? 0)
+    }
+
+    func planItem(_ folder: FolderWork) -> PlanItem { PlanItem(target: .folder(folder), bytes: folder.bytes) }
+
+    var planItems: [PlanItem] { (cleanItems + ownItems + appItems + uninstallItems).filter(isPlanned) }
 
     func isPlanned(_ item: PlanItem) -> Bool {
         if case .app(let app) = item.target { return app.program == nil && tickedApps.contains(item.id) }
@@ -362,11 +381,15 @@ final class AppState {
 
     func dismissResults() { planResults = nil }
 
-    /// Quits apps and deletes for good. Only the confirmation in PlanPanel calls this.
-    func runPlan() async {
-        guard !isRunningPlan, !isScanningWork, !isLoadingPullRequests else { return }
+    /// The full scan decides what may go, so nothing runs before it is done.
+    var canRunPlan: Bool { !isRunningPlan && !isScanningWork && !isLoadingPullRequests }
+
+    /// Quits apps and deletes for good. Only a PlanQuestion calls this, with exactly the items it named.
+    /// `way` is for work that is not finished. The rest has only one way to go.
+    func runPlan(_ items: [PlanItem], _ way: Remover.Way) async {
+        guard canRunPlan else { return }
         isRunningPlan = true
-        let items = planItems
+        planResults = nil
         let openApps = OpenApps.names()
         // Together, because one app may sit waiting for an answer from the user.
         var outcomes: [String: ActionOutcome] = [:]
@@ -378,19 +401,22 @@ final class AppState {
             for await (id, outcome) in group { outcomes[id] = outcome }
         }
         // Before the caches, so an app's cache goes to the Trash with it.
-        for item in items.filter(\.isUninstall) + items.filter(\.startsTicked) {
+        for item in items.filter(\.isUninstall) + items.filter(\.isCleanup) + items.filter(\.isOwnWork) {
             outcomes[item.id] = await Task.detached(priority: .userInitiated) {
                 switch item.target {
                 case .worktree(let work): Cleaner.removeWorktree(work)
+                case .task(let work): Remover.remove(work, way)
+                case .folder(let folder): Remover.remove(folder, way)
                 case .cache(let kind): Cleaner.clean(kind, openApps: openApps)
-                case .uninstall(let app): Uninstaller.uninstall(app)
+                case .uninstall(let app): await Uninstaller.quitAndUninstall(app)
                 case .app: .skipped(.offLimits)
                 }
             }.value
             if let outcome = outcomes[item.id] { takeOffLists(item, outcome) }
         }
-        planResults = items.compactMap { item in outcomes[item.id].map { PlanResult(item: item, outcome: $0) } }
-        tickedApps = []
+        planResults = items.compactMap { item in outcomes[item.id].map { PlanResult(item: item, outcome: $0, isInTrash: (item.isUninstall && !item.isDeletedByHomebrew) || (item.isOwnWork && way == .trash)) } }
+        // What else was ticked stays ticked.
+        tickedApps.subtract(items.map(\.id))
         isRunningPlan = false
         // Sizes on the map are old now.
         if diskMap != nil { Task { await mapDisk() } }
@@ -402,9 +428,13 @@ final class AppState {
     private func takeOffLists(_ item: PlanItem, _ outcome: ActionOutcome) {
         guard case .done(let freed, let note) = outcome else { return }
         switch item.target {
-        case .worktree(let gone):
+        case .worktree(let gone), .task(let gone):
             work?.items.removeAll { $0.worktree.path == gone.worktree.path }
             storage?.worktrees[gone.worktree.path] = nil
+        case .folder(let gone):
+            let isGone = { (folder: FolderWork) in folder.url == gone.url && folder.isLoose == gone.isLoose }
+            folders.removeAll(where: isGone)
+            for root in chosen.keys { chosen[root]?.folders.removeAll(where: isGone) }
         case .cache(let kind): storage?.cleaned(kind, freed: freed, isComplete: note == nil)
         case .uninstall(let app): installed?.removeAll { $0.url == app.url }
         case .app: break
@@ -415,6 +445,8 @@ final class AppState {
 
     private(set) var usage: SystemUsage?
     private(set) var memoryHistory: [MemorySample] = []
+    /// From 0 to 1 over all cores. Starts at the second reading.
+    private(set) var cpuHistory: [CPUSample] = []
 
     /// Apps with a Dock icon, biggest first; nil until the first reading.
     private(set) var apps: [OpenApp]?
@@ -448,8 +480,16 @@ final class AppState {
 
     /// Runs until the window closes; the owning view's task cancels it.
     func watchUsage() async {
+        var lastTicks = SystemScanner.cpuTicks()
         while !Task.isCancelled {
             usage = SystemScanner.usage()
+            let ticks = SystemScanner.cpuTicks()
+            if let ticks, let lastTicks, let load = ticks.load(since: lastTicks) {
+                let now = Date()
+                cpuHistory.append(CPUSample(date: now, load: load))
+                cpuHistory.removeAll { now.timeIntervalSince($0.date) > MemoryChart.window }
+            }
+            lastTicks = ticks
             if let usage {
                 let now = Date()
                 memoryHistory.append(MemorySample(date: now, used: usage.memoryUsed))

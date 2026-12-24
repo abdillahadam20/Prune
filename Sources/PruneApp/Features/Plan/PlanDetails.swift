@@ -1,0 +1,137 @@
+import PruneCore
+import SwiftUI
+
+/// What the plan holds, or what happened after it ran. Opens above the plan bar.
+struct PlanDetails: View {
+    @Environment(AppState.self) private var state
+    let close: () -> Void
+    private let tallest: CGFloat = 400
+
+    private var items: [PlanItem] { state.planItems }
+    private var worktrees: [PlanItem] { items.filter(\.isWorktree) }
+    private var caches: [PlanItem] { items.filter(\.isCache) }
+    private var own: [PlanItem] { items.filter(\.isOwnWork) }
+    private var uninstalls: [PlanItem] { items.filter(\.isUninstall) }
+    private var apps: [PlanItem] { items.filter(\.isApp) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            header
+            // A scroll view has no height of its own, so a hidden copy of the rows gives it one.
+            // Measuring it with a preference came back as 0 and left an empty strip.
+            padded.hidden()
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxHeight: tallest, alignment: .top)
+                .fixedSize(horizontal: false, vertical: true)
+                .overlay { ScrollView { padded }.scrollBounceBehavior(.basedOnSize) }
+        }
+        .frame(width: 380)
+        .background(.white)
+    }
+
+    private var header: some View {
+        HStack {
+            Text(state.planResults == nil ? tr("In the plan", "Isi rencana") : tr("Result", "Hasil"))
+                .font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
+            Spacer()
+            Button(action: close) {
+                Image(systemName: "xmark").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.dim)
+                    .frame(width: 28, height: 28).background(Theme.selected, in: Circle()).contentShape(Circle())
+            }
+            .buttonStyle(RowStyle())
+            .keyboardShortcut(.cancelAction)
+            .help(tr("Close", "Tutup"))
+            .accessibilityLabel(tr("Close", "Tutup"))
+        }
+        .padding(.leading, 20).padding(.trailing, 14).padding(.top, 14).padding(.bottom, 12)
+    }
+
+    private var padded: some View {
+        rows.padding(.horizontal, 20).padding(.bottom, 20).frame(width: 380, alignment: .leading)
+    }
+
+    @ViewBuilder private var rows: some View {
+        if let results = state.planResults {
+            resultRows(results)
+        } else {
+            planned
+        }
+    }
+
+    private var planned: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            if !own.isEmpty {
+                group(.work, ByteFormat.gigabytes(own.total)) {
+                    ForEach(own) { row($0.name, $0.size) }
+                    Text(tr("You choose next: the Trash, or delete for good.", "Nanti kamu pilih: ke Trash atau hapus permanen."))
+                        .font(.system(size: 12.5)).foregroundStyle(Theme.dim)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            if !worktrees.isEmpty || !caches.isEmpty {
+                group(.clean, ByteFormat.gigabytes((worktrees + caches).total)) {
+                    if !worktrees.isEmpty { row(counted(worktrees.count, "finished task", "pekerjaan selesai"), ByteFormat.gigabytes(worktrees.total)) }
+                    ForEach(caches) { row($0.name, $0.size) }
+                }
+            }
+            if !apps.isEmpty {
+                group(.optimize, ByteFormat.appMemory(apps.total)) {
+                    ForEach(apps) { row(tr("Quit \($0.name)", "Tutup \($0.name)"), $0.size) }
+                }
+            }
+            if !uninstalls.isEmpty {
+                group(.uninstall, ByteFormat.gigabytes(uninstalls.total)) {
+                    ForEach(uninstalls) { row($0.name, $0.size) }
+                    if uninstalls.contains(where: { !$0.isDeletedByHomebrew }) { Text(tr("The disk space comes back once you empty the Trash.", "Ruang disk baru kembali setelah Trash dikosongkan."))
+                        .font(.system(size: 12.5)).foregroundStyle(Theme.dim)
+                        .frame(maxWidth: .infinity, alignment: .leading) }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func group(_ section: Section, _ total: String, @ViewBuilder rows: () -> some View) -> some View {
+        VStack(spacing: 11) {
+            Rectangle().fill(Theme.line).frame(height: 1)
+            HStack(spacing: 8) {
+                Image(systemName: section.symbol).font(.system(size: 12)).frame(width: 14)
+                Text(section.title)
+                Spacer()
+                Text(total)
+            }
+            .font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.ink)
+            rows()
+        }
+    }
+
+    private func row(_ name: String, _ size: String) -> some View {
+        HStack {
+            Text(name).foregroundStyle(Theme.ink).lineLimit(1)
+            Spacer()
+            Text(size).foregroundStyle(Theme.dim)
+        }
+        .font(.system(size: 13.5))
+    }
+
+    private func resultRows(_ results: [PlanResult]) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Rectangle().fill(Theme.line).frame(height: 1)
+            ForEach(results) { result in
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack {
+                        Text(result.item.name).foregroundStyle(Theme.ink).lineLimit(1)
+                        Spacer()
+                        if result.freed > 0 { Text(result.freedSize).foregroundStyle(Theme.dim) }
+                    }
+                    .font(.system(size: 13.5))
+                    if let remark = result.remark {
+                        Text(remark.prefix(1).uppercased() + remark.dropFirst())
+                            .font(.system(size: 12.5)).foregroundStyle(Theme.amber)
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}

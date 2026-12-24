@@ -1,7 +1,7 @@
 import Foundation
 
 /// A branch the user can switch to.
-public struct Branch: Equatable, Sendable, Identifiable {
+public struct Branch: Hashable, Sendable, Identifiable {
     /// "fix/total", never with "origin/" in front.
     public var name: String
     /// Set when it exists only on the server, e.g. "origin".

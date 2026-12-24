@@ -6,6 +6,11 @@ struct MemorySample: Equatable {
     let used: Int64
 }
 
+struct CPUSample: Equatable {
+    let date: Date
+    let load: Double
+}
+
 /// Memory over the last five minutes. The line starts where Prune started watching.
 struct MemoryChart: View {
     static let window: TimeInterval = 5 * 60

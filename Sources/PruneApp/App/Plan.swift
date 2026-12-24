@@ -6,6 +6,9 @@ import PruneCore
 struct PlanItem: Identifiable, Equatable {
     enum Target: Equatable {
         case worktree(WorkItem)
+        /// Not finished: the user picks it, and chooses between the Trash and deleting for good.
+        case task(WorkItem)
+        case folder(FolderWork)
         case cache(CacheKind)
         case app(OpenApp)
         case uninstall(InstalledApp)
@@ -19,13 +22,30 @@ struct PlanItem: Identifiable, Equatable {
     var isWorktree: Bool { if case .worktree = target { true } else { false } }
     var isCache: Bool { if case .cache = target { true } else { false } }
     var isUninstall: Bool { if case .uninstall = target { true } else { false } }
+    /// Gone for good, unlike other apps, which go to the Trash.
+    var isDeletedByHomebrew: Bool { if case .uninstall(let app) = target { app.isDeletedByHomebrew } else { false } }
+    var quitsFirst: Bool { if case .uninstall(let app) = target { app.isRunning } else { false } }
+    var asksPassword: Bool { if case .uninstall(let app) = target { app.asksPassword } else { false } }
+    var isCleanup: Bool { isWorktree || isCache }
+    var isOwnWork: Bool {
+        switch target {
+        case .task, .folder: true
+        default: false
+        }
+    }
     /// Cleaning is safe and starts ticked; everything else is the user's own choice.
-    var startsTicked: Bool { isWorktree || isCache }
+    /// A folder that is gone may be in the Trash, and needs git's record when it is put back.
+    var startsTicked: Bool {
+        if case .worktree(let item) = target { return item.state != .missing }
+        return isCache
+    }
     var size: String { isApp ? ByteFormat.appMemory(bytes) : ByteFormat.gigabytes(bytes) }
 
     var id: String {
         switch target {
         case .worktree(let item): "worktree:" + item.worktree.path
+        case .task(let item): "task:" + item.worktree.path
+        case .folder(let folder): (folder.isLoose ? "loose:" : "folder:") + folder.url.path
         case .cache(let kind): "cache:" + kind.rawValue
         case .app(let app): "app:\(app.pid)"
         case .uninstall(let app): "uninstall:" + app.url.path
@@ -34,7 +54,8 @@ struct PlanItem: Identifiable, Equatable {
 
     var name: String {
         switch target {
-        case .worktree(let item): item.displayName
+        case .worktree(let item), .task(let item): item.displayName
+        case .folder(let folder): folder.name
         case .cache(let kind): kind.name
         case .app(let app): app.name
         case .uninstall(let app): app.name
@@ -45,6 +66,7 @@ struct PlanItem: Identifiable, Equatable {
 struct PlanResult: Identifiable {
     let item: PlanItem
     let outcome: ActionOutcome
+    let isInTrash: Bool
     var id: String { item.id }
 
     var freed: Int64 {
@@ -88,6 +110,7 @@ private extension ActionOutcome.Note {
         case .branchKept: tr("branch kept", "branch disimpan")
         case .foldersKept(let count): counted(count, "folder", "folder") + tr(" skipped", " dilewati")
         case .leftoversKept(let count): counted(count, "file", "sisa file") + tr(" left behind", " tertinggal")
+        case .homebrewUnfinished(let command): tr("the app is gone, but Homebrew did not finish. In the Terminal: ", "app-nya sudah terhapus, tapi Homebrew belum selesai. Di Terminal: ") + command
         }
     }
 }
@@ -102,9 +125,12 @@ private extension ActionOutcome.Reason {
         case .offLimits: tr("Prune cannot do this", "tidak bisa dilakukan Prune")
         case .programRunning: tr("a program is running in it", "ada program berjalan di dalamnya")
         case .stillOpen: tr("still open, it may be waiting for your answer", "masih terbuka, mungkin menunggu jawaban kamu")
-        case .stillRunning: tr("still running", "masih berjalan")
+        case .stillRunning: tr("another program still uses a part of it", "masih ada bagiannya yang dipakai program lain")
         case .gitRefused: tr("git refused to delete it", "git menolak menghapusnya")
         case .notPermitted: tr("macOS did not allow it, nothing changed", "macOS tidak mengizinkan, tidak ada yang diubah")
+        case .homebrewRefused(let command): tr("Homebrew could not do it. In the Terminal: ", "Homebrew tidak bisa melakukannya. Di Terminal: ") + command
+        case .cancelled: tr("you cancelled, nothing changed", "kamu batalkan, tidak ada yang diubah")
+        case .finderNotAllowed: tr("allow Prune to use Finder in System Settings, Privacy & Security, Automation", "izinkan Prune memakai Finder di Pengaturan Sistem, Privasi & Keamanan, Otomatisasi")
         case .notResponding: tr("the app does not respond", "app tidak merespons")
         }
     }

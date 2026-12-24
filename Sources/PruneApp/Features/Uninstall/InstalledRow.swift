@@ -4,40 +4,56 @@ import SwiftUI
 
 struct InstalledRow: View {
     @Environment(AppState.self) private var state
-    @Environment(\.layout) private var layout
     let app: InstalledApp
     let largest: Int64
+    /// Asks first, about this app alone.
+    let onUninstall: () -> Void
 
     var body: some View {
         let item = PlanItem(target: .uninstall(app), bytes: app.bytes)
         let ticked = app.blocker == nil && state.isPlanned(item)
-        HStack(spacing: 14) {
-            Button { state.toggle(item) } label: {
-                HStack(spacing: 14) {
-                    CheckBox(isOn: ticked).opacity(app.blocker == nil ? 1 : 0.35)
-                    Image(nsImage: NSWorkspace.shared.icon(forFile: app.url.path)).resizable().frame(width: 36, height: 36)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(app.name).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.ink)
-                        Text(app.signOfUse).font(.system(size: 12.5)).foregroundStyle(Theme.dim)
+        GeometryReader { box in
+            let showsSizes = box.size.width >= 760
+            HStack(spacing: 14) {
+                Button { state.toggle(item) } label: {
+                    HStack(spacing: 14) {
+                        CheckBox(isOn: ticked).opacity(app.blocker == nil ? 1 : 0.35)
+                        Image(nsImage: NSWorkspace.shared.icon(forFile: app.url.path)).resizable().frame(width: 36, height: 36)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(app.name).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.ink)
+                            Text(remark).font(.system(size: 12.5)).foregroundStyle(Theme.dim)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
-                .contentShape(Rectangle())
+                .buttonStyle(RowStyle(fadesWhenDisabled: false))
+                .disabled(app.blocker != nil)
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(ticked ? [.isButton, .isSelected] : .isButton)
+                if let blocker = app.blocker {
+                    BlockerHint(blocker: blocker).frame(width: 170, alignment: .leading)
+                } else if showsSizes {
+                    sizes.frame(width: 170, alignment: .leading)
+                }
+                Text(ByteFormat.gigabytes(app.bytes)).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.ink)
+                    .frame(width: 62, alignment: .trailing)
+                Button("Uninstall", action: onUninstall).buttonStyle(QuietButtonStyle())
+                    .disabled(app.blocker != nil || !state.canRunPlan)
+                    .accessibilityLabel("Uninstall \(app.name)")
             }
-            .buttonStyle(RowStyle(fadesWhenDisabled: false))
-            .disabled(app.blocker != nil)
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(ticked ? [.isButton, .isSelected] : .isButton)
-            if let blocker = app.blocker {
-                BlockerHint(app: app, blocker: blocker).frame(width: layout.isCompact ? 132 : 170, alignment: .leading)
-            } else if !layout.isCompact {
-                sizes.frame(width: 170, alignment: .leading)
-            }
-            Text(ByteFormat.gigabytes(app.bytes)).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.ink)
-                .frame(width: 62, alignment: .trailing)
+            .lineLimit(1)
+            .frame(width: box.size.width, height: 62, alignment: .leading)
         }
-        .lineLimit(1)
         .frame(height: 62)
+    }
+
+    private var remark: String {
+        var parts = [app.signOfUse]
+        if app.isRunning { parts.append(tr("still open", "masih terbuka")) }
+        if app.cask != nil { parts.append(tr("from Homebrew", "dari Homebrew")) }
+        if app.asksPassword { parts.append(tr("asks for your password", "minta password")) }
+        return parts.joined(separator: ", ")
     }
 
     private var sizes: some View {
@@ -58,21 +74,17 @@ struct InstalledRow: View {
 
 /// Why the row cannot be ticked, and the way that does work.
 private struct BlockerHint: View {
-    let app: InstalledApp
     let blocker: InstalledApp.Blocker
 
     var body: some View {
         switch blocker {
-        case .running: Text(tr("still running", "masih berjalan")).font(.system(size: 13)).foregroundStyle(Theme.dim)
         case .needsPermission: Text(tr("needs permission", "butuh izin macOS")).font(.system(size: 13)).foregroundStyle(Theme.dim)
         case .homebrew(let cask):
-            let command = "brew uninstall --cask \(cask)"
+            let command = cask.command
             link(tr("Copy brew command", "Salin perintah brew"), help: command) {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(command, forType: .string)
             }
-        case .systemExtension, .needsAdmin:
-            link(tr("Remove in Finder", "Hapus lewat Finder"), help: tr("Shows this app in Finder", "Menampilkan app ini di Finder")) { NSWorkspace.shared.activateFileViewerSelecting([app.url]) }
         }
     }
 

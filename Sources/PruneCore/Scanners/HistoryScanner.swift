@@ -12,23 +12,30 @@ public enum HistoryScanner {
                              environment: Shell.gitEnvironment.merging(["GIT_NO_LAZY_FETCH": "1"]) { $1 })
     }
 
+    private static let line = "--format=%H%x1f%P%x1f%ct%x1f%an%x1f%D%x1f%s"
+
     /// Every branch, newest first. Nil when git cannot read the project.
     public static func commits(in repo: URL, limit: Int) -> [Commit]? {
-        let format = "--format=%H%x1f%P%x1f%ct%x1f%an%x1f%D%x1f%s"
-        let everything = ["log", "--date-order", "--decorate=full", "--max-count=\(limit)", format, "--branches", "--remotes", "--tags"]
+        let everything = ["log", "--date-order", "--decorate=full", "--max-count=\(limit)", line, "--branches", "--remotes", "--tags"]
         // A new project has no HEAD yet, and asking for it would fail.
         let hasHead = Shell.gitSucceeds(["rev-parse", "--verify", "--quiet", "HEAD"], in: repo)
         return (try? git(everything + (hasHead ? ["HEAD"] : []) + ["--"], in: repo)).map(parse(log:))
     }
 
     static func parse(log: String) -> [Commit] {
-        log.split(separator: "\n").compactMap { line in
+        var commits: [Commit] = []
+        for line in log.split(separator: "\n") {
             let parts = line.split(separator: "\u{1f}", maxSplits: 5, omittingEmptySubsequences: false).map(String.init)
-            guard parts.count == 6, let seconds = TimeInterval(parts[2]) else { return nil }
-            return Commit(hash: parts[0], parents: parts[1].split(separator: " ").map(String.init), author: parts[3],
-                          date: Date(timeIntervalSince1970: seconds), subject: parts[5],
-                          refs: parts[4].components(separatedBy: ", ").compactMap(ref))
+            guard parts.count == 6, let seconds = TimeInterval(parts[2]) else {
+                // " 3 files changed, 48 insertions(+)" belongs to the commit above it.
+                if line.hasPrefix(" "), !commits.isEmpty { commits[commits.count - 1].fileCount = line.split(separator: " ").first.flatMap { Int($0) } }
+                continue
+            }
+            commits.append(Commit(hash: parts[0], parents: parts[1].split(separator: " ").map(String.init), author: parts[3],
+                                  date: Date(timeIntervalSince1970: seconds), subject: parts[5],
+                                  refs: parts[4].components(separatedBy: ", ").compactMap(ref)))
         }
+        return commits
     }
 
     private static func ref(_ text: String) -> Commit.Ref? {
@@ -37,6 +44,76 @@ public enum HistoryScanner {
         if name.hasPrefix("refs/tags/") { return .init(name: String(name.dropFirst(10)), kind: .tag) }
         if name.hasPrefix("refs/remotes/"), !name.hasSuffix("/HEAD") { return .init(name: String(name.dropFirst(13)), kind: .remote) }
         return nil
+    }
+
+    // MARK: One branch
+
+    /// Every branch with the number of commits the main one does not have. Nil when git cannot read the project.
+    public static func lines(in repo: URL) -> [BranchLine]? {
+        guard let branches = BranchScanner.branches(in: repo),
+              let refs = try? git(["for-each-ref", "--format=%(objectname) %(refname)", "refs/heads", "refs/remotes"], in: repo) else { return nil }
+        var tips: [String: String] = [:]
+        for ref in refs.split(separator: "\n") {
+            let parts = ref.split(separator: " ", maxSplits: 1).map(String.init)
+            if parts.count == 2 { tips[parts[1]] = parts[0] }
+        }
+        let bases = WorktreeInspector.baseRefs(ofRepo: repo)
+        let mains = Set(bases.map { $0.hasPrefix("origin/") ? String($0.dropFirst(7)) : $0 })
+        // One trip for all branches: asking git per branch takes seconds in a project with hundreds.
+        let outside = bases.isEmpty ? "" : (try? git(["rev-list", "--parents", "--branches", "--remotes", "--not"] + bases + ["--"], in: repo)) ?? ""
+        let ahead = commitsBehind(tips: Set(tips.values), parents: outside)
+        return branches.compactMap { branch in
+            guard let tip = tips[branch.ref] else { return nil }
+            return BranchLine(branch: branch, tip: tip, ahead: ahead[tip] ?? 0, isMain: mains.contains(branch.name))
+        }
+    }
+
+    /// How many of the listed commits each tip leads to.
+    static func commitsBehind(tips: Set<String>, parents: String) -> [String: Int] {
+        var number: [Substring: Int] = [:]
+        let rows = parents.split(separator: "\n").map { $0.split(separator: " ") }
+        for (index, row) in rows.enumerated() { number[row[0]] = index }
+        let links = rows.map { $0.dropFirst().compactMap { number[$0] } }
+        var seenBy = [Int](repeating: -1, count: rows.count)
+        var result: [String: Int] = [:]
+        for (turn, tip) in tips.enumerated() {
+            guard let start = number[Substring(tip)] else { continue }
+            var (waiting, count) = ([start], 0)
+            seenBy[start] = turn
+            while let next = waiting.popLast() {
+                count += 1
+                for parent in links[next] where seenBy[parent] != turn {
+                    seenBy[parent] = turn
+                    waiting.append(parent)
+                }
+            }
+            result[tip] = count
+        }
+        return result
+    }
+
+    /// The commits of one branch, newest first, and where it left the main one.
+    /// A branch without commits of its own shows the line it is on instead.
+    public static func commits(of line: BranchLine, in repo: URL, limit: Int) -> (own: [Commit], start: Commit?)? {
+        let options = ["--topo-order", "--decorate=full", "--max-count=\(limit)", Self.line]
+        guard line.ahead > 0, !line.isMain else {
+            return (try? git(["log", "--first-parent"] + options + [line.tip, "--"], in: repo)).map { (parse(log: $0), nil) }
+        }
+        let bases = WorktreeInspector.baseRefs(ofRepo: repo)
+        let range = [line.tip, "--not"] + bases + ["--"]
+        // A partial clone lacks the files to count, and the commits are still worth showing.
+        guard let log = (try? git(["log", "--shortstat"] + options + range, in: repo)) ?? (try? git(["log"] + options + range, in: repo)) else { return nil }
+        let start = (try? git(["merge-base", line.tip] + bases, in: repo).trimmed).flatMap { base in
+            (try? git(["log", "--decorate=full", "--max-count=1", Self.line, base, "--"], in: repo)).flatMap { parse(log: $0).first }
+        }
+        return (parse(log: log), start)
+    }
+
+    /// Commits that no server has, as far as this Mac knows. Empty for a project without one.
+    public static func unpushed(in repo: URL) -> Set<String> {
+        guard let remotes = try? git(["remote"], in: repo), !remotes.trimmed.isEmpty,
+              let list = try? git(["rev-list", "--branches", "--not", "--remotes", "--"], in: repo) else { return [] }
+        return Set(list.split(separator: "\n").map(String.init))
     }
 
     // MARK: One commit
@@ -48,7 +125,18 @@ public enum HistoryScanner {
         let files = (try? git(["show", "--first-parent", "--format=", "--numstat", "-z", "-M", "--no-ext-diff", "--no-textconv", hash, "--"], in: repo)) ?? ""
         return CommitDetails(hash: parts[0], author: parts[3], date: Date(timeIntervalSince1970: seconds), subject: parts[4],
                              body: parts[5].trimmed, isMerge: parts[1].contains(" "), files: parse(numstat: files),
-                             page: page(of: hash, in: repo))
+                             page: page(of: hash, in: repo), branches: branches(with: parts[0], in: repo))
+    }
+
+    static func branches(with hash: String, in repo: URL) -> [String] {
+        let list = (try? git(["for-each-ref", "--contains", hash, "--format=%(refname)", "refs/heads", "refs/remotes"], in: repo)) ?? ""
+        var names: [String] = []
+        for ref in list.split(separator: "\n").compactMap({ Self.ref(String($0)) }) {
+            let name = ref.kind == .remote ? ref.name.split(separator: "/", maxSplits: 1).last.map(String.init) ?? ref.name : ref.name
+            if !names.contains(name) { names.append(name) }
+        }
+        let mains = WorktreeInspector.baseRefs(ofRepo: repo).map { $0.hasPrefix("origin/") ? String($0.dropFirst(7)) : $0 }
+        return names.first(where: mains.contains).map { [$0] } ?? names
     }
 
     /// "added TAB removed TAB path", or for a rename an empty path followed by the old and the new one.

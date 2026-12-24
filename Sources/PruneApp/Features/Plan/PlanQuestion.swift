@@ -4,32 +4,63 @@ import SwiftUI
 /// The last look before the plan runs: every item by name, under what will happen to it.
 struct PlanQuestion: View {
     let items: [PlanItem]
-    let title: String
-    let action: String
-    let onAction: () -> Void
+    let onAction: (Remover.Way) -> Void
+    /// The Trash unless the user says otherwise, because this work exists nowhere else.
+    @State private var way = Remover.Way.trash
     @State private var listHeight: CGFloat = 0
 
     private var worktrees: [PlanItem] { items.filter(\.isWorktree) }
     private var caches: [PlanItem] { items.filter(\.isCache) }
     private var uninstalls: [PlanItem] { items.filter(\.isUninstall) }
     private var apps: [PlanItem] { items.filter(\.isApp) }
-    private var deletes: Bool { items.contains(where: \.startsTicked) }
+    private var own: [PlanItem] { items.filter(\.isOwnWork) }
+    private var deleted: [PlanItem] { worktrees + caches + (way == .permanent ? own : []) }
+    private var trashed: [PlanItem] { way == .trash ? own : [] }
+
+    private var title: String {
+        var steps: [String] = []
+        if !deleted.isEmpty { steps.append(tr("delete ", "hapus ") + ByteFormat.gigabytes(deleted.total)) }
+        if !trashed.isEmpty { steps.append(tr("move \(ByteFormat.gigabytes(trashed.total)) to the Trash", "pindahkan \(ByteFormat.gigabytes(trashed.total)) ke Trash")) }
+        if !apps.isEmpty { steps.append(tr("quit ", "tutup ") + counted(apps.count, "app", "app")) }
+        if !uninstalls.isEmpty { steps.append("uninstall " + counted(uninstalls.count, "app", "app")) }
+        let text = steps.count > 1 ? steps.dropLast().joined(separator: ", ") + tr(" and ", " dan ") + steps.last! : steps.first ?? ""
+        return text.prefix(1).uppercased() + text.dropFirst() + "?"
+    }
+
+    private var action: String {
+        if !deleted.isEmpty { return tr("Delete now", "Hapus sekarang") }
+        if !trashed.isEmpty { return tr("Move to Trash", "Pindahkan ke Trash") }
+        return uninstalls.isEmpty ? tr("Quit apps", "Tutup app") : tr("Uninstall now", "Uninstall sekarang")
+    }
 
     var body: some View {
-        AskDialog(symbol: deletes || !uninstalls.isEmpty ? "trash" : "power", title: title, action: action,
-                  isDestructive: deletes || !uninstalls.isEmpty, onAction: onAction) {
+        AskDialog(symbol: items.count > apps.count ? "trash" : "power", title: title, action: action,
+                  isDestructive: items.count > apps.count, onAction: { onAction(way) }) {
             // As tall as the list, until it would push the buttons off a small screen.
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
+                    if !own.isEmpty {
+                        group(tr("Your work, picked by you", "Pekerjaan yang kamu pilih sendiri"), own, ownNote)
+                        VStack(spacing: 8) {
+                            choice(.trash, tr("Move to the Trash", "Pindahkan ke Trash"),
+                                   tr("You can put it back. The space is free once you empty the Trash.", "Masih bisa dikembalikan. Ruang disk kembali setelah Trash dikosongkan."))
+                            choice(.permanent, tr("Delete for good", "Hapus permanen"),
+                                   tr("Frees the space now. It cannot be undone.", "Ruang disk langsung kembali. Tidak bisa dibatalkan."))
+                        }
+                    }
                     group(tr("Finished tasks", "Pekerjaan selesai"), worktrees,
                           tr("The copy and its branch are deleted for good. They do not go to the Trash.",
                              "Salinan dan branch-nya dihapus permanen, tidak masuk ke Trash."))
                     group(tr("Temporary files", "File sementara"), caches,
                           tr("Deleted for good, not to the Trash. Apps make them again when they need them.",
                              "Dihapus permanen, tidak masuk ke Trash. App membuatnya lagi saat butuh."))
-                    group("Uninstall", uninstalls,
+                    group("Uninstall", uninstalls.filter { !$0.isDeletedByHomebrew },
                           tr("The apps, their settings and saved data move to the Trash, so you can still put them back.",
                              "App, pengaturan, dan data tersimpannya dipindah ke Trash, jadi masih bisa dikembalikan."))
+                    group(tr("Uninstall with Homebrew", "Uninstall lewat Homebrew"), uninstalls.filter(\.isDeletedByHomebrew),
+                          tr("Homebrew deletes these apps for good; you can install them again. Their settings and saved data move to the Trash.",
+                             "Homebrew menghapus app ini permanen, tapi bisa dipasang lagi. Pengaturan dan data tersimpannya dipindah ke Trash."))
+                    uninstallNotes
                     group(tr("Apps to quit", "App yang ditutup"), apps,
                           tr("They quit the normal way. An app may ask you to save first.",
                              "Ditutup dengan cara biasa. App bisa meminta kamu menyimpan dulu."))
@@ -40,9 +71,61 @@ struct PlanQuestion: View {
                         .onChange(of: list.size.height) { _, height in listHeight = height }
                 })
             }
-            .frame(height: min(listHeight, 320))
+            .frame(height: min(listHeight, 460))
             .scrollBounceBehavior(.basedOnSize)
         }
+    }
+
+    /// What will happen on screen while the uninstall runs.
+    @ViewBuilder private var uninstallNotes: some View {
+        let names = { (belongs: (PlanItem) -> Bool) in uninstalls.filter(belongs).map(\.name).joined(separator: ", ") }
+        let open = names(\.quitsFirst), locked = names(\.asksPassword)
+        if !open.isEmpty {
+            note("power", tr("Prune first closes \(open), the normal way. Save your work there. If it does not close, it is not uninstalled.",
+                             "Prune menutup \(open) dulu dengan cara biasa. Simpan dulu pekerjaanmu di sana. Kalau tidak mau tertutup, uninstall-nya dilewati."))
+        }
+        if !locked.isEmpty {
+            note("lock", tr("macOS will ask for your Mac's password for \(locked). You type it in macOS's own window, so Prune never sees it. The first time, macOS also asks whether Prune may use Finder.",
+                            "macOS akan minta password Mac kamu untuk \(locked). Kamu mengetiknya di jendela macOS, jadi Prune tidak pernah melihatnya. Pertama kali, macOS juga bertanya apakah Prune boleh memakai Finder."))
+        }
+    }
+
+    private func note(_ symbol: String, _ text: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: symbol).foregroundStyle(Theme.ink).frame(width: 14)
+            Text(text).fixedSize(horizontal: false, vertical: true)
+        }
+        .font(.system(size: 12.5))
+        .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.paper, in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    private var ownNote: String {
+        guard own.contains(where: { if case .task = $0.target { true } else { false } }) else {
+            return tr("Files here may exist nowhere else.", "File di sini bisa jadi tidak ada di tempat lain.")
+        }
+        return tr("Branches stay. What is not committed, is on no branch, or is ignored by git, such as .env, may exist only here.",
+                  "Branch tetap disimpan. Yang belum di-commit, tidak ada di branch mana pun, atau diabaikan git seperti .env, bisa jadi cuma ada di sini.")
+    }
+
+    private func choice(_ value: Remover.Way, _ name: String, _ note: String) -> some View {
+        let isChosen = way == value
+        return Button { way = value } label: {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: isChosen ? "largecircle.fill.circle" : "circle").font(.system(size: 15))
+                    .foregroundStyle(isChosen ? Theme.brand : Theme.faint)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(name).fontWeight(.semibold).foregroundStyle(Theme.ink)
+                    Text(note).font(.system(size: 12.5)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(12)
+            .background(isChosen ? Theme.brand.opacity(0.08) : Theme.paper, in: RoundedRectangle(cornerRadius: 10))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(RowStyle())
+        .accessibilityAddTraits(isChosen ? .isSelected : [])
     }
 
     @ViewBuilder private func group(_ heading: String, _ items: [PlanItem], _ note: String) -> some View {
@@ -55,6 +138,9 @@ struct PlanQuestion: View {
                         Text(item.name).foregroundStyle(Theme.ink).lineLimit(1).truncationMode(.middle)
                         Spacer(minLength: 0)
                         Text(item.size).monospacedDigit()
+                    }
+                    if case .task(let task) = item.target {
+                        Text(task.reason).font(.system(size: 12.5)).foregroundStyle(Theme.amber).padding(.top, -6)
                     }
                 }
                 Text(note).font(.system(size: 12.5)).fixedSize(horizontal: false, vertical: true)

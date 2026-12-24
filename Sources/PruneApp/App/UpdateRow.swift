@@ -2,7 +2,6 @@ import AppKit
 import PruneCore
 import SwiftUI
 
-/// The version at the bottom of the sidebar, and the button that looks for a newer one.
 struct UpdateRow: View {
     @Environment(AppState.self) private var state
     private var updates: UpdateState { state.updates }
@@ -39,7 +38,6 @@ struct UpdateRow: View {
                     }
                 }
             }
-            .sheet(isPresented: Bindable(updates).isAsking) { question }
         }
     }
 
@@ -61,14 +59,6 @@ struct UpdateRow: View {
         case .found(let update): tr("Update to \(update.version)", "Perbarui ke \(update.version)")
         case .installing: tr("Updating…", "Memperbarui…")
         case .failed: tr("Try again", "Coba lagi")
-        }
-    }
-
-    @ViewBuilder private var question: some View {
-        if case .found(let update) = updates.step {
-            UpdateQuestion(new: update.version, current: updates.version ?? "") {
-                Task { await updates.install { state.isRunningPlan || state.git.running != nil } }
-            }
         }
     }
 }

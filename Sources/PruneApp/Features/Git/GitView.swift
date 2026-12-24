@@ -10,26 +10,22 @@ struct GitView: View {
     private var git: GitState { state.git }
 
     var body: some View {
-        HStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 0) {
-                VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
                     ProjectMenu()
+                    Spacer(minLength: 12)
                     SyncBar()
-                    if let notice = git.notice { NoticeView(notice: notice) }
-                    tabs
                 }
-                .padding(.horizontal, layout.gutter)
-                .padding(.top, 58)
-                .padding(.bottom, 14)
-                if git.tab == .changes { ChangesList() } else { HistoryList() }
+                if let notice = git.notice { NoticeView(notice: notice) }
+                GitCards()
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            Rectangle().fill(Theme.line).frame(width: 1)
-            detail
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .frame(width: layout.isCompact ? 390 : 560)
-                .background(Theme.paper)
+            .padding(.horizontal, layout.gutter)
+            .padding(.top, 26)
+            .padding(.bottom, 14)
+            tabContent
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         // Edits made elsewhere show up by themselves.
         .task(id: git.folder) {
             while !Task.isCancelled {
@@ -40,49 +36,31 @@ struct GitView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in Task { await git.refresh() } }
     }
 
-    private var tabs: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 22) {
-                tab(.changes, tr("Changes", "Perubahan"))
-                tab(.history, tr("History", "Riwayat"))
-                Spacer(minLength: 0)
-            }
-            Rectangle().fill(Theme.line).frame(height: 1)
-        }
-    }
-
-    private func tab(_ tab: GitState.Tab, _ title: String) -> some View {
-        let selected = git.tab == tab
-        let count = tab == .changes ? git.copy?.files.count ?? 0 : 0
-        return Button { git.tab = tab } label: {
-            HStack(spacing: 6) {
-                Text(title).font(.system(size: 14.5, weight: selected ? .semibold : .regular))
-                if count > 0 {
-                    Text("\(count)").font(.system(size: 12, weight: .medium))
-                        .padding(.horizontal, 7).padding(.vertical, 1)
-                        .background(Theme.rail, in: Capsule())
+    @ViewBuilder private var tabContent: some View {
+        if git.tab == .changes {
+            HStack(spacing: 0) {
+                ChangesList()
+                    .frame(width: layout.isCompact ? 430 : 560, alignment: .topLeading)
+                    .frame(maxHeight: .infinity, alignment: .topLeading)
+                Rectangle().fill(Theme.line).frame(width: 1)
+                VStack(spacing: 0) {
+                    detail
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(Theme.paper)
+                    Rectangle().fill(Theme.line).frame(height: 1)
+                    RecentCommits()
                 }
             }
-            .foregroundStyle(selected ? Theme.ink : Theme.dim)
-            .frame(height: 34)
-            .overlay(alignment: .bottom) {
-                if selected { Rectangle().fill(Theme.ink).frame(height: 2) }
-            }
-            .contentShape(Rectangle())
+        } else {
+            HistoryView()
         }
-        .buttonStyle(RowStyle())
-        .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityLabel(count > 0 ? title + ", " + counted(count, "file", "file") : title)
     }
 
     @ViewBuilder private var detail: some View {
-        if git.tab == .history, let repo = git.repo, let commit = git.commit {
-            CommitDetailView(repo: repo, hash: commit).id(commit)
-        } else if git.tab == .changes, let folder = git.folder, let file = git.copy?.files.first(where: { $0.path == git.file }) {
+        if let folder = git.folder, let file = git.copy?.files.first(where: { $0.path == git.file }) {
             ChangedFileView(folder: folder, file: file).id(file.path)
         } else {
-            Text(git.tab == .history ? tr("Click a commit to see what changed.", "Klik satu commit untuk melihat apa yang berubah.")
-                 : tr("Changed files are shown here.", "File yang berubah tampil di sini."))
+            Text(tr("Changed files are shown here.", "File yang berubah tampil di sini."))
                 .font(.system(size: 14)).foregroundStyle(Theme.dim)
         }
     }
@@ -95,7 +73,7 @@ private struct ProjectMenu: View {
     @State private var isPicking = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        HStack(alignment: .firstTextBaseline, spacing: 14) {
             Button { isPicking = true } label: {
                 HStack(spacing: 10) {
                     Text(state.git.repo?.lastPathComponent ?? "Git")

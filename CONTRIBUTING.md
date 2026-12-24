@@ -48,11 +48,12 @@ These keep Prune safe and simple. A PR that breaks one of them will not be merge
 - Actions that delete or quit run only from the Plan, after the user confirms. Never on launch, never on a timer.
 - `GitWriter` commits, pushes and updates only when the user clicks. It never forces, rewrites history or throws changes away, and a push asks first.
 - Never pass `--force` to `git worktree remove`, and never delete a branch that is not merged.
+- Work that is not finished is never ticked for the user. They pick it, and the confirmation offers the Trash first and deleting for good second.
 - Only caches that rebuild themselves may be cleaned. Anything else is read-only in the app.
 - Test destructive code on a throwaway repo or folder, never on your real data.
 
 **Privacy**
-- No network requests, analytics or telemetry. Two exceptions: the opt-in GitHub check through the `gh` CLI, and `git fetch` or `git push` when the user clicks for them.
+- No network requests, analytics or telemetry. Exceptions: the opt-in GitHub check through the `gh` CLI, the check for a new version, feedback the user wrote and pressed Send for, and `git fetch` or `git push` when the user clicks for them.
 - No code that assumes a specific machine, user name, folder layout or account.
 
 **Structure**

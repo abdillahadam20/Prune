@@ -17,6 +17,7 @@
 	<key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
 	<key>NSHighResolutionCapable</key><true/>
 	<key>NSHumanReadableCopyright</key><string>MIT License</string>
+	<key>NSAppleEventsUsageDescription</key><string>Prune asks Finder to move apps that need your password to the Trash. You type the password in macOS's own window.</string>
 	<key>NSDesktopFolderUsageDescription</key><string>Prune looks for projects and recent work in Desktop. Everything stays on this Mac.</string>
 	<key>NSDocumentsFolderUsageDescription</key><string>Prune looks for projects and recent work in Documents. Everything stays on this Mac.</string>
 	<key>NSDownloadsFolderUsageDescription</key><string>Prune looks for projects and recent work in Downloads. Everything stays on this Mac.</string>

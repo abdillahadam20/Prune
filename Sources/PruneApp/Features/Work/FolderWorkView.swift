@@ -31,7 +31,7 @@ enum FolderPanel {
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = true
         panel.prompt = tr("Check this folder", "Cek folder ini")
-        panel.message = tr("Prune shows what is inside. It never deletes these folders.", "Prune menampilkan isinya, dan tidak pernah menghapus folder ini.")
+        panel.message = tr("Prune shows what is inside. Nothing is deleted unless you tick it and confirm.", "Prune menampilkan isinya. Tidak ada yang dihapus kecuali kamu centang dan konfirmasi.")
         return panel.runModal() == .OK ? panel.urls : []
     }
 }
@@ -167,30 +167,36 @@ private struct FolderRows: View {
             GroupHeader(title: title, remark: remark)
             ForEach(repos, id: \.worktree.path) { repo in
                 let clean = repo.uncommittedFiles == 0 && repo.runningProgram == nil
-                Button { state.open(repo) } label: {
-                    TaskRow(symbol: "arrow.triangle.branch", tint: Theme.violet, title: repo.displayName,
-                            subtitle: repo.subtitle(short: false), shortSubtitle: repo.subtitle(short: true),
-                            reasonSymbol: clean ? "checkmark" : "pencil", reason: repo.reason,
-                            size: state.storage?.worktrees[repo.worktree.path].map(ByteFormat.gigabytes))
+                HStack(spacing: 4) {
+                    PlanTick(item: state.planItem(repo), blocker: repo.removalBlocker)
+                    Button { state.open(repo) } label: {
+                        TaskRow(symbol: "arrow.triangle.branch", tint: Theme.violet, title: repo.displayName,
+                                subtitle: repo.subtitle(short: false), shortSubtitle: repo.subtitle(short: true),
+                                reasonSymbol: clean ? "checkmark" : "pencil", reason: repo.reason,
+                                size: state.storage?.worktrees[repo.worktree.path].map(ByteFormat.gigabytes))
+                    }
+                    .buttonStyle(RowStyle())
+                    .help(repo.worktree.path)
                 }
-                .buttonStyle(RowStyle())
-                .help(repo.worktree.path)
                 Rectangle().fill(Theme.line).frame(height: 1)
             }
             ForEach(folders, id: \.url) { folder in
                 let progress = state.progress(of: folder)
-                Button { state.open(folder) } label: {
-                    TaskRow(symbol: progress == .finished ? "checkmark" : folder.symbol, tint: progress.tint, title: folder.name,
-                            subtitle: folder.subtitle, shortSubtitle: folder.changed,
-                            reasonSymbol: "doc", reason: (folder.latest.path as NSString).lastPathComponent,
-                            size: ByteFormat.gigabytes(folder.bytes))
-                }
-                .buttonStyle(RowStyle())
-                .help(folder.url.path)
-                .contextMenu {
-                    Button(tr("Show in Finder", "Tampilkan di Finder"), action: folder.showInFinder)
-                    Button(progress == .finished ? tr("Not finished after all", "Ternyata belum selesai") : tr("Mark as finished", "Tandai selesai")) {
-                        state.setFinished(folder, progress != .finished)
+                HStack(spacing: 4) {
+                    PlanTick(item: state.planItem(folder))
+                    Button { state.open(folder) } label: {
+                        TaskRow(symbol: progress == .finished ? "checkmark" : folder.symbol, tint: progress.tint, title: folder.name,
+                                subtitle: folder.subtitle, shortSubtitle: folder.changed,
+                                reasonSymbol: "doc", reason: (folder.latest.path as NSString).lastPathComponent,
+                                size: ByteFormat.gigabytes(folder.bytes))
+                    }
+                    .buttonStyle(RowStyle())
+                    .help(folder.url.path)
+                    .contextMenu {
+                        Button(tr("Show in Finder", "Tampilkan di Finder"), action: folder.showInFinder)
+                        Button(progress == .finished ? tr("Not finished after all", "Ternyata belum selesai") : tr("Mark as finished", "Tandai selesai")) {
+                            state.setFinished(folder, progress != .finished)
+                        }
                     }
                 }
                 Rectangle().fill(Theme.line).frame(height: 1)
@@ -208,10 +214,10 @@ struct FolderDetailView: View {
 
     private var advice: String {
         progress == .finished
-            ? tr("You marked it as finished. If a file changes, it goes back to in progress. Prune never deletes anything here, so removing it is up to you.",
-                 "Kamu sudah menandainya selesai. Kalau ada file yang berubah, statusnya kembali ke sedang dikerjakan. Prune tidak pernah menghapus isinya, jadi kalau mau dihapus, hapus sendiri dari Finder.")
-            : tr("Only you know when this is finished, so Prune never deletes anything here.",
-                 "Hanya kamu yang tahu kapan ini selesai, jadi Prune tidak pernah menghapus apa pun di sini.")
+            ? tr("You marked it as finished. If a file changes, it goes back to in progress. Prune never ticks it for you: add it to the plan if it may go.",
+                 "Kamu sudah menandainya selesai. Kalau ada file yang berubah, statusnya kembali ke sedang dikerjakan. Prune tidak pernah mencentangnya sendiri: masukkan ke rencana kalau boleh dihapus.")
+            : tr("Only you know when this is finished, so Prune never ticks it for you. In the plan you choose the Trash or deleting for good.",
+                 "Hanya kamu yang tahu kapan ini selesai, jadi Prune tidak pernah mencentangnya sendiri. Di rencana, kamu pilih ke Trash atau hapus permanen.")
     }
 
     var body: some View {
@@ -240,12 +246,13 @@ struct FolderDetailView: View {
                                  symbol: progress == .finished ? "arrow.uturn.backward" : "checkmark", prominent: progress != .finished) {
                         state.setFinished(folder, progress != .finished)
                     }
+                    PlanButton(item: state.planItem(folder))
                 }
                 DetailList(title: folder.files.isEmpty ? tr("Last changed file", "File yang terakhir berubah") : tr("Changed recently", "Baru berubah"),
                            lines: (folder.files.isEmpty ? [folder.latest] : folder.files).map { .init(text: $0.path, note: ago($0.changedAt)) })
             }
             .padding(.horizontal, layout.gutter)
-            .padding(.top, 56)
+            .padding(.top, 30)
             .padding(.bottom, 48)
             .frame(maxWidth: .infinity, alignment: .leading)
         }

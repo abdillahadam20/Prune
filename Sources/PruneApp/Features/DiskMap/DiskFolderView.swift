@@ -54,7 +54,7 @@ struct DiskFolderView: View {
                 }
             }
             .padding(.horizontal, layout.gutter)
-            .padding(.top, 56)
+            .padding(.top, 30)
             .padding(.bottom, 48)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -160,6 +160,14 @@ enum DiskGroup: CaseIterable {
         case .cache: tr("These are temporary files that are built again when needed.", "Ini file sementara yang dibuat lagi saat dibutuhkan.")
         case .tool: tr("A developer tool keeps its downloads here.", "Tempat alat developer menyimpan unduhannya.")
         case .data: tr("Apps and tools keep their settings and data here.", "Tempat app dan alat menyimpan pengaturan dan datanya.")
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .cache: "clock.arrow.circlepath"
+        case .tool: "wrench.and.screwdriver"
+        case .data: "folder"
         }
     }
 

@@ -22,18 +22,20 @@ public enum InstalledAppScanner {
     }
 
     /// Everything except the sizes, so an app can be checked again quickly before it is removed.
-    static func find(home: URL, folders: [URL]) -> [InstalledApp] {
+    static func find(home: URL, folders: [URL], casks: [String: HomebrewCask] = homebrewCasks()) -> [InstalledApp] {
         let programs = ProcessScanner.pids().compactMap(ProcessScanner.path(of:))
         let bundles = folders.flatMap(appBundles(in:)).compactMap(identity(of:))
-        let casks = homebrewCasks()
         return bundles.map { app in
+            let cask = casks[app.url.resolvingSymlinksInPath().path]
             // Two copies share their files, so neither may take them along.
             let isShared = bundles.contains { $0.url != app.url && ($0.id == app.id || $0.name == app.name) }
             let leftovers = isShared ? [] : leftovers(bundleID: app.id, name: app.name, home: home)
+            let access = access(to: app.url)
             let sign = lastSign(of: app.url, leftovers: leftovers)
             return InstalledApp(url: app.url, bundleID: app.id, name: app.name, lastSign: sign?.date, evidence: sign?.evidence,
                                 leftovers: leftovers, appBytes: 0, leftoverBytes: 0,
-                                blocker: blocker(of: app.url, programs: programs, casks: casks))
+                                blocker: blocker(access: access, cask: cask), cask: cask,
+                                isRunning: programs.contains { isRunning($0, of: app.url) }, asksPassword: access == .password)
         }
     }
 
@@ -111,24 +113,36 @@ public enum InstalledAppScanner {
 
     // MARK: Blockers
 
-    private static func blocker(of app: URL, programs: [String], casks: [String: String]) -> InstalledApp.Blocker? {
-        let path = app.resolvingSymlinksInPath().path + "/"
-        if programs.contains(where: { $0.hasPrefix(path) || $0.hasPrefix(app.path + "/") }) { return .running }
-        if let cask = casks[app.resolvingSymlinksInPath().path] { return .homebrew(cask: cask) }
-        if exists(app.appendingPathComponent("Contents/Library/SystemExtensions")) { return .systemExtension }
-        // Moving a folder needs write access to the folder itself, not just to where it lies.
-        if access(app.path, W_OK) == 0 { return nil }
-        var info = stat()
-        return errno == EPERM && lstat(app.path, &info) == 0 && info.st_uid == getuid() ? .needsPermission : .needsAdmin
+    private static func blocker(access: Access, cask: HomebrewCask?) -> InstalledApp.Blocker? {
+        if let cask, !cask.isSimple { return .homebrew(cask) }
+        return access == .permission ? .needsPermission : nil
     }
 
-    /// App path to cask name. Homebrew leaves a link to each app it installed at Caskroom/name/version/.
-    static func homebrewCasks(prefixes: [String] = ["/opt/homebrew", "/usr/local"]) -> [String: String] {
-        var casks: [String: String] = [:]
+    /// macOS starts widgets and share buttons by itself, also for an app nobody opened, and there is no way to quit them.
+    static func isRunning(_ program: String, of app: URL) -> Bool {
+        [app.path, app.resolvingSymlinksInPath().path].contains { path in
+            program.hasPrefix(path + "/")
+                && !["PlugIns", "Extensions"].contains { program.hasPrefix("\(path)/Contents/\($0)/") && program.contains(".appex/") }
+        }
+    }
+
+    private enum Access { case free, password, permission }
+
+    private static func access(to app: URL) -> Access {
+        if exists(app.appendingPathComponent("Contents/Library/SystemExtensions")) { return .password }
+        // Moving a folder needs write access to the folder itself, not just to where it lies.
+        if Darwin.access(app.path, W_OK) == 0 { return .free }
+        var info = stat()
+        return errno == EPERM && lstat(app.path, &info) == 0 && info.st_uid == getuid() ? .permission : .password
+    }
+
+    /// App path to cask. Homebrew leaves a link to each app it installed at Caskroom/name/version/.
+    static func homebrewCasks(prefixes: [String] = ["/opt/homebrew", "/usr/local"]) -> [String: HomebrewCask] {
+        var casks: [String: HomebrewCask] = [:]
         for prefix in prefixes {
             for cask in children(of: URL(fileURLWithPath: prefix + "/Caskroom")) {
                 for link in children(of: cask).flatMap(children(of:)) where link.pathExtension == "app" && isLink(link) {
-                    casks[link.resolvingSymlinksInPath().path] = cask.lastPathComponent
+                    casks[link.resolvingSymlinksInPath().path] = HomebrewCask(name: cask.lastPathComponent, prefix: URL(fileURLWithPath: prefix))
                 }
             }
         }

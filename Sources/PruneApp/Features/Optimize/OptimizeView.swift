@@ -6,33 +6,97 @@ import SwiftUI
 struct OptimizeView: View {
     @Environment(AppState.self) private var state
     @Environment(\.layout) private var layout
+    @State private var card: Card = .openApps
+
+    private enum Card: Hashable {
+        case notInUse, openApps, memory, login
+    }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 32) {
                 ScreenHeader(title: title, subtitle: subtitle)
                 VStack(alignment: .leading, spacing: 32) {
-                    if let usage = state.usage {
-                        Figures(usage: usage)
-                        MemoryChart(samples: state.memoryHistory, total: usage.memoryTotal)
-                    }
-                    if let apps = state.apps {
-                        let idle = apps.filter(state.isIdle)
-                        let others = apps.filter { !state.isIdle($0) }
-                        let largest = apps.map(\.memory).max() ?? 1
-                        AppGroup(title: tr("Open but not in use", "Terbuka tapi sedang tidak dipakai"), remark: tr("you can open them again any time", "ditutup, bisa dibuka lagi kapan saja"),
-                                 apps: idle, largest: largest,
-                                 empty: tr("None yet. Apps you have not used for 30 minutes show up here, counted from when Prune was opened.", "Belum ada. App yang 30 menit tidak kamu pakai akan muncul di sini, dihitung sejak Prune dibuka."))
-                        AppGroup(title: tr("Other open apps", "App lain yang terbuka"), apps: others, largest: largest, empty: tr("No other apps are open.", "Tidak ada app lain yang terbuka."))
-                    }
-                    LoginItems()
-                    note
+                    ToolCards(cards: cards, selection: $card)
+                    content
                 }
                 .padding(.horizontal, layout.gutter)
             }
             .padding(.bottom, 48)
         }
         .disabled(state.isRunningPlan)
+        // Nothing counts as unused in the first half hour, and an empty list is a poor start.
+        .onAppear { if !state.idleApps.isEmpty { card = .notInUse } }
+    }
+
+    private var cards: [ToolCard<Card>] {
+        let idle = state.apps.map { _ in "\(state.idleApps.count)" }
+        let open = state.apps.map { "\($0.count)" }
+        let percent = state.usage.map { usage in
+            let value = usage.memoryTotal > 0 ? Double(usage.memoryUsed) / Double(usage.memoryTotal) * 100 : 0
+            return "\(Int(value.rounded()))%"
+        }
+        return [
+            ToolCard(id: Card.notInUse, symbol: "moon", title: tr("Not in use", "Lama diam"),
+                     note: tr("for 30 minutes or more", "30 menit atau lebih"), value: idle),
+            ToolCard(id: Card.openApps, symbol: "macwindow.on.rectangle", title: tr("Open apps", "App terbuka"),
+                     note: tr("everything that runs", "semua yang jalan"), value: open),
+            ToolCard(id: Card.memory, symbol: "waveform.path.ecg", title: tr("Memory graph", "Grafik memori"),
+                     note: chartNote, value: percent),
+            ToolCard(id: Card.login, symbol: "power", title: tr("At login", "Saat login"),
+                     note: tr("opens with your Mac", "ikut menyala")),
+        ]
+    }
+
+    private var chartNote: String {
+        let length = MemoryChart.window
+        if length == 5 * 60 { return tr("last 5 minutes", "5 menit terakhir") }
+        if length >= 60, length.truncatingRemainder(dividingBy: 60) == 0 {
+            let minutes = Int(length / 60)
+            return minutes == 1 ? tr("last minute", "1 menit terakhir") : tr("last \(minutes) minutes", "\(minutes) menit terakhir")
+        }
+        let seconds = Int(length.rounded())
+        return seconds == 1 ? tr("last second", "1 detik terakhir") : tr("last \(seconds) seconds", "\(seconds) detik terakhir")
+    }
+
+    @ViewBuilder private var content: some View {
+        switch card {
+        case .notInUse:
+            if let usage = state.usage, let apps = state.apps {
+                appCard(usage: usage, apps: apps.filter(state.isIdle),
+                        title: tr("Open but not in use", "Terbuka tapi sedang tidak dipakai"),
+                        remark: tr("you can open them again any time", "ditutup, bisa dibuka lagi kapan saja"),
+                        empty: tr("None yet. Apps you have not used for 30 minutes show up here, counted from when Prune was opened.",
+                                  "Belum ada. App yang 30 menit tidak kamu pakai akan muncul di sini, dihitung sejak Prune dibuka."))
+            }
+        case .openApps:
+            if let usage = state.usage, let apps = state.apps {
+                appCard(usage: usage, apps: apps,
+                        title: tr("Open apps", "App terbuka"), remark: tr("you can open them again any time", "ditutup, bisa dibuka lagi kapan saja"),
+                        empty: tr("No apps are open.", "Tidak ada app yang terbuka."))
+            }
+        case .memory:
+            if let usage = state.usage {
+                VStack(alignment: .leading, spacing: 32) {
+                    Figures(usage: usage)
+                    MemoryChart(samples: state.memoryHistory, total: usage.memoryTotal)
+                }
+            }
+        case .login:
+            LoginItems()
+        }
+    }
+
+    private func appCard(usage: SystemUsage, apps: [OpenApp], title: String, remark: String?, empty: String) -> some View {
+        let largest = state.apps?.map(\.memory).max() ?? 1
+        return SplitView {
+            VStack(alignment: .leading, spacing: 32) {
+                AppGroup(title: title, remark: remark, apps: apps, largest: largest, empty: empty)
+                note
+            }
+        } right: {
+            MemoryAfterQuitting(usage: usage)
+        }
     }
 
     private var problems: [HealthScore.Problem] { state.usage.map { HealthScore($0).problems } ?? [] }
@@ -64,6 +128,40 @@ struct OptimizeView: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.rail, in: RoundedRectangle(cornerRadius: 8))
+    }
+}
+
+/// What memory use looks like once the ticked apps are quit.
+private struct MemoryAfterQuitting: View {
+    @Environment(AppState.self) private var state
+    let usage: SystemUsage
+
+    var body: some View {
+        let ticked = state.appItems.filter(state.isPlanned)
+        let tickedBytes = ticked.reduce(0) { $0 + $1.bytes }
+        let remaining = max(usage.memoryUsed - tickedBytes, 0)
+        let used = Double(usage.memoryUsed)
+        let total = Double(max(usage.memoryTotal, 1))
+        let tickedShare = min(Double(tickedBytes), used)
+        let restShare = max(used - tickedShare, 0)
+        let freeShare = max(total - used, 0)
+        var lines: [SidePanel<EmptyView>.Line] = ticked.prefix(5).map {
+            .init(id: $0.name, color: Theme.amber, value: ByteFormat.appMemory($0.bytes))
+        }
+        let others = ticked.dropFirst(5).reduce(0) { $0 + $1.bytes }
+        if others > 0 {
+            lines.append(.init(id: tr("Others", "Lainnya"), color: Theme.amber, value: ByteFormat.appMemory(others)))
+        }
+        let now = tr("now ", "sekarang ") + ByteFormat.memory(usage.memoryUsed, unit: false) + " " + tr("of", "dari") + " "
+            + ByteFormat.memory(usage.memoryTotal, digits: 0)
+        return SidePanel(
+            title: tr("Memory after quitting", "Memori setelah ditutup"),
+            headline: ByteFormat.memory(remaining) + " " + tr("used", "terpakai"),
+            caption: ticked.isEmpty ? now : now + tr(". You may get back a little less.", ". Yang kembali bisa sedikit lebih kecil."),
+            bar: [(restShare / total, Theme.ink), (tickedShare / total, Theme.amber), (freeShare / total, Theme.track)],
+            lines: lines,
+            note: tr("Apps are quit normally, so they can ask you to save first.",
+                     "Ditutup dengan cara biasa, jadi app bisa meminta kamu menyimpan dulu."))
     }
 }
 

@@ -6,6 +6,7 @@ struct WorkView: View {
     @Environment(AppState.self) private var state
 
     @Environment(\.layout) private var layout
+    @State private var filter: WorkFilter = .all
 
     // The header scrolls with the list, so both keep the same width when a scroll bar takes space.
     var body: some View {
@@ -42,10 +43,27 @@ struct WorkView: View {
                         .disabled(state.isScanningWork)
                     }
                 }
-                content.padding(.horizontal, layout.gutter)
+                if isSpecialCase {
+                    specialContent.padding(.horizontal, layout.gutter)
+                } else {
+                    WorkCards(selection: $filter)
+                        .padding(.horizontal, layout.gutter)
+                    SplitView {
+                        filteredContent
+                    } right: {
+                        WorkSidePanel()
+                    }
+                    .padding(.horizontal, layout.gutter)
+                }
             }
             .padding(.bottom, 48)
         }
+    }
+
+    private var isSpecialCase: Bool {
+        state.work == nil
+            || (!state.searchesHome && state.chosenRoots.isEmpty)
+            || (state.openWork.isEmpty && state.folders.isEmpty && state.chosenRoots.isEmpty)
     }
 
     private var title: String {
@@ -69,7 +87,7 @@ struct WorkView: View {
             : tr("Each task is a copy of a project (a git worktree) opened for one job.", "Tiap pekerjaan adalah salinan proyek yang dibuka untuk satu tugas.")
     }
 
-    @ViewBuilder private var content: some View {
+    @ViewBuilder private var specialContent: some View {
         if state.work == nil {
             HStack(spacing: 10) {
                 ProgressView().controlSize(.small)
@@ -79,28 +97,48 @@ struct WorkView: View {
             Text(tr("No folder is chosen, so there is nothing to show. Choose one above.", "Belum ada folder yang dipilih, jadi belum ada yang bisa ditampilkan. Pilih dulu di atas."))
                 .foregroundStyle(Theme.dim)
             SearchScope()
-        } else if state.openWork.isEmpty, state.folders.isEmpty, state.chosenRoots.isEmpty {
+        } else {
             PullRequestNotice()
             PullRequestList()
             Text(tr("Nothing changed in Desktop, Documents or Downloads in the last 30 days, and no git project has an open worktree. Do you keep work somewhere else? Choose the folder above.",
                     "Tidak ada yang berubah di Desktop, Documents, atau Downloads dalam 30 hari terakhir, dan tidak ada proyek git yang punya worktree terbuka. Simpan kerjaan di tempat lain? Pilih foldernya di atas."))
                 .foregroundStyle(Theme.dim)
                 .frame(maxWidth: 520, alignment: .leading)
-        } else {
-            PullRequestNotice()
-            PullRequestList()
-            ForEach(WorkCategory.allCases, id: \.self) { category in
-                let rows = state.openWork.filter { $0.category() == category }
-                if !rows.isEmpty {
-                    WorkGroupView(category: category, items: rows)
+        }
+    }
+
+    @ViewBuilder private var filteredContent: some View {
+        VStack(alignment: .leading, spacing: 32) {
+            switch filter {
+            case .all:
+                PullRequestNotice()
+                PullRequestList()
+                ForEach(WorkCategory.allCases, id: \.self) { category in
+                    let rows = state.openWork.filter { $0.category() == category }
+                    if !rows.isEmpty {
+                        WorkGroupView(category: category, items: rows)
+                    }
                 }
+                folders
+            case .active, .needsCheck, .done:
+                if let category = filter.category {
+                    WorkGroupView(category: category, items: state.openWork.filter { $0.category() == category })
+                }
+            case .folders:
+                folders
+            case .pullRequests:
+                PullRequestNotice()
+                PullRequestList()
             }
-            if state.chosenRoots.isEmpty {
-                RecentFoldersView(folders: state.folders)
-            } else {
-                ForEach(state.chosenRoots, id: \.self) { ChosenFolderView(root: $0) }
-                SearchScope()
-            }
+        }
+    }
+
+    @ViewBuilder private var folders: some View {
+        if state.chosenRoots.isEmpty {
+            RecentFoldersView(folders: state.folders)
+        } else {
+            ForEach(state.chosenRoots, id: \.self) { ChosenFolderView(root: $0) }
+            SearchScope()
         }
     }
 }
@@ -111,7 +149,7 @@ private struct WorkGroupView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            GroupHeader(title: category.title, remark: counted(items.count, "task", "pekerjaan"))
+            GroupHeader(title: category.title, remark: category == .done ? tr("ticked ones are in the plan", "yang dicentang masuk rencana") : counted(items.count, "task", "pekerjaan"))
             ForEach(items, id: \.worktree.path) { item in
                 WorkRow(item: item, category: category)
                 Rectangle().fill(Theme.line).frame(height: 1)
@@ -130,6 +168,13 @@ private struct WorkRow: View {
     }
 
     var body: some View {
+        HStack(spacing: 4) {
+            PlanTick(item: state.planItem(item), blocker: category == .done ? nil : item.removalBlocker)
+            row
+        }
+    }
+
+    private var row: some View {
         Button { state.open(item) } label: {
             TaskRow(symbol: category.symbol, tint: category.tint, title: item.displayName,
                     subtitle: item.subtitle(short: false), shortSubtitle: item.subtitle(short: true),
@@ -158,6 +203,27 @@ private struct WorkRow: View {
     }
 }
 
+/// The check box in front of a row. The plan at the bottom removes what is ticked, after asking.
+struct PlanTick: View {
+    @Environment(AppState.self) private var state
+    let item: PlanItem
+    /// Why it cannot be picked now.
+    var blocker: String?
+
+    var body: some View {
+        let ticked = blocker == nil && state.storage != nil && state.isPlanned(item)
+        Button { state.toggle(item) } label: {
+            CheckBox(isOn: ticked).opacity(blocker == nil ? 1 : 0.35)
+                .padding(.vertical, 12).padding(.trailing, 10).contentShape(Rectangle())
+        }
+        .buttonStyle(RowStyle())
+        .disabled(blocker != nil || state.storage == nil || state.isRunningPlan)
+        .help(blocker ?? (ticked ? tr("In the plan. Click to keep it.", "Ada di rencana. Klik untuk menyimpannya.") : tr("Add to plan", "Masukkan ke rencana")))
+        .accessibilityLabel(tr("Delete \(item.name)", "Hapus \(item.name)"))
+        .accessibilityAddTraits(ticked ? .isSelected : [])
+    }
+}
+
 /// One line of work: icon, name, what is going on, size.
 struct TaskRow: View {
     @Environment(\.layout) private var layout
@@ -170,6 +236,7 @@ struct TaskRow: View {
     let reason: String
     let size: String?
 
+    // One layout for every width. Trying several per row made long lists freeze the app.
     var body: some View {
         HStack(spacing: 14) {
             Image(systemName: symbol)
@@ -179,11 +246,8 @@ struct TaskRow: View {
                 .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
             VStack(alignment: .leading, spacing: 3) {
                 Text(title).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.ink).lineLimit(1)
-                ViewThatFits(in: .horizontal) {
-                    Text(subtitle)
-                    Text(shortSubtitle)
-                }
-                .font(.system(size: 12.5)).foregroundStyle(Theme.dim).lineLimit(1)
+                Text(layout.isCompact ? shortSubtitle : subtitle)
+                    .font(.system(size: 12.5)).foregroundStyle(Theme.dim).lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -195,7 +259,7 @@ struct TaskRow: View {
                     }
                 }
             }
-            .frame(width: layout.reason, alignment: .leading)
+            .frame(minWidth: 200, maxWidth: layout.reason, alignment: .leading)
             if !layout.isCompact {
                 Text(size ?? "").font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.ink)
                     .frame(width: 70, alignment: .trailing)
@@ -277,6 +341,14 @@ extension WorkItem {
             text += (short ? ", " : tr(", last commit ", ", commit terakhir ")) + ago(lastCommit)
         }
         return text
+    }
+
+    /// Nil when the user may pick it by hand.
+    var removalBlocker: String? {
+        if canBeRemoved { return nil }
+        if worktree.isMain { return tr("This is the project itself", "Ini proyeknya sendiri") }
+        if let program = runningProgram { return tr("Close \(ProgramName.friendly(program)) first", "Tutup dulu \(ProgramName.friendly(program))") }
+        return worktree.isLocked ? tr("Locked with git worktree lock", "Dikunci dengan git worktree lock") : tr("The folder is gone", "Foldernya sudah tidak ada")
     }
 
     var reason: String {

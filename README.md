@@ -1,52 +1,79 @@
 <p align="center">
-  <img src="design/logo/prune-icon.svg" width="140" alt="Prune app icon: a branch with one green bud">
-</p>
-
-<h1 align="center">Prune</h1>
-
-<p align="center">
-  <em>Tidy up the Mac your AI coding agents leave behind.</em>
+  <a href="https://getprune.web.id"><img src="design/readme/banner.png" width="100%" alt="Your Mac grew wild. Prune it back. A Mac overgrown by a tree with folders on its branches, and scissors cutting one off."></a>
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/macOS-14%2B-267A4C?style=flat-square" alt="macOS 14 or later">
-  <img src="https://img.shields.io/badge/Swift-6-267A4C?style=flat-square" alt="Swift 6">
-  <img src="https://img.shields.io/badge/license-MIT-267A4C?style=flat-square" alt="MIT license">
-  <img src="https://img.shields.io/badge/status-early-B9770E?style=flat-square" alt="Status: early">
+  <a href="https://github.com/abdillahadam20/Prune/releases/latest"><img src="https://img.shields.io/github/v/release/abdillahadam20/Prune?style=for-the-badge&label=release&color=267A4C" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/macOS-14%2B-2F6FDE?style=for-the-badge&logo=apple&logoColor=white" alt="macOS 14 or later">
+  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-2F6FDE?style=for-the-badge" alt="Windows 10 or 11">
+  <img src="https://img.shields.io/badge/Swift-6-B9770E?style=for-the-badge&logo=swift&logoColor=white" alt="Swift 6">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-7A5AD6?style=for-the-badge" alt="MIT license"></a>
 </p>
 
-Prune finds git worktrees and branches that are already merged, caches that rebuild themselves, apps sitting idle in memory, and apps you never open, then cleans them up after you confirm.
+<p align="center">
+  <a href="https://getprune.web.id"><b>Website</b></a> &nbsp;&nbsp;
+  <a href="https://github.com/abdillahadam20/Prune/releases/latest/download/Prune.dmg"><b>Mac</b></a> &nbsp;&nbsp;
+  <a href="https://github.com/abdillahadam20/Prune/releases/latest/download/Prune-Setup.exe"><b>Windows</b></a> &nbsp;&nbsp;
+  <a href="https://getprune.web.id/guide"><b>Guide</b></a> &nbsp;&nbsp;
+  <a href="https://getprune.web.id/feedback"><b>Feedback</b></a>
+</p>
 
-New here? The [guide](https://getprune.web.id/guide) explains every screen.
-
-Everything runs on your Mac. No account, no server, no telemetry. Once a day Prune asks GitHub whether there is a new version, and you can turn that off in the Prune menu. Other than that it goes online only when you ask it to: to push or get updates on the Git screen, to download an update of Prune, or to show pull requests through the [`gh`](https://cli.github.com) tool, which is off until you turn it on.
+Prune finds what fills up your Mac or Windows PC: caches that rebuild themselves, apps you never open, apps sitting idle in memory, and the git worktrees your AI coding agents left behind. You see the list first, and nothing goes until you confirm.
 
 <p align="center">
-  <img src="design/figcraft/png/01%20Ringkasan.png" width="880" alt="Prune overview screen">
+  <img src="design/readme/overview.webp" width="880" alt="Prune's Home screen: a health score, and cards for Clean, Disk, Optimize and Uninstall">
 </p>
 
 > **Status: early.** Every screen works, but few people have tried it yet. Clean deletes for good, so read the confirmation before you accept it.
 
-## What it will do
+## Install
 
-- **Work:** every git worktree on your Mac, grouped into in progress, merged and safe to remove, and needs a look. Folders without git that you changed in the last 30 days are listed too, to look at only. You can also choose which folders to check, open a task in your git app or editor, and see its pull request. Git shows what changed in any project, lets you commit and push it and start a pull request, and lists the commits on every branch.
+### Mac
+
+Download [Prune.dmg](https://github.com/abdillahadam20/Prune/releases/latest/download/Prune.dmg) and drag Prune to Applications, or use Homebrew:
+
+```sh
+brew install --cask abdillahadam20/tap/prune
+```
+
+macOS blocks the first start, because Prune is not signed with a paid Apple developer account. Open System Settings, go to Privacy & Security and click **Open Anyway**. The [guide](https://getprune.web.id/guide/install) shows each step.
+
+### Windows
+
+Download [Prune-Setup.exe](https://github.com/abdillahadam20/Prune/releases/latest/download/Prune-Setup.exe) and open it. Windows warns about it, because Prune has no paid signature: click **More info**, then **Run anyway**. The Windows version is new and few people have tried it. The [Windows guide](https://getprune.web.id/guide/windows) lists what is different; the rest of this page describes the Mac app.
+
+## A look inside
+
+| Clean | Disk map |
+| --- | --- |
+| <img src="design/readme/clean.webp" alt="The Clean screen with finished tasks and caches"> | <img src="design/readme/disk.webp" alt="The Disk map with the largest hidden folders"> |
+| **Uninstall** | **Work** |
+| <img src="design/readme/uninstall.webp" alt="The Uninstall screen with rarely used apps"> | <img src="design/readme/work.webp" alt="The Work screen with open and finished tasks"> |
+
+## What it does
+
+- **Work:** every git worktree on your Mac, grouped into in progress, merged and safe to remove, and needs a look. Folders without git that you changed in the last 30 days are listed too. Finished tasks start ticked. Anything else you tick yourself, and you choose between the Trash and deleting it for good. You can also choose which folders to check, open a task in your git app or editor, and see its pull request. Git shows what changed in any project, lets you commit and push it and start a pull request, and lists the commits on every branch.
 - **Clean:** merged worktrees and regenerable caches (`~/Library/Caches`, Gradle, npm, pnpm and others).
 - **Optimize:** memory over the last five minutes, swap, and apps that are open but unused. Apps are asked to quit like Cmd-Q, never forced, and a terminal that is running something is left alone.
-- **Uninstall:** apps with no sign of use for three months, together with the files they leave behind. Apps installed by Homebrew are recognised and left to `brew uninstall`; command line formulae are not listed.
+- **Uninstall:** apps with no sign of use for three months, together with the files they leave behind. Apps installed by Homebrew are removed through `brew uninstall`, except the ones with parts of their own elsewhere on the Mac. Where an app needs your Mac's password, macOS asks for it in its own window; command line formulae are not listed.
 - **Disk map:** the hidden folders in your home folder by size, and which of them can be cleaned.
 - **Plan:** everything you tick collects in one place and runs only after you confirm.
 
-The interface is in English and Indonesian. It follows your macOS language, and you can switch at the bottom of the sidebar.
+The interface is in English and Indonesian. It follows your macOS language, and you can switch in the settings at the top right.
 
 ## Safety rules
 
 Prune is built around rules that contributions must keep:
 
 - Nothing is deleted without going through the Plan and a confirmation.
-- Worktrees are removed with `git worktree remove`, never `--force`, so git refuses when there are unsaved changes.
-- A worktree is left alone while a program works in it, or when it holds ignored files such as `.env` that exist nowhere else.
+- Finished worktrees are removed with `git worktree remove`, never `--force`, so git refuses when there are unsaved changes.
+- A worktree is left alone while a program works in it. One with work that exists nowhere else, such as uncommitted changes or an ignored `.env`, is never ticked for you. If you tick it yourself, the Trash is the first choice, its branch stays, and deleting it for good is up to you.
 - Only caches that rebuild themselves can be cleaned, and never those of open apps or macOS. Settings folders are read-only.
 - Apps are quit normally, never force-killed. Uninstalled apps go to the Trash.
+
+## Privacy
+
+Everything runs on your Mac. No account, no server, no telemetry. Once a day Prune asks GitHub whether there is a new version, and you can turn that off in the settings. Other than that it goes online only when you ask it to: to push or pull on the Git screen, to download an update of Prune, to send the feedback you wrote, or to show pull requests through the [`gh`](https://cli.github.com) tool, which is off until you turn it on.
 
 ## Build from source
 
@@ -64,6 +91,8 @@ swift run PruneApp                      # open the app
 ```
 
 Drag `dist/Prune.app` to Applications to use it like any other app. A build you make yourself is not signed with a Developer ID, so macOS asks for its permissions again after each rebuild.
+
+The Windows app lives in `windows/`: a Rust core, a Tauri shell and Vue screens. [Its plan](windows/PLAN.md) explains how it is put together.
 
 ## Contributing
 

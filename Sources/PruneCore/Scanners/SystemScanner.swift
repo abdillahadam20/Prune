@@ -30,6 +30,22 @@ public enum SystemScanner {
         return (app + Int64(stats.wire_count) + Int64(stats.compressor_page_count)) * Int64(getpagesize())
     }
 
+    public static func cpuTicks() -> CPUTicks? {
+        let host = mach_host_self()
+        defer { mach_port_deallocate(mach_task_self_, host) }
+        var load = host_cpu_load_info()
+        var count = mach_msg_type_number_t(MemoryLayout<host_cpu_load_info>.size / MemoryLayout<integer_t>.size)
+        let result = withUnsafeMutablePointer(to: &load) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                host_statistics(host, HOST_CPU_LOAD_INFO, $0, &count)
+            }
+        }
+        guard result == KERN_SUCCESS else { return nil }
+        // In the order of CPU_STATE_USER, SYSTEM, IDLE and NICE.
+        let ticks = load.cpu_ticks
+        return CPUTicks(busy: ticks.0 &+ ticks.1 &+ ticks.3, idle: ticks.2)
+    }
+
     private static func swap() -> xsw_usage? {
         var usage = xsw_usage()
         var size = MemoryLayout<xsw_usage>.size

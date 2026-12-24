@@ -70,7 +70,7 @@ private func uninstall(_ app: InstalledApp, _ box: Sandbox) -> ActionOutcome {
     #expect(apps.allSatisfy { $0.leftovers.isEmpty })
 }
 
-@Test func leavesAnOpenAppAlone() throws {
+@Test func leavesAnOpenAppAlone() async throws {
     let box = try Sandbox()
     defer { box.remove() }
     try addApp(box, "Sleeper", id: "dev.sample.sleeper")
@@ -85,7 +85,19 @@ private func uninstall(_ app: InstalledApp, _ box: Sandbox) -> ActionOutcome {
     try program.run()
     defer { program.terminate() }
     #expect(uninstall(app, box) == .skipped(.stillRunning))
+    // Not an app that can be asked to quit, so it is left running.
+    #expect(find(box).first?.isRunning == true)
+    #expect(await AppQuitter.quitAll(of: app.url, patience: .milliseconds(300)) == .stillRunning && program.isRunning)
     #expect(exists(box, "Applications/Sleeper.app"))
+}
+
+@Test func aWidgetIsNotAnOpenApp() {
+    let app = URL(fileURLWithPath: "/Applications/Paint.app")
+    let isRunning = { InstalledAppScanner.isRunning("/Applications/" + $0, of: app) }
+    #expect(isRunning("Paint.app/Contents/MacOS/Paint") && isRunning("Paint.app/Contents/Resources/server"))
+    #expect(isRunning("Paint.app/Contents/PlugIns/tool"))
+    #expect(!isRunning("Paint.app/Contents/PlugIns/Widget.appex/Contents/MacOS/Widget"))
+    #expect(!isRunning("Paint.app/Contents/Extensions/Share.appex/Contents/MacOS/Share") && !isRunning("Paint.app.old/x"))
 }
 
 @Test func keepsTheFilesWhenTheAppCannotMove() throws {
@@ -106,7 +118,74 @@ private func uninstall(_ app: InstalledApp, _ box: Sandbox) -> ActionOutcome {
     try FileManager.default.createDirectory(at: box.folder("brew/Caskroom/paint/1.0"), withIntermediateDirectories: true)
     try FileManager.default.createSymbolicLink(at: box.folder("brew/Caskroom/paint/1.0/Paint.app"), withDestinationURL: box.folder("Applications/Paint.app"))
     let casks = InstalledAppScanner.homebrewCasks(prefixes: [box.folder("brew").path])
-    #expect(casks == [box.folder("Applications/Paint.app").resolvingSymlinksInPath().path: "paint"])
+    #expect(casks == [box.folder("Applications/Paint.app").resolvingSymlinksInPath().path: HomebrewCask(name: "paint", prefix: box.folder("brew"))])
+}
+
+@Test func letsHomebrewRemoveItsOwnApp() throws {
+    let box = try Sandbox()
+    defer { box.remove() }
+    try addApp(box, "Paint", id: "dev.sample.paint")
+    try box.write("Library/Preferences/dev.sample.paint.plist")
+    let receipt = #"{"uninstall_flight_blocks": false, "uninstall_artifacts": [{"app": ["Paint.app"]}]}"#
+    try box.write("brew/Caskroom/paint/.metadata/INSTALL_RECEIPT.json", receipt)
+    let cask = HomebrewCask(name: "paint", prefix: box.folder("brew"))
+    let url = box.folder("Applications/Paint.app"), folders = [box.folder("Applications")]
+    let casks = [url.resolvingSymlinksInPath().path: cask]
+    let app = try #require(InstalledAppScanner.find(home: box.root, folders: folders, casks: casks).first)
+    #expect(app.blocker == nil && app.cask == cask)
+
+    var trashed: [String] = []
+    let run = { (app: InstalledApp, casks: [String: HomebrewCask], brew: @escaping (HomebrewCask) -> Bool) in
+        Uninstaller.uninstall(app, home: box.root, folders: folders, casks: casks, trash: { trashed.append($0.lastPathComponent) }, brew: brew)
+    }
+    // Homebrew refuses: the app and its files stay.
+    #expect(run(app, casks) { _ in false } == .failed(.homebrewRefused(command: "brew uninstall --cask paint")))
+    // Homebrew took it over after the question promised the Trash.
+    var before = app
+    before.cask = nil
+    #expect(run(before, casks) { _ in Issue.record("must not run"); return true } == .skipped(.changedSinceScan))
+    #expect(trashed.isEmpty)
+
+    guard case .done(_, nil) = run(app, casks, { _ in (try? FileManager.default.removeItem(at: url)) != nil }) else { Issue.record("not uninstalled"); return }
+    #expect(trashed == ["dev.sample.paint.plist"])
+}
+
+@Test func letsFinderMoveAnAppThatTakesAPassword() throws {
+    let box = try Sandbox()
+    defer { box.remove() }
+    try addApp(box, "Tunnel", id: "dev.sample.tunnel")
+    try box.write("Applications/Tunnel.app/Contents/Library/SystemExtensions/a")
+    try box.write("Library/Preferences/dev.sample.tunnel.plist")
+    let app = try #require(find(box).first)
+    #expect(app.asksPassword && app.blocker == nil)
+    var trashed: [String] = []
+    let run = { (finder: @escaping (URL) -> Finder.Answer) in
+        Uninstaller.uninstall(app, home: box.root, folders: [box.folder("Applications")], casks: [:], trash: { trashed.append($0.lastPathComponent) }, finder: finder)
+    }
+    #expect(run { _ in .cancelled } == .skipped(.cancelled) && run { _ in .notAllowed } == .failed(.finderNotAllowed))
+    // Finder says yes and the app is still there.
+    #expect(run { _ in .moved } == .failed(.notPermitted) && trashed.isEmpty)
+    guard case .done(_, nil) = run({ (try? FileManager.default.removeItem(at: $0)) == nil ? .failed : .moved }) else { Issue.record("not uninstalled"); return }
+    #expect(trashed == ["dev.sample.tunnel.plist"])
+
+    #expect(Finder.answer(status: 1, errors: "execution error: Finder got an error: User canceled. (-128)") == .cancelled)
+    #expect(Finder.answer(status: 1, errors: "Not authorized to send Apple events to Finder. (-1743)") == .notAllowed)
+    #expect(Finder.answer(status: 1, errors: "?") == .failed && Finder.answer(status: 0, errors: "") == .moved)
+}
+
+@Test func leavesHarderCasksToTheTerminal() {
+    let isSimple = { (parts: String, blocks: String) in
+        HomebrewCask.isSimple(receipt: Data(#"{"uninstall_flight_blocks": \#(blocks), "uninstall_artifacts": [\#(parts)]}"#.utf8), prefix: "/opt/homebrew") { $0 == "system.one" }
+    }
+    let app = #"{"app": ["Paint.app"]}"#
+    let with = { (steps: String) in isSimple(app + #", {"uninstall": [\#(steps)]}"#, "false") }
+    #expect(isSimple(app, "false") && isSimple(app + #", {"binary": ["/Applications/Paint.app/x"]}, {"zap": [{"trash": "/Library/x"}]}"#, "false"))
+    #expect(with(#"{"quit": "a.b", "launchctl": "user.one", "script": {"executable": "x"}}"#))
+    #expect(!isSimple(app, "true") && !isSimple(app + "," + app, "false") && !isSimple(#"{"pkg": ["x.pkg"]}"#, "false"))
+    #expect(!isSimple(app + #", {"binary": ["x", {"target": "/usr/local/bin/x"}]}"#, "false"))
+    #expect(!with(#"{"launchctl": ["user.one", "system.one"]}"#) && !with(#"{"launchctl": "a.*"}"#))
+    #expect(!with(#"{"script": {"executable": "x", "sudo": true}}"#) && !with(#"{"delete": "~/x"}"#) && !with(#"{"pkgutil": "a.b"}"#))
+    #expect(!HomebrewCask(name: "none", prefix: URL(fileURLWithPath: "/nowhere")).isSimple)
 }
 
 @Test func callsAnAppRareOnlyWithProof() {
@@ -118,6 +197,6 @@ private func uninstall(_ app: InstalledApp, _ box: Sandbox) -> ActionOutcome {
     #expect(!app.isRare())
     app.lastSign = Date(timeIntervalSinceNow: -100 * day)
     #expect(app.isRare())
-    app.blocker = .running
+    app.isRunning = true
     #expect(!app.isRare())
 }

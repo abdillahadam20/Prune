@@ -4,12 +4,17 @@ public enum ActionOutcome: Equatable, Sendable {
         case branchKept
         case foldersKept(Int)
         case leftoversKept(Int)
+        case homebrewUnfinished(command: String)
     }
 
     public enum Reason: Equatable, Sendable {
         case alreadyGone, changedSinceScan, inUseOrEmpty
         case alreadyClosed, offLimits, programRunning, stillOpen, stillRunning
         case gitRefused, notPermitted, notResponding
+        case homebrewRefused(command: String)
+        /// The user closed the password window.
+        case cancelled
+        case finderNotAllowed
     }
 
     case done(freed: Int64, note: Note?)
