@@ -38,6 +38,7 @@ struct TopBar: View {
                     ViewThatFits(in: .horizontal) {
                         rightGroup(showMeters: true)
                         rightGroup(showMeters: false)
+                        rightGroup(showMeters: false, isShort: true)
                     }
                     .frame(width: maxRightWidth(for: box.size.width), alignment: .trailing)
                 }
@@ -51,6 +52,10 @@ struct TopBar: View {
             .sheet(isPresented: Bindable(state).isGivingFeedback) { FeedbackDialog(note: $note) }
             .onChange(of: updates.isAsking) { _, isAsking in
                 if isAsking, showsSettings { showsSettings = false } else { showsUpdate = isAsking }
+            }
+            // Why it failed is written in the settings.
+            .onChange(of: updates.step) { old, new in
+                if case .installing = old, case .failed = new { showsSettings = true }
             }
             .onChange(of: showsSettings) { _, isOpen in
                 guard !isOpen, updates.isAsking else { return }
@@ -93,7 +98,7 @@ struct TopBar: View {
         max(windowWidth / 2 - 24 - notchWidth / 2 - 8, 0)
     }
 
-    private func rightGroup(showMeters: Bool) -> some View {
+    private func rightGroup(showMeters: Bool, isShort: Bool = false) -> some View {
         HStack(spacing: 18) {
             if showMeters, state.section != .overview, let usage = state.usage {
                 TopMeter(label: tr("Memory", "Memori"), value: ByteFormat.memory(usage.memoryUsed),
@@ -101,7 +106,10 @@ struct TopBar: View {
                 TopMeter(label: "Disk", value: ByteFormat.gigabytes(usage.diskFree),
                          share: share(usage.diskTotal - usage.diskFree, usage.diskTotal), width: layout.isCompact ? 88 : 110)
             }
-            feedbackButton
+            HStack(spacing: 8) {
+                updateButton
+                feedbackButton(isShort: isShort)
+            }
             settingsButton
         }
     }
@@ -111,11 +119,42 @@ struct TopBar: View {
         return min(max(Double(part) / Double(total), 0), 1)
     }
 
-    private var feedbackButton: some View {
+    /// Only there when a newer Prune is, so nobody has to look for it in the settings.
+    @ViewBuilder private var updateButton: some View {
+        switch updates.step {
+        case .found(let update): updateButton(tr("Update to \(update.version)", "Perbarui ke \(update.version)"))
+        case .installing: updateButton(tr("Updating…", "Memperbarui…"))
+        default: EmptyView()
+        }
+    }
+
+    private func updateButton(_ label: String) -> some View {
+        Button { Task { await updates.check() } } label: {
+            HStack(spacing: 6) {
+                if updates.isBusy {
+                    ProgressView().controlSize(.mini).tint(.white).environment(\.colorScheme, .dark)
+                } else {
+                    Image(systemName: "arrow.down.circle.fill")
+                }
+                Text(label).lineLimit(1)
+            }
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 11)
+            .frame(height: 32)
+            .background(Theme.brand, in: RoundedRectangle(cornerRadius: 9))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(RowStyle(fadesWhenDisabled: false))
+        .disabled(updates.isBusy)
+        .fixedSize()
+    }
+
+    private func feedbackButton(isShort: Bool) -> some View {
         Button { state.isGivingFeedback = true } label: {
             HStack(spacing: 6) {
                 Image(systemName: "bubble.left.fill")
-                Text(tr("Feedback", "Masukan"))
+                if !isShort { Text(tr("Feedback", "Masukan")).lineLimit(1).fixedSize() }
             }
             .font(.system(size: 13, weight: .semibold))
             .foregroundStyle(Theme.brand)
@@ -140,11 +179,6 @@ struct TopBar: View {
         .buttonStyle(RowStyle())
         .help(tr("Settings", "Pengaturan"))
         .accessibilityLabel(tr("Settings", "Pengaturan"))
-        .overlay(alignment: .topTrailing) {
-            if case .found = updates.step {
-                Circle().fill(Theme.green).frame(width: 8, height: 8).accessibilityHidden(true)
-            }
-        }
         .popover(isPresented: $showsSettings, arrowEdge: .bottom) { settings }
     }
 
