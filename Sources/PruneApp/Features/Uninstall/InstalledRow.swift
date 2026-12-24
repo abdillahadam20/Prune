@@ -6,12 +6,14 @@ struct InstalledRow: View {
     @Environment(AppState.self) private var state
     let app: InstalledApp
     let largest: Int64
+    /// Asks first, about this app alone.
+    let onUninstall: () -> Void
 
     var body: some View {
         let item = PlanItem(target: .uninstall(app), bytes: app.bytes)
         let ticked = app.blocker == nil && state.isPlanned(item)
         GeometryReader { box in
-            let showsSizes = box.size.width >= 900
+            let showsSizes = box.size.width >= 760
             HStack(spacing: 14) {
                 Button { state.toggle(item) } label: {
                     HStack(spacing: 14) {
@@ -36,6 +38,9 @@ struct InstalledRow: View {
                 }
                 Text(ByteFormat.gigabytes(app.bytes)).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.ink)
                     .frame(width: 62, alignment: .trailing)
+                Button("Uninstall", action: onUninstall).buttonStyle(QuietButtonStyle())
+                    .disabled(app.blocker != nil || !state.canRunPlan)
+                    .accessibilityLabel("Uninstall \(app.name)")
             }
             .lineLimit(1)
             .frame(width: box.size.width, height: 62, alignment: .leading)

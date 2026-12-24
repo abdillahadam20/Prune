@@ -7,6 +7,8 @@ struct UninstallView: View {
     @Environment(\.layout) private var layout
     @State private var part: Part = .rare
     @State private var didPickInitial = false
+    /// The one app whose own button was clicked. The rest of the plan stays out of it.
+    @State private var asked: PlanItem?
 
     private enum Part: Hashable {
         case rare, all, largest
@@ -34,6 +36,9 @@ struct UninstallView: View {
             .padding(.bottom, 48)
         }
         .disabled(state.isRunningPlan)
+        .sheet(item: $asked) { item in
+            PlanQuestion(items: [item]) { way in Task { await state.runPlan([item], way) } }
+        }
         .onAppear { pickInitial() }
         .onChange(of: state.installed) { _, apps in
             guard apps != nil else { return }
@@ -121,7 +126,7 @@ struct UninstallView: View {
                     Rectangle().fill(Theme.line).frame(height: 1)
                 }
                 ForEach(shown, id: \.url) { app in
-                    InstalledRow(app: app, largest: largest)
+                    InstalledRow(app: app, largest: largest) { asked = PlanItem(target: .uninstall(app), bytes: app.bytes) }
                     Rectangle().fill(Theme.line).frame(height: 1)
                 }
             }

@@ -381,12 +381,15 @@ final class AppState {
 
     func dismissResults() { planResults = nil }
 
-    /// Quits apps and deletes for good. Only the confirmation in PlanBar calls this.
+    /// The full scan decides what may go, so nothing runs before it is done.
+    var canRunPlan: Bool { !isRunningPlan && !isScanningWork && !isLoadingPullRequests }
+
+    /// Quits apps and deletes for good. Only a PlanQuestion calls this, with exactly the items it named.
     /// `way` is for work that is not finished. The rest has only one way to go.
-    func runPlan(_ way: Remover.Way) async {
-        guard !isRunningPlan, !isScanningWork, !isLoadingPullRequests else { return }
+    func runPlan(_ items: [PlanItem], _ way: Remover.Way) async {
+        guard canRunPlan else { return }
         isRunningPlan = true
-        let items = planItems
+        planResults = nil
         let openApps = OpenApps.names()
         // Together, because one app may sit waiting for an answer from the user.
         var outcomes: [String: ActionOutcome] = [:]
@@ -412,7 +415,8 @@ final class AppState {
             if let outcome = outcomes[item.id] { takeOffLists(item, outcome) }
         }
         planResults = items.compactMap { item in outcomes[item.id].map { PlanResult(item: item, outcome: $0, isInTrash: (item.isUninstall && !item.isDeletedByHomebrew) || (item.isOwnWork && way == .trash)) } }
-        tickedApps = []
+        // What else was ticked stays ticked.
+        tickedApps.subtract(items.map(\.id))
         isRunningPlan = false
         // Sizes on the map are old now.
         if diskMap != nil { Task { await mapDisk() } }
