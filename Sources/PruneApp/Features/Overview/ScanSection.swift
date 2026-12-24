@@ -24,7 +24,7 @@ struct ScanSection: View {
         let share = state.scanStep.map { ScanPace.share(after: now.timeIntervalSince(started), of: $0) } ?? 0
         return VStack(alignment: .leading, spacing: 26) {
             HStack(spacing: layout.isCompact ? 24 : 44) {
-                GrowingTree(grown: done, share: share, now: now).frame(height: layout.isCompact ? 92 : 137)
+                GrowingTree(grown: done).frame(height: layout.isCompact ? 92 : 137)
                 VStack(alignment: .leading, spacing: 10) {
                     Text(state.scanStep == nil ? tr("Your Mac is checked", "Mac kamu sudah diperiksa") : tr("Checking your Mac", "Memeriksa Mac kamu"))
                         .font(.system(size: layout.titleSize, weight: .bold)).foregroundStyle(Theme.ink)
@@ -48,7 +48,7 @@ struct ScanSection: View {
             GeometryReader { box in
                 let width = isDone ? box.size.width : isActive ? max(box.size.width * share, 6) : 0
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Theme.selected.opacity(0.6))
+                    Capsule().fill(isActive ? Theme.green.opacity(0.3) : Theme.selected.opacity(0.6))
                     Capsule().fill(Theme.green)
                         .overlay(alignment: .leading) { if isActive, !reduceMotion { shine(over: width, now: now) } }
                         .clipShape(Capsule())
@@ -104,29 +104,32 @@ private enum ScanPace {
 private struct GrowingTree: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let grown: Int
-    /// How far the growing part is.
-    let share: Double
-    let now: Date
 
     var body: some View {
-        let phase = now.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 2.2) / 2.2
-        Canvas { context, size in
-            PruneMark.fit(&context, to: size)
-            // Solid parts go on top, so a branch comes out from behind the trunk.
-            for limb in PruneMark.limbs.dropFirst(grown) {
-                context.stroke(limb, with: .color(Theme.selected), style: PruneMark.stroke)
-            }
-            if grown < PruneMark.limbs.count {
-                context.stroke(PruneMark.limbs[grown].trimmedPath(from: 0, to: share), with: .color(Theme.green), style: PruneMark.stroke)
-            }
-            for limb in PruneMark.limbs.prefix(grown) {
-                context.stroke(limb, with: .color(Theme.logo), style: PruneMark.stroke)
-            }
-            let buds = PruneMark.limbs.count
-            let pulse = grown == buds && !reduceMotion ? 0.8 + 0.2 * sin(phase * 2 * .pi) : 1
-            for bud in PruneMark.buds {
-                let color = grown > buds ? bud.color : grown == buds ? Theme.green : Theme.selected
-                context.fill(PruneMark.dot(bud.center, scale: pulse), with: .color(color))
+        TimelineView(.animation(paused: reduceMotion || grown >= ScanStep.allCases.count)) { timeline in
+            // One run of sap along the growing part takes 1.4 seconds.
+            let phase = reduceMotion ? 0.7 : timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.4) / 1.4
+            Canvas { context, size in
+                PruneMark.fit(&context, to: size)
+                // Solid parts go on top, so a branch comes out from behind the trunk.
+                for limb in PruneMark.limbs.dropFirst(grown) {
+                    context.stroke(limb, with: .color(Theme.selected), style: PruneMark.stroke)
+                }
+                if grown < PruneMark.limbs.count {
+                    let reach = 1 - pow(1 - min(phase / 0.75, 1), 2)
+                    let fade = 1 - max(phase - 0.75, 0) / 0.25
+                    context.stroke(PruneMark.limbs[grown].trimmedPath(from: 0, to: reach),
+                                   with: .color(Theme.green.opacity(fade)), style: PruneMark.stroke)
+                }
+                for limb in PruneMark.limbs.prefix(grown) {
+                    context.stroke(limb, with: .color(Theme.logo), style: PruneMark.stroke)
+                }
+                let buds = PruneMark.limbs.count
+                let pulse = grown == buds ? 0.75 + 0.25 * sin(phase * 2 * .pi) : 1
+                for bud in PruneMark.buds {
+                    let color = grown > buds ? bud.color : grown == buds ? Theme.green : Theme.selected
+                    context.fill(PruneMark.dot(bud.center, scale: pulse), with: .color(color))
+                }
             }
         }
         .aspectRatio(PruneMark.aspect, contentMode: .fit)
