@@ -7,17 +7,21 @@ mod git;
 mod git_write;
 mod installed;
 mod optimize;
+mod tasks;
 mod update;
 
 use prune_core::caches::{self, Places};
 use prune_core::cleaner::{self, Outcome};
 use prune_core::folder_size::FolderSize;
+use prune_core::folders::{self, FolderWork};
+use prune_core::pull_requests::is_on_github;
 use prune_core::{apps, disk_map, health, paths, processes, uninstaller, usage, work};
 use installed::Installed;
 use optimize::{Activity, AppRun};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::collections::HashSet;
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 use tauri::async_runtime::spawn_blocking;
 use tauri::State;
@@ -33,17 +37,32 @@ struct Row {
 }
 
 #[derive(Serialize)]
-struct Work { repos: Vec<PathBuf>, items: Vec<Row> }
+#[serde(rename_all = "camelCase")]
+struct Work {
+    repos: Vec<PathBuf>,
+    items: Vec<Row>,
+    /// Worked in lately and not under git.
+    folders: Vec<FolderWork>,
+    /// At least one task is of a project on GitHub.
+    has_github: bool,
+}
 
 /// The last scan. The window only names what to remove or read; what it may be is decided from here.
 #[derive(Default)]
 pub struct Scan {
     pub repos: Vec<PathBuf>,
     pub items: Vec<work::WorkItem>,
+    pub folders: Vec<FolderWork>,
+    /// Pages of the user's own pull requests, from GitHub's last answer.
+    pub own_pages: Vec<String>,
 }
 
 #[derive(Default)]
 pub struct Scanned(Mutex<Scan>);
+
+impl Scanned {
+    pub fn read(&self) -> Result<MutexGuard<'_, Scan>, String> { self.0.lock().map_err(|error| error.to_string()) }
+}
 
 #[derive(Serialize)]
 struct TaskSize { path: PathBuf, bytes: i64 }
@@ -67,17 +86,24 @@ fn read_usage() -> Option<Reading> {
 #[tauri::command]
 async fn scan_work(scanned: State<'_, Scanned>) -> Result<Work, String> {
     let home = std::env::home_dir().ok_or("no home folder")?;
-    let scan = spawn_blocking(move || work::scan(&[home])).await.map_err(|error| error.to_string())?;
-    *scanned.0.lock().map_err(|error| error.to_string())? = Scan { repos: scan.repos.clone(), items: scan.items.clone() };
     let now = work::now();
+    let (scan, folders, has_github) = spawn_blocking(move || {
+        let scan = work::scan(&[home]);
+        let folders = folders::recent(&folders::places(), &scan.repos, now);
+        let projects: HashSet<_> = scan.items.iter().filter(|item| !item.worktree.is_main).map(|item| &item.repo).collect();
+        let has_github = projects.into_iter().any(|repo| is_on_github(repo));
+        (scan, folders, has_github)
+    }).await.map_err(|error| error.to_string())?;
+    let mut last = scanned.read()?;
+    *last = Scan { repos: scan.repos.clone(), items: scan.items.clone(), folders: folders.clone(), own_pages: std::mem::take(&mut last.own_pages) };
     let items = scan.items.into_iter().map(|item| Row { category: item.category(now), item }).collect();
-    Ok(Work { repos: scan.repos, items })
+    Ok(Work { repos: scan.repos, items, folders, has_github })
 }
 
 /// How much the tasks of the last scan and the known caches take. Only reads.
 #[tauri::command]
 async fn scan_clean(scanned: State<'_, Scanned>) -> Result<Cleanable, String> {
-    let items = scanned.0.lock().map_err(|error| error.to_string())?.items.clone();
+    let items = scanned.read()?.items.clone();
     let places = Places::of_this_user().ok_or("no home folder")?;
     spawn_blocking(move || {
         let worktrees = items.iter()
@@ -98,8 +124,10 @@ async fn scan_clean(scanned: State<'_, Scanned>) -> Result<Cleanable, String> {
 #[serde(rename_all = "camelCase")]
 struct Chosen {
     worktrees: Vec<PathBuf>,
-    /// Not finished. `is_permanent` counts only for these.
+    /// Not finished. `is_permanent` counts for these and for `folders`.
     tasks: Vec<PathBuf>,
+    /// Without git.
+    folders: Vec<PathBuf>,
     is_permanent: bool,
     caches: Vec<String>,
     close: Vec<AppRun>,
@@ -112,8 +140,8 @@ async fn run_plan(
     chosen: Chosen,
     scanned: State<'_, Scanned>, activity: State<'_, Arc<Activity>>, installed: State<'_, Installed>,
 ) -> Result<Vec<Ran>, String> {
-    let Chosen { worktrees, tasks, is_permanent, caches, close, uninstall } = chosen;
-    let items = scanned.0.lock().map_err(|error| error.to_string())?.items.clone();
+    let Chosen { worktrees, tasks, folders, is_permanent, caches, close, uninstall } = chosen;
+    let (items, known_folders) = { let scan = scanned.read()?; (scan.items.clone(), scan.folders.clone()) };
     let places = Places::of_this_user().ok_or("no home folder")?;
     let close: Vec<_> = close.iter().filter_map(|run| activity.find(run)).collect();
     let uninstall: Vec<_> = uninstall.iter().filter_map(|id| installed.find(id)).collect();
@@ -135,6 +163,10 @@ async fn run_plan(
             let Some(item) = items.iter().find(|item| paths::key(&item.worktree.path) == paths::key(&path)) else { continue };
             results.push(Ran { id: format!("task:{}", path.to_string_lossy()), outcome: cleaner::remove_open_task(item, way) });
         }
+        for path in folders {
+            let Some(folder) = known_folders.iter().find(|folder| paths::key(&folder.path) == paths::key(&path)) else { continue };
+            results.push(Ran { id: format!("folder:{}", path.to_string_lossy()), outcome: cleaner::remove_folder(folder, way) });
+        }
         for id in caches {
             let Some(cache) = caches::find(&id) else { continue };
             results.push(Ran { outcome: cleaner::clean(cache, &places), id });
@@ -152,6 +184,7 @@ fn main() {
         .manage(update::Found::default())
         .invoke_handler(tauri::generate_handler![
             read_usage, scan_work, scan_clean, run_plan, optimize::open_apps, optimize::open_startup_list, installed::scan_installed, installed::open_app_settings, browser::open_feedback, browser::send_feedback,
+            tasks::work_details, tasks::load_pull_requests, tasks::forget_pull_requests, tasks::open_pull_request, tasks::open_work,
             disk::read_disk_map, disk::read_disk_contents,
             git::git_lines, git::git_history, git::git_commit, git::git_open_commit, git::git_commit_diff, git::git_working_copy, git::git_file_diff, git::git_branches,
             git_write::git_commit_files, git_write::git_push, git_write::git_update, git_write::git_switch, git_write::git_create_branch,

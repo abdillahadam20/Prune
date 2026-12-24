@@ -246,7 +246,7 @@ mod tests {
     #[test]
     fn reads_only_a_project_or_worktree_of_the_last_scan() {
         let scanned = Scanned::default();
-        *scanned.0.lock().unwrap() = Scan { repos: vec!["/code/app".into()], items: vec![task()] };
+        *scanned.0.lock().unwrap() = Scan { repos: vec!["/code/app".into()], items: vec![task()], ..Scan::default() };
         assert!(accepted(&scanned, Path::new("/code/app")).is_ok());
         assert!(accepted(&scanned, Path::new("/code/task")).is_ok());
         assert!(accepted(&scanned, Path::new("/code/other")).is_err());

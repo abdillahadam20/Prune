@@ -22,9 +22,47 @@ export interface WorkItem {
   lastCommit: number | null
   localOnlyFiles: string[] | null
   runningProgram: string | null
+  /** Only when the user turned on GitHub. */
+  pullRequest: PullRequest | null
   category: Category
 }
-export interface Work { repos: string[]; items: WorkItem[] }
+export interface PullRequest {
+  number: number; url: string; state: 'open' | 'draft' | 'merged' | 'closed'
+  isApproved: boolean; changesRequested: boolean; hasFailedChecks: boolean
+  head: string; base: string
+  /** Merged, and into the main branch. */
+  isInMain: boolean
+}
+/** One of the user's own pull requests, in any project. `date` is the merge for merged ones, or else the last change. */
+export interface OwnPullRequest {
+  number: number; title: string; project: string; url: string; date: number
+  stage: 'needsYou' | 'ready' | 'waiting' | 'draft' | 'merged'
+  trouble: 'conflict' | 'failedChecks' | 'changesRequested' | 'checksRunning' | null
+}
+export type PullProblem = { kind: 'notInstalled' | 'notSignedIn' } | { kind: 'unreadable'; names: string[] }
+export interface Pulls {
+  tasks: { path: string; pullRequest: PullRequest | null; category: Category }[]
+  /** Null when no account could answer. The list on screen then stays. */
+  own: OwnPullRequest[] | null
+  problem: PullProblem | null
+}
+/** A folder without git that was worked in lately. Paths of files are relative to it. Dates are seconds since 1970. */
+export interface FolderWork {
+  path: string
+  /** Files lying directly in a place such as the Desktop, instead of a folder of their own. */
+  isLoose: boolean
+  files: { path: string; changedAt: number }[]
+  latest: { path: string; changedAt: number }
+  bytes: number
+}
+export interface WorkDetails {
+  commits: { hash: string; date: number; subject: string }[]
+  /** Null when git could not tell. */
+  files: { path: string; kind: ChangedKind }[] | null
+  programs: string[]
+  createdAt: number | null
+}
+export interface Work { repos: string[]; items: WorkItem[]; folders: FolderWork[]; /** At least one task is of a project on GitHub. */ hasGithub: boolean }
 
 export interface Cleanable {
   worktrees: { path: string; bytes: number }[]
@@ -113,6 +151,16 @@ async function ask<T>(command: string, input?: Record<string, unknown>): Promise
 
 export const readUsage = () => ask<Reading | null>('read_usage')
 export const scanWork = () => ask<Work>('scan_work')
+/** Reads one task of the last scan: its commits, changed files and open programs. */
+export const workDetails = (path: string) => ask<WorkDetails>('work_details', { path })
+/** Asks GitHub through its own tool, `gh`. Only when the user switched it on. */
+export const loadPullRequests = () => ask<Pulls>('load_pull_requests')
+/** The user switched it off: the tasks as they are without GitHub. */
+export const forgetPullRequests = () => ask<Pulls>('forget_pull_requests')
+/** Only a page the last answer named. */
+export const openPullRequest = (url: string) => ask<null>('open_pull_request', { url })
+/** `newestFile` shows the file in its folder and does not start it. Only for a `FolderWork`. */
+export const openWorkIn = (path: string, target: 'folder' | 'terminal' | 'newestFile') => ask<null>('open_work', { path, with: target })
 export const scanClean = () => ask<Cleanable>('scan_clean')
 /** Reads only. The map names its folders; only those may be opened afterwards. */
 export const diskMap = () => ask<DiskFolder[]>('read_disk_map')
@@ -126,8 +174,8 @@ export const sendFeedback = (note: { kind: FeedbackKind; text: string; email: st
 export const openFeedback = (isIndonesian: boolean) => ask<null>('open_feedback', { isIndonesian })
 export const openAppSettings = () => ask<null>('open_app_settings')
 /** Deletes, closes apps and starts uninstallers. Only the plan calls this, after the question. */
-export const runPlan = (worktrees: string[], tasks: string[], isPermanent: boolean, caches: string[], close: { pid: number; startedAt: number }[], uninstall: string[]) =>
-  ask<Ran[]>('run_plan', { chosen: { worktrees, tasks, isPermanent, caches, close, uninstall } })
+export const runPlan = (worktrees: string[], tasks: string[], folders: string[], isPermanent: boolean, caches: string[], close: { pid: number; startedAt: number }[], uninstall: string[]) =>
+  ask<Ran[]>('run_plan', { chosen: { worktrees, tasks, folders, isPermanent, caches, close, uninstall } })
 
 /** Reads only. A project may be read only when the last scan found it. */
 export const gitLines = (repo: string) => ask<BranchLine[]>('git_lines', { repo })

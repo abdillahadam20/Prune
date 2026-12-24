@@ -112,7 +112,7 @@ export async function runConfirmed(items: PlanItem[], isPermanent: boolean) {
   state.planFailed = false
   state.results = null
   try {
-    const ran = await runPlan(items.filter((item) => item.work && !item.isOpenTask).map((item) => item.path), items.filter((item) => item.isOpenTask).map((item) => item.path), isPermanent, items.filter((item) => !item.work && isDisk(item)).map((item) => item.id),
+    const ran = await runPlan(items.filter((item) => item.work && !item.isOpenTask).map((item) => item.path), items.filter((item) => item.isOpenTask).map((item) => item.path), [], isPermanent, items.filter((item) => !item.work && isDisk(item)).map((item) => item.id),
       items.flatMap(({ app }) => app ? [{ pid: app.pid, startedAt: app.startedAt }] : []), items.flatMap(({ uninstall }) => uninstall ? [uninstall.id] : []))
     state.results = ran.flatMap(({ id, outcome }) => {
       const item = items.find((item) => item.id === id)

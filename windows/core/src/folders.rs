@@ -29,6 +29,10 @@ pub struct FolderWork {
     pub bytes: i64,
 }
 
+impl FolderWork {
+    pub fn newest_file(&self) -> PathBuf { self.path.join(&self.latest.path) }
+}
+
 const RECENT: i64 = 30 * 24 * 3600;
 /// Keeps one huge folder from holding up the scan.
 const ENTRY_LIMIT: usize = 200_000;

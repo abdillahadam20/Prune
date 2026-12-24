@@ -11,7 +11,7 @@ function task(repo: string, branch: string, hours: number, category: Category, s
   return {
     repo: `C:\\Users\\dina\\Code\\${repo}`,
     worktree: { path: `C:\\Users\\dina\\Code\\${repo}-${branch.split('/').pop()}`, head: 'a1b2c3d', branch, isMain: false, isLocked: false },
-    state, category, uncommittedFiles: 0, lastCommit: Date.now() / 1000 - hours * 3600, localOnlyFiles: [], runningProgram: null, ...more,
+    state, category, uncommittedFiles: 0, lastCommit: Date.now() / 1000 - hours * 3600, localOnlyFiles: [], runningProgram: null, pullRequest: null, ...more,
   }
 }
 
@@ -31,6 +31,7 @@ const usage: Reading = {
 }
 
 const work: Work = {
+  folders: [], hasGithub: true,
   repos: ['C:\\Users\\dina\\Code\\web-shop', 'C:\\Users\\dina\\Code\\travel-blog'],
   items: [
     task('web-shop', 'feat/one-page-checkout', 2, 'active', { kind: 'unmerged', ahead: 3 }, { uncommittedFiles: 2 }),
@@ -70,7 +71,7 @@ const installed = [
 ]
 
 /** Deletes nothing: it only answers what the core would say. */
-const run = ({ chosen: { worktrees, tasks, caches, close, uninstall } }: { chosen: { worktrees: string[]; tasks: string[]; caches: string[]; close: { pid: number }[]; uninstall: string[] } }): Ran[] => [
+const run = ({ chosen: { worktrees, tasks, folders, caches, close, uninstall } }: { chosen: { worktrees: string[]; tasks: string[]; folders: string[]; caches: string[]; close: { pid: number }[]; uninstall: string[] } }): Ran[] => [
   ...installed.filter((app) => uninstall.includes(app.id)).map((app): Ran => ({ id: `uninstall:${app.id}`, outcome: app.name === 'Blender'
     ? { kind: 'skipped', reason: 'notRemoved' } : { kind: 'done', freed: app.appBytes, note: app.leftovers.length ? { kind: 'leftoversMoved', count: 1 } : null } })),
   ...apps.filter((app) => close.some(({ pid }) => pid === app.pid)).map((app): Ran => app.name === 'Microsoft Word'
@@ -80,6 +81,7 @@ const run = ({ chosen: { worktrees, tasks, caches, close, uninstall } }: { chose
     ? { id: item.path, outcome: { kind: 'skipped', reason: 'filesOpen' } }
     : { id: item.path, outcome: { kind: 'done', freed: item.bytes, note: null } }),
   ...clean.worktrees.filter((item) => tasks.includes(item.path)).map((item): Ran => ({ id: `task:${item.path}`, outcome: { kind: 'done', freed: item.bytes, note: { kind: 'branchKept' } } })),
+  ...work.folders.filter((item) => folders.includes(item.path)).map((item): Ran => ({ id: `folder:${item.path}`, outcome: { kind: 'done', freed: item.bytes, note: null } })),
   ...clean.caches.filter((item) => caches.includes(item.id)).map((item): Ran => ({ id: item.id, outcome: { kind: 'done', freed: item.bytes, note: null } })),
 ]
 
