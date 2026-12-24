@@ -4,6 +4,7 @@ import SwiftUI
 
 /// The map itself. Small folders share one last tile, so every tile can be read and clicked.
 struct DiskTiles: View {
+    @Environment(AppState.self) private var state
     let folders: [DiskFolder]
     let selected: String?
     let pick: (String) -> Void
@@ -22,15 +23,26 @@ struct DiskTiles: View {
         }
     }
 
+    /// Apps name their folder after themselves or after their bundle id.
+    private var appsByFolderName: [String: URL] {
+        var found: [String: URL] = [:]
+        for app in state.installed ?? [] {
+            found[app.name.lowercased()] = app.url
+            found[app.bundleID.lowercased()] = app.url
+        }
+        return found
+    }
+
     var body: some View {
         let total = Double(folders.reduce(0) { $0 + $1.bytes })
+        let apps = appsByFolderName
         GeometryReader { area in
             let (shown, rest, tiles) = arrange(in: CGRect(x: 0, y: 0, width: area.size.width + gap, height: area.size.height + gap), total: total)
             ForEach(Array(shown.enumerated()), id: \.element.id) { index, folder in
                 let tile = tiles[index]
                 let size = tile.insetSize(gap)
                 Button { pick(folder.path) } label: {
-                    DiskTile(folder: folder, size: size, isSelected: selected == folder.path)
+                    DiskTile(folder: folder, apps: apps, size: size, isSelected: selected == folder.path)
                 }
                 .buttonStyle(RowStyle())
                 .help("~/\(folder.path), \(ByteFormat.gigabytes(folder.bytes))")
@@ -38,7 +50,7 @@ struct DiskTiles: View {
             }
             if rest > 0, let last = tiles.last {
                 let size = last.insetSize(gap)
-                OthersTile(bytes: Int64(rest), size: size)
+                OthersTile(folders: Array(folders.dropFirst(shown.count)), bytes: Int64(rest), size: size)
                     .offset(x: last.minX, y: last.minY)
             }
         }
@@ -52,6 +64,7 @@ private extension CGRect {
 /// A folder block: its name and size at the top, its parts as a smaller map inside.
 private struct DiskTile: View {
     let folder: DiskFolder
+    let apps: [String: URL]
     let size: CGSize
     let isSelected: Bool
 
@@ -62,17 +75,11 @@ private struct DiskTile: View {
         ZStack(alignment: .topLeading) {
             RoundedRectangle(cornerRadius: 11).fill(tint.opacity(0.18))
             if isSmall {
-                Text(folder.title)
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(Theme.ink)
-                    .lineLimit(1).truncationMode(.middle)
-                    .frame(width: max(size.width - 16, 1), alignment: .leading)
-                    .padding(.horizontal, 8)
-                    .padding(.top, 8)
+                BlockLabel(name: folder.title, bytes: folder.bytes, symbol: folder.group.symbol, size: size)
             } else {
                 VStack(alignment: .leading, spacing: 0) {
                     TileHeader(title: folder.title, bytes: folder.bytes)
-                    NestedParts(folder: folder, tint: tint)
+                    NestedParts(folder: folder, apps: apps, tint: tint)
                         .padding(.horizontal, 8)
                         .padding(.bottom, 8)
                 }
@@ -109,87 +116,86 @@ private struct TileHeader: View {
     }
 }
 
-/// The parts of one folder, sized by their real bytes.
+/// The parts of one folder, sized by their real bytes. Those too small to read share the last block.
 private struct NestedParts: View {
     let folder: DiskFolder
+    let apps: [String: URL]
     let tint: Color
     private let gap: CGFloat = 3
+
+    private func arrange(in area: CGRect) -> (shown: [DiskFolder.Part], rest: Int64, tiles: [CGRect]) {
+        let total = folder.parts.reduce(0) { $0 + $1.bytes }
+        var count = min(folder.parts.count, 12)
+        while true {
+            let shown = Array(folder.parts.prefix(count))
+            var rest = total - shown.reduce(0) { $0 + $1.bytes }
+            // A sliver says nothing. The panel and the folder's own page still list everything.
+            if Double(rest) < Double(total) * 0.015 { rest = 0 }
+            let tiles = Treemap.tiles(shown.map { Double($0.bytes) } + (rest > 0 ? [Double(rest)] : []), in: area)
+            if count <= 1 || tiles.allSatisfy({ $0.width >= 40 && $0.height >= 26 }) { return (shown, rest, tiles) }
+            count -= 1
+        }
+    }
 
     var body: some View {
         GeometryReader { box in
             let area = CGRect(x: 0, y: 0, width: box.size.width + gap, height: box.size.height + gap)
-            let tiles = Treemap.tiles(folder.parts.map { Double($0.bytes) }, in: area)
-            ForEach(Array(folder.parts.enumerated()), id: \.offset) { index, part in
-                let tile = tiles[index]
-                NestedTile(name: part.name, bytes: part.bytes, tint: tint.opacity(index == 0 ? 0.55 : 0.35),
-                           size: tile.insetSize(gap))
-                    .offset(x: tile.minX, y: tile.minY)
-            }
-        }
-    }
-}
-
-/// One part inside a folder block. The label shows only when the tile is big enough to read it.
-private struct NestedTile: View {
-    let name: String
-    let bytes: Int64
-    let tint: Color
-    let size: CGSize
-    private let padding: CGFloat = 6
-
-    var body: some View {
-        let room = CGSize(width: max(size.width - padding * 2, 0), height: max(size.height - padding * 2, 0))
-        let nameFont = NSFont.systemFont(ofSize: 12, weight: .semibold)
-        let sizeFont = NSFont.systemFont(ofSize: 10.5)
-        let nameHeight = ceil(nameFont.ascender - nameFont.descender)
-        let sizeHeight = ceil(sizeFont.ascender - sizeFont.descender)
-        let sizeText = ByteFormat.gigabytes(bytes)
-        let sizeWidth = (sizeText as NSString).size(withAttributes: [.font: sizeFont]).width
-        let showsName = room.width >= 30 && room.height >= nameHeight
-        let showsSize = showsName && room.height >= nameHeight + 2 + sizeHeight && sizeWidth <= room.width
-        ZStack(alignment: .topLeading) {
-            RoundedRectangle(cornerRadius: 6).fill(tint)
-            if showsName {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(name)
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(Theme.ink)
-                        .lineLimit(1).truncationMode(.middle)
-                    if showsSize {
-                        Text(sizeText)
-                            .font(.system(size: 10.5))
-                            .foregroundStyle(Theme.ink.opacity(0.7))
-                            .lineLimit(1)
+            let (shown, rest, tiles) = arrange(in: area)
+            ForEach(Array(shown.enumerated()), id: \.offset) { index, part in
+                let size = tiles[index].insetSize(gap)
+                RoundedRectangle(cornerRadius: 6).fill(tint.opacity(index == 0 ? 0.55 : 0.35))
+                    .overlay {
+                        BlockLabel(name: part.name, bytes: part.bytes, symbol: folder.group.symbol,
+                                   icon: apps[part.name.lowercased()].map { NSWorkspace.shared.icon(forFile: $0.path) }, size: size)
                     }
-                }
-                .frame(width: room.width, height: room.height, alignment: .topLeading)
-                .padding(padding)
+                    .frame(width: size.width, height: size.height)
+                    .offset(x: tiles[index].minX, y: tiles[index].minY)
+            }
+            if rest > 0, let last = tiles.last {
+                let size = last.insetSize(gap)
+                RoundedRectangle(cornerRadius: 6).fill(tint.opacity(0.22))
+                    .overlay {
+                        BlockLabel(name: "+\(folder.parts.count - shown.count)", bytes: rest, symbol: "ellipsis", size: size)
+                    }
+                    .frame(width: size.width, height: size.height)
+                    .offset(x: last.minX, y: last.minY)
             }
         }
-        .frame(width: size.width, height: size.height, alignment: .topLeading)
     }
 }
 
 /// The small folders that no longer get a block of their own.
 private struct OthersTile: View {
+    let folders: [DiskFolder]
     let bytes: Int64
     let size: CGSize
 
-    private var isSmall: Bool { size.width < 90 || size.height < 70 }
-
     var body: some View {
+        let name = tr("Others", "Lainnya")
         ZStack(alignment: .topLeading) {
             RoundedRectangle(cornerRadius: 11).fill(Theme.selected)
-            if isSmall {
-                Text(tr("Others", "Lainnya"))
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(Theme.ink)
-                    .lineLimit(1).truncationMode(.middle)
-                    .frame(width: max(size.width - 16, 1), alignment: .leading)
-                    .padding(.horizontal, 8)
-                    .padding(.top, 8)
+            if size.width < 120 || size.height < 90 {
+                BlockLabel(name: name, bytes: bytes, symbol: "folder", size: size)
             } else {
-                TileHeader(title: tr("Others", "Lainnya"), bytes: bytes)
+                let room = max(Int((size.height - 44) / 22), 1)
+                let shown = folders.count > room ? max(room - 1, 1) : folders.count
+                VStack(alignment: .leading, spacing: 0) {
+                    TileHeader(title: name, bytes: bytes)
+                    ForEach(folders.prefix(shown)) { folder in
+                        HStack(spacing: 7) {
+                            RoundedRectangle(cornerRadius: 2).fill(folder.group.tint).frame(width: 8, height: 8)
+                            Text(folder.title).foregroundStyle(Theme.ink).truncationMode(.middle)
+                            Spacer(minLength: 4)
+                            if size.width >= 170 { Text(ByteFormat.gigabytes(folder.bytes)).foregroundStyle(Theme.dim).fixedSize() }
+                        }
+                        .padding(.leading, 12).frame(height: 22)
+                    }
+                    if folders.count > shown {
+                        Text("+\(folders.count - shown) " + tr("more", "lainnya")).foregroundStyle(Theme.dim).padding(.leading, 12).frame(height: 22)
+                    }
+                }
+                .font(.system(size: 12)).lineLimit(1)
+                .padding(.trailing, 6)
             }
         }
         .frame(width: size.width, height: size.height)

@@ -163,6 +163,14 @@ enum DiskGroup: CaseIterable {
         }
     }
 
+    var symbol: String {
+        switch self {
+        case .cache: "clock.arrow.circlepath"
+        case .tool: "wrench.and.screwdriver"
+        case .data: "folder"
+        }
+    }
+
     var tint: Color {
         switch self {
         case .cache: Theme.green

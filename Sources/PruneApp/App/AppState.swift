@@ -441,6 +441,8 @@ final class AppState {
 
     private(set) var usage: SystemUsage?
     private(set) var memoryHistory: [MemorySample] = []
+    /// From 0 to 1 over all cores. Starts at the second reading.
+    private(set) var cpuHistory: [CPUSample] = []
 
     /// Apps with a Dock icon, biggest first; nil until the first reading.
     private(set) var apps: [OpenApp]?
@@ -474,8 +476,16 @@ final class AppState {
 
     /// Runs until the window closes; the owning view's task cancels it.
     func watchUsage() async {
+        var lastTicks = SystemScanner.cpuTicks()
         while !Task.isCancelled {
             usage = SystemScanner.usage()
+            let ticks = SystemScanner.cpuTicks()
+            if let ticks, let lastTicks, let load = ticks.load(since: lastTicks) {
+                let now = Date()
+                cpuHistory.append(CPUSample(date: now, load: load))
+                cpuHistory.removeAll { now.timeIntervalSince($0.date) > MemoryChart.window }
+            }
+            lastTicks = ticks
             if let usage {
                 let now = Date()
                 memoryHistory.append(MemorySample(date: now, used: usage.memoryUsed))

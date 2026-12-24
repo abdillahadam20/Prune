@@ -79,6 +79,7 @@ private struct ScanStatus: View {
 // MARK: - Score
 
 private struct ScoreRow: View {
+    @Environment(AppState.self) private var state
     @Environment(\.layout) private var layout
     let score: HealthScore
     let usage: SystemUsage
@@ -123,9 +124,11 @@ private struct ScoreRow: View {
     }
 
     private var meters: some View {
-        HStack(spacing: 18) {
-            Meter(label: tr("Memory", "Memori"), value: memoryValue,
-                  share: share(usage.memoryUsed, usage.memoryTotal))
+        HStack(alignment: .top, spacing: 18) {
+            MiniGraph(label: "CPU", value: state.cpuHistory.last.map { "\(Int(($0.load * 100).rounded()))%" } ?? "…",
+                      points: state.cpuHistory.map { (date: $0.date, share: $0.load) }, tint: Theme.blue)
+            MiniGraph(label: tr("Memory", "Memori"), value: memoryValue,
+                      points: state.memoryHistory.map { (date: $0.date, share: share($0.used, usage.memoryTotal)) }, tint: Theme.green)
             Meter(label: "Swap", value: swapValue,
                   share: share(usage.swapUsed, usage.swapTotal))
             Meter(label: "Disk",
@@ -170,6 +173,52 @@ private struct ScoreRow: View {
         let text = reasons.count == 1 ? reasons[0] : reasons.dropLast().joined(separator: ", ") + tr(" and ", " dan ") + reasons.last!
         if score.level == .healthy { return tr("Still fine, but \(text).", "Masih aman, tapi \(text).") }
         return text.prefix(1).uppercased() + text.dropFirst() + "."
+    }
+}
+
+/// The last five minutes in a small line. The right edge is now.
+private struct MiniGraph: View {
+    let label: String
+    let value: String
+    let points: [(date: Date, share: Double)]
+    let tint: Color
+
+    var body: some View {
+        VStack(spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(label).font(.system(size: 12.5)).foregroundStyle(Theme.dim).lineLimit(1)
+                Spacer(minLength: 0)
+                Text(value).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.ink).monospacedDigit()
+                    .lineLimit(1).minimumScaleFactor(0.75)
+            }
+            GeometryReader { box in
+                let line = line(in: box.size)
+                if let first = line.first, let last = line.last {
+                    Path { path in
+                        path.addLines(line)
+                        path.addLine(to: CGPoint(x: last.x, y: box.size.height))
+                        path.addLine(to: CGPoint(x: first.x, y: box.size.height))
+                    }
+                    .fill(tint.opacity(0.18))
+                    Path { $0.addLines(line) }.stroke(tint, style: StrokeStyle(lineWidth: 1.5, lineJoin: .round))
+                }
+            }
+            .frame(height: 40)
+            .background(Theme.rail)
+            .clipShape(RoundedRectangle(cornerRadius: 7))
+        }
+        .frame(width: 160)
+        .help(tr("The last 5 minutes", "5 menit terakhir"))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(label) \(value)")
+    }
+
+    private func line(in size: CGSize) -> [CGPoint] {
+        guard let now = points.last?.date else { return [] }
+        return points.map { point in
+            let x = 1 - now.timeIntervalSince(point.date) / MemoryChart.window
+            return CGPoint(x: size.width * max(x, 0), y: 2 + (size.height - 3) * (1 - min(max(point.share, 0), 1)))
+        }
     }
 }
 

@@ -111,29 +111,30 @@ private struct CleanShareBar: View {
     private struct Part {
         let name: String
         let bytes: Int64
+        let symbol: String
         let opacity: Double
     }
 
     private var parts: [Part] {
-        var raw: [(name: String, bytes: Int64)] = []
+        var raw: [(name: String, bytes: Int64, symbol: String)] = []
         if doneBytes > 0 {
-            raw.append((tr("Finished tasks", "Pekerjaan selesai"), doneBytes))
+            raw.append((tr("Finished tasks", "Pekerjaan selesai"), doneBytes, "checkmark.circle"))
         }
         let caches = storage.caches
             .filter { $0.bytes > 0 }
             .sorted { $0.bytes > $1.bytes }
-            .map { (name: $0.kind.name, bytes: $0.bytes) }
+            .map { (name: $0.kind.name, bytes: $0.bytes, symbol: $0.kind == .apps ? "macwindow" : "shippingbox") }
         if raw.count + caches.count <= 4 {
             raw += caches
         } else {
             let keep = max(4 - raw.count - 1, 0)
             raw += caches.prefix(keep)
             let rest = caches.dropFirst(keep).reduce(Int64(0)) { $0 + $1.bytes }
-            if rest > 0 { raw.append((tr("Others", "Lainnya"), rest)) }
+            if rest > 0 { raw.append((tr("Others", "Lainnya"), rest, "ellipsis.circle")) }
         }
         let opacities: [Double] = [1, 0.7, 0.45, 0.3]
         return raw.enumerated().map { index, item in
-            Part(name: item.name, bytes: item.bytes, opacity: opacities[min(index, opacities.count - 1)])
+            Part(name: item.name, bytes: item.bytes, symbol: item.symbol, opacity: opacities[min(index, opacities.count - 1)])
         }
     }
 
@@ -149,17 +150,10 @@ private struct CleanShareBar: View {
                     RoundedRectangle(cornerRadius: 10)
                         .fill(.white.opacity(part.opacity))
                         .frame(width: widths[index])
-                        .overlay(alignment: .bottomLeading) {
-                            // Too narrow for its name: only the block, the sizes are on the Clean screen.
-                            if widths[index] > 58 {
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(part.name).font(.system(size: 13, weight: .semibold))
-                                    Text(ByteFormat.gigabytes(part.bytes)).font(.system(size: 12.5)).opacity(0.8)
-                                }
-                                .lineLimit(1)
-                                .foregroundStyle(part.opacity > 0.5 ? Theme.ink : .white)
-                                .padding(.horizontal, 10).padding(.bottom, 10)
-                            }
+                        .overlay {
+                            BlockLabel(name: part.name, bytes: part.bytes, symbol: part.symbol,
+                                       ink: part.opacity > 0.5 ? Theme.brand : .white,
+                                       size: CGSize(width: widths[index], height: box.size.height))
                         }
                 }
             }
@@ -195,6 +189,7 @@ struct DiskHomeCard: View {
         let name: String
         let bytes: Int64
         let color: Color
+        let symbol: String
     }
 
     var body: some View {
@@ -223,14 +218,14 @@ struct DiskHomeCard: View {
     private func parts(usage: SystemUsage) -> [Part] {
         let used = max(usage.diskTotal - usage.diskFree, 0)
         guard let storage = state.storage else {
-            return [Part(id: "used", name: tr("Used", "Terpakai"), bytes: used, color: Theme.faint)]
+            return [Part(id: "used", name: tr("Used", "Terpakai"), bytes: used, color: Theme.faint, symbol: "internaldrive")]
         }
         let rest = max(used - storage.projects - storage.applications - storage.cacheTotal, 0)
         return [
-            Part(id: "projects", name: tr("Projects", "Proyek"), bytes: storage.projects, color: Theme.blue),
-            Part(id: "apps", name: tr("Apps", "Aplikasi"), bytes: storage.applications, color: Theme.violet),
-            Part(id: "temporary", name: tr("Temporary files", "File sementara"), bytes: storage.cacheTotal, color: Theme.amber),
-            Part(id: "system", name: tr("System and other", "Sistem dan lainnya"), bytes: rest, color: Theme.faint),
+            Part(id: "projects", name: tr("Projects", "Proyek"), bytes: storage.projects, color: Theme.blue, symbol: "folder"),
+            Part(id: "apps", name: tr("Apps", "Aplikasi"), bytes: storage.applications, color: Theme.violet, symbol: "square.grid.2x2"),
+            Part(id: "temporary", name: tr("Temporary files", "File sementara"), bytes: storage.cacheTotal, color: Theme.amber, symbol: "clock.arrow.circlepath"),
+            Part(id: "system", name: tr("System and other", "Sistem dan lainnya"), bytes: rest, color: Theme.faint, symbol: "internaldrive"),
         ]
     }
 
@@ -249,26 +244,9 @@ struct DiskHomeCard: View {
                         RoundedRectangle(cornerRadius: 8)
                             .fill(part.color.opacity(0.45))
                             .frame(width: width, height: height)
-                            .overlay(alignment: .topLeading) {
-                                ViewThatFits {
-                                    VStack(alignment: .leading, spacing: 1) {
-                                        Text(part.name)
-                                            .font(.system(size: 12, weight: .semibold))
-                                            .foregroundStyle(Theme.ink)
-                                            .lineLimit(1)
-                                            .fixedSize()
-                                        Text(ByteFormat.gigabytes(part.bytes))
-                                            .font(.system(size: 11.5))
-                                            .foregroundStyle(Theme.ink.opacity(0.75))
-                                            .lineLimit(1)
-                                            .fixedSize()
-                                    }
-                                    Text(part.name)
-                                        .font(.system(size: 12, weight: .semibold))
-                                        .foregroundStyle(Theme.ink)
-                                        .lineLimit(1)
-                                }
-                                .padding(7)
+                            .overlay {
+                                BlockLabel(name: part.name, bytes: part.bytes, symbol: part.symbol,
+                                           size: CGSize(width: width, height: height))
                             }
                             .offset(x: tile.minX, y: tile.minY)
                     }
