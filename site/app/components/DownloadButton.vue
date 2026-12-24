@@ -3,7 +3,7 @@ import type { System } from '@/data/downloads'
 import { ChevronDown, History } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { downloads, macFile, releasesUrl } from '@/data/downloads'
+import { downloads, macFile, releasesUrl, windowsFile } from '@/data/downloads'
 
 // The split button of the hero and of the last section, on its dark panel.
 defineProps<{ onDark?: boolean }>()
@@ -11,13 +11,16 @@ defineProps<{ onDark?: boolean }>()
 const { t } = useI18n()
 const localePath = useLocalePath()
 
-const mac = downloads.find(platform => platform.system === 'mac')!
+const ready = downloads.filter(platform => platform.available)
 const notReady = downloads.filter(platform => !platform.available)
 const brew = computed(() => ({ path: localePath('/'), hash: '#homebrew' }))
 
-// The page is written for a Mac. The browser tells after loading what it runs on.
+// Drawn for a Mac first. The browser tells after loading what it runs on.
 const system = ref<System | null>(null)
-const isMac = computed(() => system.value === null || system.value === 'mac')
+const main = computed(() => {
+  if (system.value === 'linux') return null
+  return system.value === 'windows' ? { system: 'windows' as const, href: windowsFile, label: 'download.forWindows' } : { system: 'mac' as const, href: macFile, label: 'download.mac' }
+})
 
 onMounted(() => {
   system.value = detectSystem()
@@ -50,17 +53,17 @@ const light = 'bg-white text-deep hover:bg-accent hover:text-deep'
     <Button
       as-child
       size="pill-lg"
-      :variant="isMac ? 'default' : 'secondary'"
+      :variant="main ? 'default' : 'secondary'"
       :style="left"
-      :class="['flex-1', onDark ? light : '', isMac ? '' : 'pointer-events-none']"
+      :class="['flex-1', onDark ? light : '', main ? '' : 'pointer-events-none']"
     >
-      <a v-if="isMac" :href="macFile" class="no-underline">
-        <SystemMark :system="mac.system" class="size-5" />
-        {{ t('download.mac') }}
+      <a v-if="main" :href="main.href" class="no-underline">
+        <SystemMark :system="main.system" class="size-5" />
+        {{ t(main.label) }}
       </a>
       <span v-else>
-        <SystemMark :system="mac.system" class="size-5" />
-        {{ t('download.macOnly') }}
+        <SystemMark system="linux" class="size-5" />
+        {{ t('download.noLinux') }}
       </span>
     </Button>
 
@@ -77,15 +80,14 @@ const light = 'bg-white text-deep hover:bg-accent hover:text-deep'
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" class="w-[19rem] rounded-xl p-1.5">
-        <DropdownMenuLabel v-if="!isMac" class="px-2.5 text-[13px] font-normal text-muted-foreground">
-          {{ t('download.getMac') }}
-        </DropdownMenuLabel>
-        <DropdownMenuItem v-for="file in mac.files" :key="file.label" as-child>
-          <a :class="row" :href="file.href"><SystemMark :system="mac.system" :class="mark" />{{ t(file.label) }}</a>
-        </DropdownMenuItem>
-        <DropdownMenuLabel class="pt-0 pb-1.5 pr-2.5 pl-10 text-[13px] font-normal text-muted-foreground">
-          {{ t('download.oneFile') }}
-        </DropdownMenuLabel>
+        <template v-for="platform in ready" :key="platform.system">
+          <DropdownMenuItem v-for="file in platform.files" :key="file.label" as-child>
+            <a :class="row" :href="file.href"><SystemMark :system="platform.system" :class="mark" />{{ t(file.label) }}</a>
+          </DropdownMenuItem>
+          <DropdownMenuLabel v-if="platform.system === 'mac'" class="pt-0 pb-1.5 pr-2.5 pl-10 text-[13px] font-normal text-muted-foreground">
+            {{ t('download.oneFile') }}
+          </DropdownMenuLabel>
+        </template>
         <DropdownMenuItem as-child>
           <NuxtLink :class="row" :to="brew"><SystemMark system="homebrew" :class="mark" />{{ t('download.homebrew') }}</NuxtLink>
         </DropdownMenuItem>

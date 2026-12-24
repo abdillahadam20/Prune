@@ -5,6 +5,8 @@ order: 1
 section: Start
 ---
 
+Halaman ini untuk Mac. Kalau kamu memakai PC, baca [Prune di Windows](/id/guide/windows).
+
 Kamu butuh macOS 14 atau lebih baru. Prune jalan di Mac dengan Apple silicon maupun Intel.
 
 ## Lewat dmg

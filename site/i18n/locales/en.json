@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "Prune: free Mac cleaner and git worktree manager",
-    "description": "Free, open source Mac app that clears caches, finished git worktrees and unused apps. Nothing goes until you confirm.",
+    "title": "Prune: free cleaner for Mac and Windows",
+    "description": "Free, open source app for Mac and Windows that clears caches, finished git worktrees and unused apps. Nothing goes until you confirm.",
     "guideTitle": "Prune guide: {title}"
   },
   "nav": {
@@ -44,14 +44,13 @@
     "line2": "Prune it back.",
     "sub": "Prune finds finished git worktrees, caches, idle apps and apps you never open. You pick what goes.",
     "guide": "Read the guide",
-    "small": "Free and open source, for macOS 14 or later",
+    "small": "Free and open source, for macOS 14 or later and Windows 10 or 11",
     "downloads": "Downloaded {count} times"
   },
   "download": {
     "mac": "Download for Mac",
+    "forWindows": "Download for Windows",
     "more": "More download choices",
-    "macOnly": "Prune is for Mac only",
-    "getMac": "Get the Mac file",
     "silicon": "Mac with Apple silicon",
     "intel": "Mac with Intel",
     "oneFile": "One file for both",
@@ -59,6 +58,8 @@
     "versions": "All versions",
     "macName": "Mac",
     "windows": "Windows",
+    "windowsVersions": "Windows 10 and 11",
+    "noLinux": "Not on Linux yet",
     "linux": "Linux",
     "notYet": "Not available yet",
     "notYetShort": "not yet"
@@ -204,6 +205,12 @@
       "copy": "Copy",
       "copied": "Copied",
       "copyBlocked": "Press ⌘C"
+    },
+    "windows": {
+      "title": "On Windows",
+      "text": "Open Prune-Setup.exe. Windows warns about it, because Prune has no paid signature. Click More info, then Run anyway.",
+      "link": "See how",
+      "button": "Download for Windows"
     }
   },
   "faq": {
@@ -226,6 +233,10 @@
       "link": "The guide shows how",
       "answerAfter": "."
     },
+    "windows": {
+      "question": "Is the Windows version the same?",
+      "answer": "Nearly. It has the same screens and the same confirmations. The big difference is uninstalling: Windows apps bring their own uninstaller, so Prune opens that one, and it cannot be undone. The pictures on this page are from the Mac app."
+    },
     "finishedYet": {
       "question": "Is it finished?",
       "answer": "No, it is young. Everything shown on this page works, but few people have tried it yet. Read the confirmation before you accept it."
@@ -235,7 +246,7 @@
     "title": "Make some room",
     "sub": "Free, open source, in English and Indonesian.",
     "source": "View the source",
-    "small": "macOS 14 or later, Apple silicon and Intel"
+    "small": "macOS 14 or later, or Windows 10 or 11"
   },
   "error": {
     "title": "This page is not here",
@@ -256,7 +267,7 @@
     "madeBy": "Made by",
     "label": "More about Prune",
     "updated": "Last changed on",
-    "note": "Free and open source, for macOS 14 or later. Prune is not affiliated with Apple."
+    "note": "Free and open source, for macOS 14 or later and Windows 10 or 11. Prune is not affiliated with Apple or Microsoft."
   },
   "analytics": {
     "title": "May we use cookies?",

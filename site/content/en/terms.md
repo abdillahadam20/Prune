@@ -14,7 +14,7 @@ The app and the code of this website are open source under the [MIT license](htt
 
 Prune removes files, folders and apps, but only after you confirm. Some of that goes to the Trash and some is deleted for good. The question before it says which. The guide has a page on [what can be undone](/guide/undo).
 
-Read the question before you accept it, and keep a backup of what matters to you. Time Machine is enough.
+Read the question before you accept it, and keep a backup of what matters to you. Time Machine on a Mac or File History on Windows is enough.
 
 ## No warranty
 
@@ -22,7 +22,7 @@ Prune comes as it is, without any warranty. We test it, but we cannot promise th
 
 ## Other companies
 
-Prune is an independent project. It is not made, sponsored or approved by Apple, GitHub or any other company named on this website. Their names and marks belong to them. When you use their services through Prune, their own terms apply.
+Prune is an independent project. It is not made, sponsored or approved by Apple, Microsoft, GitHub or any other company named on this website. Their names and marks belong to them. When you use their services through Prune, their own terms apply.
 
 ## Changes
 

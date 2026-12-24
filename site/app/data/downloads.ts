@@ -21,6 +21,9 @@ export const releasesApi = 'https://api.github.com/repos/abdillahadam20/Prune/re
 // One file runs on both Apple silicon and Intel. Browsers do not say which chip.
 export const macFile = `${releasesUrl}/latest/download/Prune.dmg`
 
+// Always in the same release as the dmg, under exactly this name.
+export const windowsFile = `${releasesUrl}/latest/download/Prune-Setup.exe`
+
 export const downloads: Platform[] = [
   {
     system: 'mac',
@@ -31,6 +34,6 @@ export const downloads: Platform[] = [
       { label: 'download.intel', href: macFile },
     ],
   },
-  { system: 'windows', name: 'download.windows', available: false, files: [] },
+  { system: 'windows', name: 'download.windows', available: true, files: [{ label: 'download.windowsVersions', href: windowsFile }] },
   { system: 'linux', name: 'download.linux', available: false, files: [] },
 ]
