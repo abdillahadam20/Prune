@@ -79,9 +79,13 @@ private func uninstall(_ app: InstalledApp, _ box: Sandbox) -> ActionOutcome {
     let binary = box.folder("Applications/Sleeper.app/Contents/MacOS/Sleeper")
     try FileManager.default.removeItem(at: binary)
     try FileManager.default.copyItem(at: URL(fileURLWithPath: "/bin/sleep"), to: binary)
+    // macOS kills a copy of its own programs, unless it gets a signature of its own.
+    let signing = try Process.run(URL(fileURLWithPath: "/usr/bin/codesign"), arguments: ["-f", "-s", "-", binary.path])
+    signing.waitUntilExit()
+    #expect(signing.terminationStatus == 0)
     let program = Process()
     program.executableURL = binary
-    program.arguments = ["20"]
+    program.arguments = ["60"]
     try program.run()
     defer { program.terminate() }
     #expect(uninstall(app, box) == .skipped(.stillRunning))
