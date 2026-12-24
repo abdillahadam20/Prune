@@ -5,7 +5,7 @@ order: 1.5
 section: Start
 ---
 
-Kamu butuh Windows 10 atau 11 yang 64-bit. Tidak perlu jadi administrator, karena Prune dipasang untuk akunmu saja.
+Kamu butuh Windows 10 atau 11 yang 64-bit, dengan prosesor Intel atau AMD. Windows 11 ARM juga bisa menjalankan app seperti ini, tapi Prune belum pernah kami coba di sana. Tidak perlu jadi administrator, karena Prune dipasang untuk akunmu saja.
 
 ## Memasang
 

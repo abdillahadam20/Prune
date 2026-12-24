@@ -5,7 +5,7 @@ order: 1.5
 section: Start
 ---
 
-You need Windows 10 or 11, 64-bit. You do not need to be an administrator: Prune installs for your own account only.
+You need Windows 10 or 11, 64-bit, on an Intel or AMD processor. Windows 11 on ARM can run apps like this too, but we have not tried Prune there yet. You do not need to be an administrator: Prune installs for your own account only.
 
 ## Install
 

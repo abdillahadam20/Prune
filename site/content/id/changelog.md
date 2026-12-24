@@ -17,6 +17,7 @@ Banyak dari versi ini berasal dari orang pertama yang mencoba Prune di Windows.
 - **Uninstall.** Urutkan app menurut ukuran, nama, atau tanggal pasang, dan pilih sisa file mana yang ikut dibuang.
 - **Memori.** Setelah app ditutup, Prune menunjukkan memori sebelum dan sesudahnya. Dulu angkanya bisa lebih besar dari yang benar-benar kembali.
 - **Ukuran di Windows** sekarang sama dengan yang tertulis di File Explorer.
+- **Izin di Mac.** Pemindaian tidak lagi masuk ke folder Apple Music dan Photos, yang membuat macOS meminta akses. Semua versi sekarang ditandatangani dengan sertifikat yang sama, jadi macOS bisa mengingat jawabanmu setelah update. Setelah versi ini kamu mungkin masih ditanya sekali lagi.
 
 ## 0.2.0
 

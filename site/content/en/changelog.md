@@ -17,6 +17,7 @@ Much of this version came from the first person who tried Prune on Windows.
 - **Uninstall.** Sort apps by size, name or install date, and choose which leftover files go too.
 - **Memory.** After closing apps, Prune shows the memory before and after. The old number could be higher than what really came back.
 - **Sizes on Windows** now match File Explorer.
+- **Permissions on the Mac.** A scan stays out of the folders of Apple Music and Photos, which made macOS ask for access. Every version is now signed with the same certificate, so macOS can remember your answers after an update. It may ask once more after this one.
 
 ## 0.2.0
 
