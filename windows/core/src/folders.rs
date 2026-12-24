@@ -265,7 +265,9 @@ mod tests {
         let box_ = Sandbox::new();
         box_.write("Documents/Thesis/chapters/one.docx", "x");
         age(&box_.path("Documents/Thesis/chapters/one.docx"), 3);
-        box_.write("Documents/Thesis/notes.txt", "x");
+        // Windows keeps tiny files in its list of files, where they take no space of their own.
+        let page = "x".repeat(5000);
+        box_.write("Documents/Thesis/notes.txt", &page);
         age(&box_.path("Documents/Thesis/notes.txt"), 1);
         // Office leaves these next to an open document, and Windows keeps its own there.
         box_.write("Documents/Thesis/~$one.docx", "x");
@@ -280,7 +282,7 @@ mod tests {
         box_.write("Documents/Site/node_modules/a.js", "x");
         box_.write("Documents/Code/app/main.swift", "x");
         // Loose files count on the Desktop, but not in Downloads.
-        box_.write("Desktop/todo.txt", "x");
+        box_.write("Desktop/todo.txt", &page);
         age(&box_.path("Desktop/todo.txt"), 2);
         box_.write("Downloads/setup.zip", "x");
         link(&box_.path("Desktop/link"), &box_.path("Documents/Taxes"));
