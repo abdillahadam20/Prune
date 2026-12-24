@@ -163,7 +163,13 @@ fn holds_branches_against_the_main_one() {
     let side = history::branch_commits(&tip("feat/side"), true, &repo, 10).unwrap();
     assert_eq!(subjects(&side.own), ["Merge main", "two", "one"]);
     assert_eq!(side.own.iter().map(|commit| commit.file_count).collect::<Vec<_>>(), [None, Some(2), Some(1)]);
-    assert_eq!(side.start.unwrap().subject, "later");
+    // A branch made from this one has its commits too, and what main has is on main.
+    git(&["branch", "next"]);
+    assert_eq!(history::details(&side.own[2].hash, &repo).unwrap().branches, ["feat/side", "next"]);
+    let start = side.start.unwrap();
+    assert_eq!(start.subject, "later");
+    assert_eq!(history::details(&start.hash, &repo).unwrap().branches, ["main"]);
+    git(&["branch", "-D", "next"]);
     // The main line keeps a merge as one entry.
     let main = history::branch_commits(&tip("main"), false, &repo, 10).unwrap();
     assert_eq!(subjects(&main.own), ["later", "Merge done", "first"]);

@@ -80,6 +80,8 @@ export interface CommitFile { path: string; oldPath: string | null; added: numbe
 export interface CommitDetails {
   hash: string; author: string; date: number; subject: string; body: string
   isMerge: boolean; files: CommitFile[]; page: string | null
+  /** The branches it is on. Only the main one when that has it. */
+  branches: string[]
 }
 export interface DiffLine { kind: 'added' | 'removed' | 'same' | 'gap'; text: string }
 export type ChangedKind = 'added' | 'changed' | 'deleted'

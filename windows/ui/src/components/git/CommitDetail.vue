@@ -1,13 +1,16 @@
 <script setup lang="ts">
-import { ArrowUpRight, ChevronRight, Copy, LoaderCircle } from 'lucide-vue-next'
+import { ArrowUpRight, ChevronRight, Copy, GitBranch, LoaderCircle } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
-import { gitCommitDiff, gitOpenCommit, type CommitFile } from '../../api'
+import { gitCommitDiff, gitOpenCommit, type BranchLine, type CommitFile } from '../../api'
+import { color } from '../../colors'
 import { git } from '../../git'
+import { tintOf } from '../../history'
 import { counted, stamp, tr } from '../../language'
 import DiffPane from './DiffPane.vue'
 import PersonBadge from './PersonBadge.vue'
 
 /** The whole message of one commit and the files it changed. */
+const props = defineProps<{ /** The project's branches, for the colour each has in the history. */ lines: BranchLine[] }>()
 const opened = ref<string | null>(null)
 
 const details = computed(() => git.details)
@@ -15,6 +18,15 @@ const details = computed(() => git.details)
 watch(details, (read) => { opened.value = read?.files.find((file) => file.added !== null)?.path ?? null }, { immediate: true })
 const added = computed(() => details.value?.files.reduce((sum, file) => sum + (file.added ?? 0), 0) ?? 0)
 const removed = computed(() => details.value?.files.reduce((sum, file) => sum + (file.removed ?? 0), 0) ?? 0)
+/** The branch the commit is on: the one being looked at first, then the one you are on. */
+const branch = computed(() => {
+  const names = details.value?.branches ?? []
+  const looked = typeof git.scope === 'object' ? git.scope.branch : null
+  const name = [looked, git.copy?.branch].find((wanted) => wanted && names.includes(wanted)) ?? names[0]
+  if (!name) return null
+  const line = props.lines.find((known) => known.name === name)
+  return { name, tint: line ? tintOf(line) : 'dim' as const, others: names.filter((other) => other !== name) }
+})
 const nameOf = (path: string) => path.split('/').pop() ?? path
 const folderOf = (path: string) => path.split('/').slice(0, -1).join('/')
 
@@ -46,6 +58,10 @@ const quiet = 'flex h-8 items-center gap-1.5 rounded-lg border border-line bg-wh
     <div>
       <h2 class="text-[19px] font-bold text-ink">{{ details.subject }}</h2>
       <p class="mt-3 flex items-center gap-2.5 text-[13px] text-dim"><PersonBadge :name="details.author" />{{ details.author }}, {{ stamp(details.date) }}</p>
+      <div v-if="branch" class="mt-3">
+        <p class="inline-flex max-w-full items-start gap-1.5 rounded-lg px-2.5 py-[5px] text-[13px] leading-[18px] font-semibold" :style="{ color: color(branch.tint), background: color(branch.tint, 0.12) }"><GitBranch :size="13" :stroke-width="2.5" aria-label="Branch" class="mt-[2.5px] shrink-0" /><span class="min-w-0 wrap-anywhere">{{ branch.name }}</span></p>
+        <p v-if="branch.others.length" :title="branch.others.join('\n')" class="mt-1.5 text-[12px] wrap-anywhere text-dim">{{ branch.others.length === 1 ? tr('Also on ', 'Juga ada di ') + branch.others[0] : tr(`Also on ${branch.others.length} other branches`, `Juga ada di ${branch.others.length} branch lain`) }}</p>
+      </div>
       <p v-if="details.body" class="mt-4 text-[14px] leading-[1.55] whitespace-pre-wrap text-ink">{{ details.body }}</p>
       <div class="mt-[18px] flex gap-2">
         <button type="button" :class="quiet" :title="tr(`Copy the commit's full number`, 'Salin nomor lengkap commit')" @click="copy"><Copy :size="13" />{{ details.hash.slice(0, 7) }}</button>

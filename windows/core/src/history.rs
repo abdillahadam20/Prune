@@ -82,6 +82,8 @@ pub struct CommitDetails {
     pub files: Vec<CommitFile>,
     /// Its page on GitHub or GitLab. None when it was never pushed.
     pub page: Option<String>,
+    /// The branches it is on. Only the main one when that has it, because then nearly every branch does.
+    pub branches: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -274,7 +276,24 @@ pub fn details(hash: &str, repo: &Path) -> Option<CommitDetails> {
         is_merge: parts[1].contains(' '),
         files: parse_numstat(&files),
         page: commit_page(hash, repo),
+        branches: branches_with(parts[0], repo),
     })
+}
+
+fn branches_with(hash: &str, repo: &Path) -> Vec<String> {
+    let list = git(&["for-each-ref", "--contains", hash, "--format=%(refname)", "refs/heads", "refs/remotes"], repo).unwrap_or_default();
+    let mut names: Vec<String> = vec![];
+    for line in list.lines().filter(|line| !line.ends_with("/HEAD")) {
+        let name = line.strip_prefix("refs/heads/").or_else(|| line.strip_prefix("refs/remotes/")?.split_once('/').map(|(_, name)| name));
+        if let Some(name) = name.filter(|name| !names.iter().any(|known| known == name)) {
+            names.push(name.into());
+        }
+    }
+    let bases = base_refs(repo);
+    match names.iter().position(|name| bases.iter().any(|base| base.strip_prefix("origin/").unwrap_or(base) == name)) {
+        Some(main) => vec![names.swap_remove(main)],
+        None => names,
+    }
 }
 
 /// "added TAB removed TAB path", or for a rename an empty path followed by the old and the new one.

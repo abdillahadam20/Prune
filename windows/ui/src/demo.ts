@@ -286,7 +286,9 @@ const gitHistory = ({ repo, line, limit }: { repo: string; line: { tip: string; 
 
 const gitCommit = ({ repo, hash: wanted }: { repo: string; hash: string }): CommitDetails => {
   const { commit, index } = found(repo, wanted)
+  const having = gitLines({ repo }).filter((line) => behind(repo, line.tip).has(commit.hash))
   return {
+    branches: having.some((line) => line.isMain) ? ['main'] : having.map((line) => line.name),
     hash: commit.hash, author: commit.author, date: commit.date, subject: commit.subject, body: bodies[commit.hash] ?? '',
     isMerge: commit.parents.length > 1, files: filesOf(repo, index), page: null,
   }

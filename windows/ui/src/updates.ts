@@ -19,11 +19,13 @@ const isWaiting = () => updates.step.kind === 'idle' || updates.step.kind === 'n
 export async function watchUpdates() {
   updates.version = await appVersion().catch(() => '')
   for (;;) {
+    let hasFailed = false
     if (checksDaily.value && isWaiting()) {
-      const version = await checkUpdate().catch(() => null)
+      const version = await checkUpdate().catch(() => { hasFailed = true; return null })
       if (version && isWaiting()) updates.step = { kind: 'found', version }
     }
-    await new Promise((done) => setTimeout(done, 24 * 60 * 60 * 1000))
+    // A PC that was offline for a moment should not wait a whole day.
+    await new Promise((done) => setTimeout(done, (hasFailed ? 15 : 24 * 60) * 60 * 1000))
   }
 }
 

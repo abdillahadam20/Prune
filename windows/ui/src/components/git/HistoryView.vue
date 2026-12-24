@@ -36,7 +36,7 @@ const chosen = computed(() => {
     </template>
     <p v-else class="flex flex-1 items-start p-3 text-dim"><LoaderCircle v-if="git.repo" :size="16" class="animate-spin" /></p>
     <aside class="mb-6 w-[360px] shrink-0 overflow-y-auto rounded-2xl bg-paper p-6 wide:w-[490px]">
-      <CommitDetail v-if="git.commit" :key="git.commit" />
+      <CommitDetail v-if="git.commit" :key="git.commit" :lines="lines ?? []" />
       <p v-else class="grid h-full place-items-center text-center text-[14px] text-dim">{{ tr('Click a commit to see what changed.', 'Klik satu commit untuk melihat apa yang berubah.') }}</p>
     </aside>
   </div>

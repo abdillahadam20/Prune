@@ -33,10 +33,10 @@ const groups = computed(() => (['working', 'main', 'joined'] as LineGroup[]).map
     <template v-for="group in groups" :key="group.id">
       <h3 class="truncate px-3 pt-[15px] pb-[3px] text-[12.5px] font-semibold text-dim">{{ titles[group.id]() }}</h3>
       <button v-for="line in group.shown" :key="line.name" type="button" :title="line.name" :aria-current="line.name === chosen?.name ? 'true' : undefined"
-        class="flex h-[50px] w-full items-center gap-2.5 rounded-[10px] px-3 text-left" :class="{ 'hover:bg-rail': line.name !== chosen?.name }" :style="line.name === chosen?.name ? { background: color(tintOf(line), 0.13) } : undefined" @click="showHistory({ branch: line.name })">
+        class="flex min-h-[50px] w-full items-center gap-2.5 rounded-[10px] px-3 py-1.5 text-left" :class="{ 'hover:bg-rail': line.name !== chosen?.name }" :style="line.name === chosen?.name ? { background: color(tintOf(line), 0.13) } : undefined" @click="showHistory({ branch: line.name })">
         <i class="mx-0.5 size-2.5 shrink-0 rounded-full" :style="{ background: color(tintOf(line)) }" />
         <span class="min-w-0 flex-1">
-          <span class="block truncate text-[13.5px] font-semibold">{{ line.name }}</span>
+          <span class="line-clamp-2 text-[13.5px] leading-[17px] font-semibold wrap-anywhere">{{ line.name }}</span>
           <span class="block truncate text-[12px] text-dim"><template v-if="isHere(line)">{{ tr('you are here', 'kamu di sini') }}<span class="hidden wide:inline">, {{ ago(line.date) }}</span></template><template v-else>{{ (line.remote ? tr('on the server, ', 'di server, ') : '') + ago(line.date) }}</template></span>
         </span>
         <span v-if="line.ahead && !line.isMain" class="text-[12.5px] font-semibold tabular-nums" :style="{ color: color(tintOf(line)) }">{{ line.ahead }}</span>
