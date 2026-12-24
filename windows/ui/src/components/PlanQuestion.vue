@@ -3,7 +3,7 @@ import { PackageX, Power, Trash2 } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import { appMemory, counted, gigabytes, tr } from '../language'
 import { isDisk, total, type PlanItem } from '../state'
-import { reason } from '../wording'
+import { folderName, reason } from '../wording'
 import AskDialog from './AskDialog.vue'
 
 const props = defineProps<{ items: PlanItem[] }>()
@@ -12,6 +12,13 @@ defineEmits<{ cancel: []; confirm: [isPermanent: boolean] }>()
 /** The Recycle Bin unless the user says otherwise, because this work may exist nowhere else. */
 const isPermanent = ref(false)
 const openTasks = computed(() => props.items.filter((item) => item.isOpenTask))
+const looseNames = computed(() => openTasks.value.filter((item) => item.folder?.isLoose).map((item) => folderName(item.path)).join(', '))
+/** What makes each kind of picked work worth a second look. */
+const cautions = computed(() => [
+  ...(openTasks.value.some((item) => item.work) ? [tr('Branches stay. What is not committed, is on no branch, or is ignored by git, such as .env, may exist only here.', 'Branch tetap disimpan. Yang belum di-commit, tidak ada di branch mana pun, atau diabaikan git seperti .env, bisa jadi cuma ada di sini.')] : []),
+  ...(openTasks.value.some((item) => item.folder) ? [tr('Folders are not in git, so their files may exist only here.', 'Folder tidak ada di git, jadi isinya bisa jadi cuma ada di sini.')] : []),
+  ...(looseNames.value ? [tr(`Of the loose files, only the files directly in ${looseNames.value} go. The folder itself and the folders in it stay.`, `Untuk file lepas, yang dihapus hanya file yang langsung ada di ${looseNames.value}. Foldernya dan folder lain di dalamnya tetap ada.`)] : []),
+])
 const ways = computed(() => [
   { value: false, name: tr('Move to the Recycle Bin', 'Pindahkan ke Recycle Bin'), note: tr('You can put it back. The space is free once you empty the bin.', 'Masih bisa dikembalikan. Ruang disk kembali setelah Recycle Bin dikosongkan.') },
   { value: true, name: tr('Delete for good', 'Hapus permanen'), note: tr('Frees the space now. It cannot be undone.', 'Ruang disk langsung kembali. Tidak bisa dibatalkan.') },
@@ -23,7 +30,7 @@ const groups = computed(() => [
     note: tr('The copy and its branch are deleted for good. They do not go to the Recycle Bin.', 'Salinan dan branch-nya dihapus permanen, tidak masuk ke Recycle Bin.'),
   },
   {
-    title: tr('Temporary files', 'File sementara'), items: props.items.filter((item) => !item.work && isDisk(item)), isUninstall: false,
+    title: tr('Temporary files', 'File sementara'), items: props.items.filter((item) => !item.work && !item.folder && isDisk(item)), isUninstall: false,
     note: tr('Deleted for good, not to the Recycle Bin. Apps make them again when they need them.', 'Dihapus permanen, tidak masuk ke Recycle Bin. App membuatnya lagi saat butuh.'),
   },
   {
@@ -65,9 +72,9 @@ const action = computed(() => deleted.value.length ? tr('Delete now', 'Hapus sek
         <h3 class="border-b border-line pb-2 text-[13px] font-semibold text-ink">{{ tr('Your work, picked by you', 'Pekerjaan yang kamu pilih sendiri') }}</h3>
         <div v-for="item in openTasks" :key="item.id" class="mt-2">
           <div class="flex justify-between gap-3"><span class="truncate text-ink">{{ item.name }}</span><span class="shrink-0 tabular-nums">{{ gigabytes(item.bytes) }}</span></div>
-          <p class="text-[12.5px] text-amber">{{ reason(item.work!) }}</p>
+          <p class="text-[12.5px] text-amber">{{ item.work ? reason(item.work) : item.path }}</p>
         </div>
-        <p class="mt-2 text-[12.5px]">{{ tr('Branches stay. What is not committed, is on no branch, or is ignored by git, such as .env, may exist only here.', 'Branch tetap disimpan. Yang belum di-commit, tidak ada di branch mana pun, atau diabaikan git seperti .env, bisa jadi cuma ada di sini.') }}</p>
+        <p v-for="caution in cautions" :key="caution" class="mt-2 text-[12.5px]">{{ caution }}</p>
         <label v-for="way in ways" :key="String(way.value)" class="mt-2 flex gap-2.5 rounded-[10px] p-3" :class="isPermanent === way.value ? 'bg-brand/8' : 'bg-paper'">
           <input v-model="isPermanent" type="radio" name="way" :value="way.value" class="mt-0.5 size-4 shrink-0 accent-brand" />
           <span><span class="block font-semibold text-ink">{{ way.name }}</span><span class="block text-[12.5px]">{{ way.note }}</span></span>

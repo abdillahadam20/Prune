@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Check, Layers, Lock, Pencil } from 'lucide-vue-next'
+import { Check, Folder, GitPullRequest, Layers, LoaderCircle, Lock, Pencil } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 import type { Category, WorkItem } from '../api'
 import { color } from '../colors'
@@ -9,25 +9,47 @@ import ScreenHeader from '../components/ScreenHeader.vue'
 import SidePanel from '../components/SidePanel.vue'
 import SplitView from '../components/SplitView.vue'
 import ToolCards from '../components/ToolCards.vue'
+import FolderDetail from '../components/work/FolderDetail.vue'
+import FolderRows from '../components/work/FolderRows.vue'
+import PlanTick from '../components/work/PlanTick.vue'
+import PullList from '../components/work/PullList.vue'
+import PullNotice from '../components/work/PullNotice.vue'
+import WorkDetail from '../components/work/WorkDetail.vue'
+import WorkRow from '../components/work/WorkRow.vue'
+import { progress } from '../folders'
 import { counted, gigabytes, tr } from '../language'
-import { cleanItems, isPlanned, openTaskItems, openWork, planItems, rescan, state, toggle, total } from '../state'
+import { pulls, setPulls } from '../pulls'
+import { openWork, openWorkPage, planItemOf, planItems, rescan, state, total } from '../state'
 import { displayName, groups, reason, removalBlocker, subtitle } from '../wording'
+
+const folders = computed(() => state.work?.folders ?? [])
+const finishedFolders = computed(() => folders.value.filter((folder) => progress(folder) === 'finished'))
+const openFolders = computed(() => folders.value.filter((folder) => progress(folder) !== 'finished'))
+
+const openedTask = computed(() => openWork.value.find((item) => item.worktree.path === state.openedWork))
+const openedFolder = computed(() => folders.value.find((folder) => folder.path === state.openedWork))
+// A page whose work was deleted, or is not in the newest scan, gives way to the list.
+watch([openedTask, openedFolder], ([task, folder]) => { if (state.work && !task && !folder) state.openedWork = null })
 
 const title = computed(() => {
   if (!state.work) return tr('Work', 'Pekerjaan')
-  if (!openWork.value.length) return tr('No open work', 'Tidak ada pekerjaan terbuka')
+  if (!openWork.value.length) return folders.value.length ? tr('What you worked on lately', 'Yang baru kamu kerjakan') : tr('No open work', 'Tidak ada pekerjaan terbuka')
   const projects = new Set(openWork.value.map((item) => item.repo)).size
   return counted(openWork.value.length, 'open task', 'pekerjaan terbuka') + tr(' in ', ' di ') + counted(projects, 'project', 'proyek')
 })
-type Filter = 'all' | Category
+const about = computed(() => state.work && !openWork.value.length ? tr('Folders and files you changed in the last 30 days.', 'Folder dan file yang kamu ubah dalam 30 hari terakhir.')
+  : tr('Each task is a copy of a project (a git worktree) opened for one job.', 'Tiap pekerjaan adalah salinan proyek yang dibuka untuk satu tugas.'))
+type Filter = 'all' | 'folders' | 'pulls' | Category
 const filter = ref<Filter>('all')
 const of = (category: Category) => openWork.value.filter((item) => item.category === category)
 const cards = computed(() => [
-  { id: 'all' as Filter, icon: Layers, title: tr('All', 'Semua'), note: tr('every open task', 'semua yang terbuka'), count: openWork.value.length },
+  { id: 'all' as Filter, icon: Layers, title: tr('All', 'Semua'), note: tr('tasks and folders', 'pekerjaan dan folder'), count: openWork.value.length + folders.value.length },
   { id: 'active' as Filter, icon: Pencil, title: tr('In progress', 'Dikerjakan'), note: tr('still open', 'masih terbuka'), count: of('active').length },
-  { id: 'needsCheck' as Filter, icon: Lock, title: tr('Needs a look', 'Perlu dicek'), note: tr('check before deleting', 'cek sebelum dihapus'), count: of('needsCheck').length },
+  { id: 'needsCheck' as Filter, icon: Lock, title: tr('Needs a look', 'Perlu dicek'), note: tr('check these first', 'cek sebelum dihapus'), count: of('needsCheck').length },
   { id: 'done' as Filter, icon: Check, title: tr('Finished', 'Selesai'), note: tr('safe to delete', 'aman dihapus'), count: of('done').length },
-].map(({ count, ...card }) => ({ ...card, value: String(count), isEnabled: count > 0 })))
+  { id: 'folders' as Filter, icon: Folder, title: tr('Folders', 'Folder'), note: tr('without git', 'tanpa git'), count: folders.value.length },
+  ...(pulls.isOn ? [{ id: 'pulls' as Filter, icon: GitPullRequest, title: tr('Pull requests', 'Pull request'), note: tr('from GitHub', 'dari GitHub'), count: pulls.own?.length ?? null }] : []),
+].map(({ count, ...card }) => ({ ...card, value: count === null ? undefined : String(count), isEnabled: count !== 0 })))
 watch(cards, (now) => { if (!now.find((card) => card.id === filter.value)?.isEnabled) filter.value = 'all' })
 const lists = computed(() => (['active', 'needsCheck', 'done'] as Category[])
   .filter((category) => filter.value === 'all' || filter.value === category)
@@ -36,47 +58,70 @@ const lists = computed(() => (['active', 'needsCheck', 'done'] as Category[])
 
 /** What is ticked here, biggest first and fading out. */
 const panel = computed(() => {
-  const picked = planItems.value.filter((item) => item.work).sort((a, b) => b.bytes - a.bytes)
-  const unfinished = picked.filter((item) => item.isOpenTask).length
+  const picked = planItems.value.filter((item) => item.work || item.folder).sort((a, b) => b.bytes - a.bytes)
+  const unfinished = picked.filter((item) => item.work && item.isOpenTask).length
+  const loose = picked.filter((item) => item.folder).length
+  const finished = picked.length - unfinished - loose
   const parts = picked.slice(0, 5).map((item, index) => ({ name: item.name, bytes: item.bytes, color: color(item.isOpenTask ? 'blue' : 'green', Math.max(1 - index * 0.22, 0.25)) }))
   const rest = total(picked.slice(5))
   if (rest) parts.push({ name: tr('Others', 'Lainnya'), bytes: rest, color: color('faint') })
-  const said = [...(unfinished ? [`${unfinished} ${tr('not finished', 'belum selesai')}`] : []), ...(picked.length > unfinished ? [`${picked.length - unfinished} ${tr('finished', 'sudah selesai')}`] : [])]
+  const said = [...(unfinished ? [`${unfinished} ${tr('not finished', 'belum selesai')}`] : []), ...(finished ? [`${finished} ${tr('finished', 'sudah selesai')}`] : []), ...(loose ? [counted(loose, 'folder', 'folder')] : [])]
   return {
     headline: gigabytes(total(picked)),
-    caption: said.join(tr(' and ', ' dan ')) || tr('Nothing ticked yet', 'Belum ada yang dicentang'),
+    caption: (said.length > 2 ? `${said[0]}, ${said.slice(1).join(tr(' and ', ' dan '))}` : said.join(tr(' and ', ' dan '))) || tr('Nothing ticked yet', 'Belum ada yang dicentang'),
     bar: parts.length ? parts.map(({ bytes, color }) => ({ share: bytes, color })) : [{ share: 1, color: color('track') }],
     lines: parts.map(({ name, bytes, color }) => ({ name, color, value: gigabytes(bytes) })),
     note: unfinished ? tr('Branches of unfinished work are kept. You choose next: the Recycle Bin, or delete for good.', 'Branch pekerjaan yang belum selesai tetap disimpan. Nanti kamu pilih: ke Recycle Bin atau hapus permanen.')
+      : loose ? tr('You choose next: the Recycle Bin, or delete for good.', 'Nanti kamu pilih: ke Recycle Bin atau hapus permanen.')
       : tr('Only copies of merged work start ticked.', 'Yang tercentang otomatis hanya salinan yang sudah digabung.'),
   }
 })
 
-/** The plan below removes what is ticked, after asking. */
-const planned = (item: WorkItem) => [...cleanItems.value, ...openTaskItems.value].find((row) => row.path === item.worktree.path && row.work)
-const blocker = (item: WorkItem) => item.category === 'done' ? null : removalBlocker(item)
+const sizeOf = (item: WorkItem) => {
+  const found = state.cleanable?.worktrees.find(({ path }) => path === item.worktree.path)
+  return found ? gigabytes(found.bytes) : ''
+}
+const blocker = (item: WorkItem) => (item.category === 'done' ? null : removalBlocker(item))
+const isEmpty = computed(() => !openWork.value.length && !folders.value.length)
+const showsPulls = computed(() => filter.value === 'all' || filter.value === 'pulls')
+const showsFolders = computed(() => filter.value === 'all' || filter.value === 'folders')
 </script>
 
 <template>
-  <ScreenHeader :title="title" :subtitle="tr('Each task is a copy of a project (a git worktree) opened for one job.', 'Tiap pekerjaan adalah salinan proyek yang dibuka untuk satu tugas.')">
-    <ScanButton :is-busy="state.scanStep !== null" @scan="rescan" />
-  </ScreenHeader>
-  <p v-if="state.scanFailed" class="text-amber">{{ tr('The scan did not finish. Try again.', 'Pemindaian tidak selesai. Coba lagi.') }}</p>
-  <p v-else-if="!state.work" class="text-dim">{{ tr('Looking for your projects…', 'Mencari pekerjaan kamu…') }}</p>
-  <template v-if="openWork.length">
-    <ToolCards v-model="filter" :cards="cards" class="mb-6" />
-    <SplitView>
-      <section v-for="list in lists" :key="list.category" class="mb-8">
-        <GroupHeader :title="list.title()" :remark="list.category === 'done' ? tr('ticked ones are in the plan', 'yang dicentang masuk rencana') : counted(list.items.length, 'task', 'pekerjaan')" />
-        <component :is="planned(item) ? 'label' : 'div'" v-for="item in list.items" :key="item.worktree.path" :title="item.worktree.path" class="flex items-center gap-3.5 border-b border-line py-3">
-          <input type="checkbox" class="size-[18px] shrink-0 accent-brand" :disabled="!planned(item) || state.isRunningPlan" :title="blocker(item) ?? undefined" :aria-label="displayName(item)" :checked="!!planned(item) && isPlanned(planned(item)!)" @change="toggle(planned(item)!)" />
-          <span class="grid size-8 shrink-0 place-items-center rounded-lg" :class="list.tint"><component :is="list.icon" :size="15" :stroke-width="2.25" /></span>
-          <div class="min-w-0 flex-1"><p class="truncate text-[15px] font-medium">{{ displayName(item) }}</p><p class="truncate text-[12.5px] text-dim">{{ subtitle(item) }}</p></div>
-          <p class="w-[200px] shrink-0 text-[13px] text-dim">{{ reason(item) }}</p>
-          <p class="w-16 shrink-0 text-right text-[15px] font-medium">{{ planned(item) ? gigabytes(planned(item)!.bytes) : '' }}</p>
-        </component>
-      </section>
-      <template #panel><SidePanel :title="tr('What you picked', 'Yang kamu pilih')" v-bind="panel" /></template>
-    </SplitView>
+  <WorkDetail v-if="openedTask" :item="openedTask" />
+  <FolderDetail v-else-if="openedFolder" :folder="openedFolder" />
+  <template v-else>
+    <ScreenHeader :title="title" :subtitle="about">
+      <button v-if="state.work?.hasGithub || pulls.isOn" type="button" :aria-pressed="pulls.isOn" :disabled="pulls.isLoading || state.isRunningPlan" class="flex h-8 items-center gap-1.5 rounded-lg border px-3 text-[13px] font-medium disabled:opacity-45"
+        :class="pulls.isOn ? 'border-transparent bg-brand/12 text-brand' : 'border-line hover:bg-rail'"
+        :title="pulls.isOn ? tr('Pull requests are shown. Click to turn off.', 'Status pull request ditampilkan. Klik untuk mematikan.') : tr('Show pull requests from GitHub. This uses the internet.', 'Tampilkan status pull request dari GitHub. Ini memakai internet.')" @click="setPulls(!pulls.isOn)">
+        <component :is="pulls.isLoading ? LoaderCircle : GitPullRequest" :size="14" :class="{ 'animate-spin': pulls.isLoading }" />{{ tr('Pull requests', 'Pull request') }}
+      </button>
+      <ScanButton :is-busy="state.scanStep !== null" @scan="rescan" />
+    </ScreenHeader>
+    <p v-if="state.scanFailed" class="mb-6 text-amber">{{ tr('The scan did not finish. Try again.', 'Pemindaian tidak selesai. Coba lagi.') }}</p>
+    <p v-else-if="!state.work" class="text-dim">{{ tr('Looking for your projects…', 'Mencari pekerjaan kamu…') }}</p>
+    <template v-if="state.work && isEmpty">
+      <PullNotice />
+      <PullList />
+      <p class="max-w-[520px] text-dim">{{ tr('Nothing changed in Desktop, Documents or Downloads in the last 30 days, and no git project has an open worktree.', 'Tidak ada yang berubah di Desktop, Documents, atau Downloads dalam 30 hari terakhir, dan tidak ada proyek git yang punya worktree terbuka.') }}</p>
+    </template>
+    <template v-else-if="state.work">
+      <ToolCards v-model="filter" :cards="cards" class="mb-6" />
+      <SplitView>
+        <template v-if="showsPulls"><PullNotice /><PullList /></template>
+        <section v-for="list in lists" :key="list.category" class="mb-8">
+          <GroupHeader :title="list.title()" :remark="list.category === 'done' ? tr('ticked ones are in the plan', 'yang dicentang masuk rencana') : counted(list.items.length, 'task', 'pekerjaan')" />
+          <WorkRow v-for="item in list.items" :key="item.worktree.path" :icon="list.icon" :tint="list.tint" :title="displayName(item)" :subtitle="subtitle(item)" :reason="reason(item)" :size="sizeOf(item)" :hint="item.worktree.path" @open="openWorkPage(item.worktree.path)">
+            <template #tick><PlanTick :item="planItemOf(item)" :name="displayName(item)" :blocker="blocker(item)" /></template>
+          </WorkRow>
+        </section>
+        <template v-if="showsFolders">
+          <FolderRows :title="tr('Folders you worked in', 'Folder yang kamu kerjakan')" :remark="tr('changed in the last 30 days', 'berubah dalam 30 hari terakhir')" :folders="openFolders" />
+          <FolderRows :title="tr('Finished', 'Selesai')" :remark="tr('marked by you', 'kamu tandai sendiri')" :folders="finishedFolders" />
+        </template>
+        <template #panel><SidePanel :title="tr('What you picked', 'Yang kamu pilih')" v-bind="panel" /></template>
+      </SplitView>
+    </template>
   </template>
 </template>

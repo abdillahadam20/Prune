@@ -30,8 +30,8 @@ const showsPlan = computed(() => state.section === 'overview' ? state.isRunningP
   <WelcomeScreen v-if="!state.hasStarted" />
   <div v-else class="flex h-full flex-col">
     <TopBar />
-    <!-- Keyed, so every screen starts at its top. -->
-    <main :key="state.section" class="min-h-0 flex-1" :class="state.section === 'git' ? 'flex overflow-hidden' : 'overflow-y-auto px-8 pt-[26px] pb-8 wide:px-12'">
+    <!-- Keyed, so every screen and every page on it starts at its top. -->
+    <main :key="`${state.section} ${state.openedWork ?? ''}`" class="min-h-0 flex-1" :class="state.section === 'git' ? 'flex overflow-hidden' : 'overflow-y-auto px-8 pt-[26px] pb-8 wide:px-12'">
       <OverviewScreen v-if="state.section === 'overview'" />
       <WorkScreen v-else-if="state.section === 'work'" />
       <GitScreen v-else-if="state.section === 'git'" />

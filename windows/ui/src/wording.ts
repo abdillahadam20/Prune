@@ -2,6 +2,7 @@ import { Check, GitBranch, GitGraph, Grid2x2, House, Lock, MemoryStick, PackageX
 import type { Component } from 'vue'
 import type { Category, Outcome, Reason, WorkItem } from './api'
 import { ago, counted, tr } from './language'
+import { pullSummary } from './pulls'
 import type { Section } from './state'
 
 export const sections: Record<Section, { title: () => string; icon: Component }> = {
@@ -31,6 +32,10 @@ export const groups: Record<Category, { title: () => string; icon: typeof Check;
   needsCheck: { title: () => tr('Needs a look', 'Perlu dicek dulu'), icon: Lock, tint: 'text-amber bg-amber/12' },
 }
 
+/** Merged on GitHub in a way git cannot see, such as a squash. The last commit here must be the one GitHub merged. */
+export const isMergedOnGitHub = ({ state, worktree, pullRequest }: WorkItem) =>
+  state.kind === 'unmerged' && !!pullRequest?.isInMain && pullRequest.head !== '' && pullRequest.head === worktree.head
+
 /** Null when the user may pick it by hand. */
 export function removalBlocker(item: WorkItem): string | null {
   if (item.runningProgram) return tr(`Close ${item.runningProgram} first`, `Tutup dulu ${item.runningProgram}`)
@@ -44,6 +49,12 @@ export function reason(item: WorkItem): string {
     : files > 0 ? counted(files, 'uncommitted file', 'file belum disimpan') : null
   const isStale = item.category === 'needsCheck'
   if (item.runningProgram) return tr('In use by ', 'Sedang dipakai ') + item.runningProgram
+  if (item.pullRequest && isMergedOnGitHub(item)) {
+    const merged = `PR #${item.pullRequest.number}${tr(' merged', ' sudah digabung')}`
+    if (unsaved) return `${merged}, ${unsaved}`
+    if (item.localOnlyFiles?.length !== 0) return merged + tr(', local files not copied', ', file lokal belum disalin')
+    return item.worktree.isLocked ? merged + tr(', but locked', ', tapi dikunci') : merged
+  }
   switch (item.state.kind) {
     case 'missing': return tr('The folder is gone', 'Foldernya sudah tidak ada')
     case 'main': return unsaved ?? tr('Everything is committed', 'Semua sudah di-commit')
@@ -60,6 +71,7 @@ export function reason(item: WorkItem): string {
     case 'unmerged':
       if (isStale) return tr('Not merged, untouched for long', 'Belum digabung, lama tidak disentuh')
       if (unsaved) return unsaved
+      if (item.pullRequest) return pullSummary(item.pullRequest, item.worktree.head)
       return item.state.ahead === null ? tr('Not merged', 'Belum digabung') : counted(item.state.ahead, 'change', 'perubahan') + tr(' not merged', ' belum digabung')
   }
 }

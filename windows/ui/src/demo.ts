@@ -1,6 +1,6 @@
 import type {
   Category, Cleanable, CommitDetails, CommitFile, DiffLine, DiskContents, DiskFolder, DiskPart, BranchLine, GitBranch, GitCommit, GitCopy,
-  GitHistory, GitOutcome, GitRef, GraphRow, InstalledApp, OpenApp, Ran, Reading, State, Work, WorkItem,
+  FolderWork, GitHistory, GitOutcome, GitRef, GraphRow, InstalledApp, OpenApp, OwnPullRequest, PullProblem, PullRequest, Pulls, Ran, Reading, State, Work, WorkDetails, WorkItem,
 } from './api'
 
 const GB = 1_000_000_000
@@ -30,8 +30,20 @@ const usage: Reading = {
   health: { value: 84, level: 'healthy', problems: ['disk'] },
 }
 
+const ago = (hours: number) => Date.now() / 1000 - hours * 3600
+const folder = (path: string, bytes: number, files: [string, number][], isLoose = false): FolderWork => {
+  const changed = files.map(([path, hours]) => ({ path, changedAt: ago(hours) }))
+  return { path: `C:\\Users\\dina\\${path}`, isLoose, bytes: bytes * GB, files: changed, latest: changed[0]! }
+}
+
 const work: Work = {
-  folders: [], hasGithub: true,
+  folders: [
+    folder('Documents\\Campaign photos', 2.7, [['selection\\poster-final.psd', 5], ['selection\\poster-draft.psd', 29], ['raw\\DSC_0412.jpg', 77]]),
+    folder('Documents\\Thesis', 0.24, [['chapter-3.docx', 22], ['sources.xlsx', 50]]),
+    folder('Desktop', 0.41, [['budget 2027.xlsx', 9], ['screen recording.mp4', 31]], true),
+    folder('Downloads\\old-website', 0.9, [['index.html', 24 * 19]]),
+  ],
+  hasGithub: true,
   repos: ['C:\\Users\\dina\\Code\\web-shop', 'C:\\Users\\dina\\Code\\travel-blog'],
   items: [
     task('web-shop', 'feat/one-page-checkout', 2, 'active', { kind: 'unmerged', ahead: 3 }, { uncommittedFiles: 2 }),
@@ -41,6 +53,32 @@ const work: Work = {
     task('travel-blog', 'feat/photo-gallery', 190, 'done', { kind: 'merged', into: 'main' }),
     task('web-shop', 'feat/coupon-codes', 125, 'needsCheck', { kind: 'merged', into: 'main' }, { localOnlyFiles: ['.env'] }),
   ],
+}
+
+const github = (repo: string, number: number) => `https://github.com/dina/${repo}/pull/${number}`
+const pull = (repo: string, number: number, more: Partial<PullRequest>): PullRequest => ({ number, url: github(repo, number), state: 'open', isApproved: false, changesRequested: false, hasFailedChecks: false, head: 'a1b2c3d', base: 'main', isInMain: false, ...more })
+const pullOf: Record<string, PullRequest> = {
+  'feat/one-page-checkout': pull('web-shop', 48, {}), 'feat/dark-mode': pull('travel-blog', 17, { isApproved: true }), 'fix/invoice-total': pull('web-shop', 45, { state: 'merged', isInMain: true }),
+}
+const own = (project: string, number: number, title: string, hours: number, stage: OwnPullRequest['stage'], trouble: OwnPullRequest['trouble'] = null): OwnPullRequest => ({ number, title, project, url: github(project, number), date: ago(hours), stage, trouble })
+const ownPulls = [
+  own('web-shop', 44, 'Fix rounding in the cart', 30, 'needsYou', 'failedChecks'), own('travel-blog', 17, 'Add a dark mode', 20, 'ready'), own('web-shop', 48, 'Checkout on one page', 2, 'waiting'),
+  own('travel-blog', 18, 'Try a new map', 52, 'draft'), own('web-shop', 45, 'Correct the invoice total', 140, 'merged'), own('travel-blog', 15, 'Photo gallery', 160, 'merged'),
+]
+/** `?pulls=notInstalled`, `notSignedIn` or `unreadable` shows what goes wrong. */
+const pullTrouble = new URLSearchParams(location.search).get('pulls')
+const pullsWith = (isOn: boolean) => (): Pulls => {
+  const problem: PullProblem | null = !isOn || !pullTrouble ? null : pullTrouble === 'unreadable' ? { kind: 'unreadable', names: ['web-shop'] } : { kind: pullTrouble as 'notInstalled' | 'notSignedIn' }
+  return { tasks: work.items.map((item) => ({ path: item.worktree.path, category: item.category, pullRequest: isOn && !problem ? pullOf[item.worktree.branch ?? ''] ?? null : null })), own: isOn && !problem ? ownPulls : null, problem }
+}
+const workDetails = ({ path }: { path: string }): WorkDetails => {
+  const item = work.items.find((item) => item.worktree.path === path)
+  if (!item) throw new Error('that task was not in the last scan')
+  const files: WorkDetails['files'] = [{ path: 'src/checkout/Summary.vue', kind: 'changed' }, { path: 'src/checkout/address.ts', kind: 'added' }]
+  return {
+    commits: item.state.kind === 'unmerged' ? ['Show the total while typing', 'Put address and payment on one page', 'Start the new checkout'].slice(0, item.state.ahead ?? 0).map((subject, index) => ({ hash: `a1b2c3${index}`, date: ago(2 + index * 9), subject })) : [],
+    files: item.uncommittedFiles ? files : [], programs: item.uncommittedFiles ? ['node'] : [], createdAt: ago(24 * 9),
+  }
 }
 
 const local = 'C:\\Users\\dina\\AppData\\Local'
@@ -379,6 +417,7 @@ const slowly = (answer: unknown) => () => new Promise((done) => setTimeout(() =>
 
 export const answers: Record<string, unknown> = {
   read_usage: readUsage, scan_work: slowly(work), scan_clean: slowly(clean), run_plan: run,
+  work_details: workDetails, load_pull_requests: pullsWith(true), forget_pull_requests: pullsWith(false), open_pull_request: null, open_work: null,
   read_disk_map: slowly(map), read_disk_contents: diskContents,
   git_lines: gitLines, git_history: gitHistory, git_open_commit: null, git_commit: gitCommit, git_commit_diff: gitCommitDiff,
   git_commit_files: gitDone((copy, { files }) => { copy.files = copy.files.filter((file) => !files.includes(file.path)); copy.ahead++ }),
