@@ -116,11 +116,11 @@ private struct ScoreRow: View {
     private var summary: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(headline).font(.system(size: layout.titleSize, weight: .bold)).foregroundStyle(Theme.ink)
-                .lineLimit(1).minimumScaleFactor(0.8)
+                .lineLimit(2).fixedSize(horizontal: false, vertical: true)
             Text(explanation).font(.system(size: 15)).lineSpacing(4).foregroundStyle(Theme.dim)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .frame(maxWidth: 340, alignment: .leading)
+        .frame(maxWidth: 480, alignment: .leading)
     }
 
     private var meters: some View {
