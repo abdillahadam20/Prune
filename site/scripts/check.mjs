@@ -206,7 +206,7 @@ for (const key of en) if (!id.includes(key)) fail('i18n/locales/id.json', `has n
 for (const key of id) if (!en.includes(key)) fail('i18n/locales/en.json', `has no key ${key}`)
 
 const named = (lang, part) => readdirSync(join(content, lang, part)).filter(one => one.endsWith('.md')).sort()
-for (const part of ['guide', 'blog']) {
+for (const part of ['', 'guide', 'blog']) {
   const enPages = named('en', part)
   const idPages = named('id', part)
   for (const name of enPages) if (!idPages.includes(name)) fail(`content/id/${part}`, `has no ${name}`)

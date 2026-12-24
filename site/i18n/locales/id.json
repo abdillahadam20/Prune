@@ -236,11 +236,20 @@
     "back": "Kembali ke awal"
   },
   "footer": {
-    "license": "Prune dirilis dengan lisensi MIT.",
-    "guide": "Panduan",
+    "license": "Lisensi MIT",
     "source": "Kode sumber",
     "feedback": "Kirim masukan",
-    "analytics": "Statistik pengunjung"
+    "analytics": "Statistik pengunjung",
+    "releases": "Yang baru",
+    "project": "Proyek",
+    "contribute": "Ikut membantu",
+    "legal": "Legal",
+    "privacy": "Privasi",
+    "terms": "Ketentuan",
+    "madeBy": "Dibuat oleh",
+    "label": "Lainnya tentang Prune",
+    "updated": "Terakhir diubah",
+    "note": "Gratis dan open source, untuk macOS 14 atau lebih baru. Prune tidak berafiliasi dengan Apple."
   },
   "analytics": {
     "title": "Boleh pakai cookie?",

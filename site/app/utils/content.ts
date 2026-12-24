@@ -33,3 +33,10 @@ export function postPage(lang: string, path: string) {
     ? queryCollection('blog_id').path(path).first()
     : queryCollection('blog_en').path(path).first()
 }
+
+/** Privacy or Terms, by its address without the language prefix. */
+export function legalPage(lang: string, path: string) {
+  return lang === 'id'
+    ? queryCollection('legal_id').path(path).first()
+    : queryCollection('legal_en').path(path).first()
+}

@@ -17,6 +17,7 @@ those files. Without JavaScript everything can still be read.
 | Landing page | `app/pages/index.vue`, with one component per section in `app/components` |
 | Guide | `content/en/guide` and `content/id/guide` |
 | Blog | `content/en/blog` and `content/id/blog` |
+| Privacy and terms | `content/en` and `content/id`, `privacy.md` and `terms.md` |
 | Feedback page | `app/pages/feedback.vue` |
 | Interface texts | `i18n/locales` |
 | Colours and type | `app/assets/css/tailwind.css` |

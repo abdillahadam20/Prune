@@ -236,11 +236,20 @@
     "back": "Back to the start"
   },
   "footer": {
-    "license": "Prune is released under the MIT license.",
-    "guide": "Guide",
+    "license": "MIT license",
     "source": "Source code",
     "feedback": "Send feedback",
-    "analytics": "Visitor statistics"
+    "analytics": "Visitor statistics",
+    "releases": "What's new",
+    "project": "Project",
+    "contribute": "Help out",
+    "legal": "Legal",
+    "privacy": "Privacy",
+    "terms": "Terms",
+    "madeBy": "Made by",
+    "label": "More about Prune",
+    "updated": "Last changed on",
+    "note": "Free and open source, for macOS 14 or later. Prune is not affiliated with Apple."
   },
   "analytics": {
     "title": "May we use cookies?",
