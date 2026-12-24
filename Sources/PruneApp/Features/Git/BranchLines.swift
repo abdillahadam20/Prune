@@ -73,14 +73,15 @@ struct BranchLines: View {
             HStack(spacing: 10) {
                 Circle().fill(color).frame(width: 10, height: 10).frame(width: 14)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(line.id).font(.system(size: 13.5, weight: .semibold)).foregroundStyle(Theme.ink).truncationMode(.middle)
+                    Text(line.id).font(.system(size: 13.5, weight: .semibold)).foregroundStyle(Theme.ink)
+                        .lineLimit(2).truncationMode(.middle).multilineTextAlignment(.leading)
                     Text(remark(line)).font(.system(size: 12)).foregroundStyle(Theme.dim)
                 }
                 Spacer(minLength: 6)
                 if line.ahead > 0, !line.isMain { Text("\(line.ahead)").font(.system(size: 12.5, weight: .semibold)).foregroundStyle(color).monospacedDigit() }
             }
             .lineLimit(1)
-            .padding(.horizontal, 12).frame(height: 50)
+            .padding(.horizontal, 12).padding(.vertical, 6).frame(minHeight: 50)
             .background(isChosen ? color.opacity(0.13) : .clear, in: RoundedRectangle(cornerRadius: 10))
             .contentShape(Rectangle())
         }

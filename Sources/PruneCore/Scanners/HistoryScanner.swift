@@ -125,7 +125,18 @@ public enum HistoryScanner {
         let files = (try? git(["show", "--first-parent", "--format=", "--numstat", "-z", "-M", "--no-ext-diff", "--no-textconv", hash, "--"], in: repo)) ?? ""
         return CommitDetails(hash: parts[0], author: parts[3], date: Date(timeIntervalSince1970: seconds), subject: parts[4],
                              body: parts[5].trimmed, isMerge: parts[1].contains(" "), files: parse(numstat: files),
-                             page: page(of: hash, in: repo))
+                             page: page(of: hash, in: repo), branches: branches(with: parts[0], in: repo))
+    }
+
+    static func branches(with hash: String, in repo: URL) -> [String] {
+        let list = (try? git(["for-each-ref", "--contains", hash, "--format=%(refname)", "refs/heads", "refs/remotes"], in: repo)) ?? ""
+        var names: [String] = []
+        for ref in list.split(separator: "\n").compactMap({ Self.ref(String($0)) }) {
+            let name = ref.kind == .remote ? ref.name.split(separator: "/", maxSplits: 1).last.map(String.init) ?? ref.name : ref.name
+            if !names.contains(name) { names.append(name) }
+        }
+        let mains = WorktreeInspector.baseRefs(ofRepo: repo).map { $0.hasPrefix("origin/") ? String($0.dropFirst(7)) : $0 }
+        return names.first(where: mains.contains).map { [$0] } ?? names
     }
 
     /// "added TAB removed TAB path", or for a rename an empty path followed by the old and the new one.

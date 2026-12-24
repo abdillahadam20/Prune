@@ -94,6 +94,11 @@ import Testing
     #expect(side.own.map(\.subject) == ["Merge main", "two", "one"])
     #expect(side.own.map(\.fileCount) == [nil, 2, 1])
     #expect(side.start?.subject == "later")
+    // A branch made from this one has its commits too, and what main has is on main.
+    try box.git(["branch", "next"], in: "app")
+    #expect(HistoryScanner.details(of: side.own[2].hash, in: repo)?.branches == ["feat/side", "next"])
+    #expect(HistoryScanner.details(of: try #require(side.start).hash, in: repo)?.branches == ["main"])
+    try box.git(["branch", "-D", "next"], in: "app")
     // The main line keeps a merge as one entry.
     let mainLine = try #require(lines["main"])
     let main = try #require(HistoryScanner.commits(of: mainLine, in: repo, limit: 10))

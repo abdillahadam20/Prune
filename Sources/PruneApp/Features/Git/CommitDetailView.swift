@@ -6,6 +6,9 @@ import SwiftUI
 struct CommitDetailView: View {
     let repo: URL
     let hash: String
+    /// The project's branches, for the colour each has in the history.
+    let lines: [BranchLine]
+    @Environment(AppState.self) private var state
     @State private var details: CommitDetails?
     @State private var isUnreadable = false
     @State private var opened: String?
@@ -44,6 +47,7 @@ struct CommitDetailView: View {
                     .font(.system(size: 13)).foregroundStyle(Theme.dim)
             }
             .padding(.top, 12)
+            branches(details).padding(.top, 12)
             if !details.body.isEmpty {
                 Text(details.body).font(.system(size: 14)).lineSpacing(3).foregroundStyle(Theme.ink).padding(.top, 16)
             }
@@ -65,6 +69,30 @@ struct CommitDetailView: View {
             .padding(.top, 18)
         }
         .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// The branch the commit is on: the one being looked at first, then the one you are on.
+    @ViewBuilder private func branches(_ details: CommitDetails) -> some View {
+        let looked: String? = if case .branch(let name) = state.git.scope { name } else { nil }
+        let wanted = [looked, state.git.copy?.branch].compactMap { $0 }.first(where: details.branches.contains)
+        if let name = wanted ?? details.branches.first {
+            let color = lines.first { $0.id == name }.map(state.color) ?? Theme.dim
+            let others = details.branches.filter { $0 != name }
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Image(systemName: "arrow.triangle.branch").font(.system(size: 11, weight: .semibold))
+                    Text(name).font(.system(size: 13, weight: .semibold))
+                }
+                .foregroundStyle(color)
+                .padding(.horizontal, 10).padding(.vertical, 5)
+                .background(color.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+                .accessibilityElement(children: .ignore).accessibilityLabel("Branch: " + name)
+                if !others.isEmpty {
+                    Text(others.count == 1 ? tr("Also on ", "Juga ada di ") + others[0] : tr("Also on \(others.count) other branches", "Juga ada di \(others.count) branch lain"))
+                        .font(.system(size: 12)).foregroundStyle(Theme.dim).help(others.joined(separator: "\n"))
+                }
+            }
+        }
     }
 
     /// How much was added and removed, as numbers and as a bar.

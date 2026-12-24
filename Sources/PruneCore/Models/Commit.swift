@@ -42,6 +42,8 @@ public struct CommitDetails: Equatable, Sendable {
     public var files: [File]
     /// Its page on GitHub or GitLab. Nil when it was never pushed.
     public var page: URL?
+    /// The branches it is on. Only the main one when that has it, because then nearly every branch does.
+    public var branches: [String] = []
 }
 
 public struct DiffLine: Equatable, Sendable {

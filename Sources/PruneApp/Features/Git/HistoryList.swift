@@ -121,7 +121,7 @@ struct HistoryView: View {
     private var detail: some View {
         Group {
             if let repo = git.repo, let commit = git.commit {
-                CommitDetailView(repo: repo, hash: commit).id(commit)
+                CommitDetailView(repo: repo, hash: commit, lines: lines ?? []).id(commit)
             } else {
                 Text(tr("Click a commit to see what changed.", "Klik satu commit untuk melihat apa yang berubah."))
                     .font(.system(size: 14)).foregroundStyle(Theme.dim)

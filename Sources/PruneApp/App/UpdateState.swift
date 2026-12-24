@@ -28,11 +28,14 @@ final class UpdateState {
     /// Only makes the button appear. No dialog, and no word about a check that failed.
     func watch() async {
         while !Task.isCancelled {
-            if checksDaily, let version, step == .idle || step == .newest,
-               let update = try? await AppUpdater.check(current: version), step == .idle || step == .newest {
-                step = .found(update)
+            var hasFailed = false
+            if checksDaily, let version, step == .idle || step == .newest {
+                do {
+                    if let update = try await AppUpdater.check(current: version), step == .idle || step == .newest { step = .found(update) }
+                } catch { hasFailed = true }
             }
-            try? await Task.sleep(for: .seconds(24 * 60 * 60))
+            // A Mac that was offline for a moment should not wait a whole day.
+            try? await Task.sleep(for: .seconds(hasFailed ? 15 * 60 : 24 * 60 * 60))
         }
     }
 
