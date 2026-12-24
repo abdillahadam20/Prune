@@ -5,18 +5,20 @@
 <p align="center">
   <a href="https://github.com/abdillahadam20/Prune/releases/latest"><img src="https://img.shields.io/github/v/release/abdillahadam20/Prune?style=for-the-badge&label=release&color=267A4C" alt="Latest release"></a>
   <img src="https://img.shields.io/badge/macOS-14%2B-2F6FDE?style=for-the-badge&logo=apple&logoColor=white" alt="macOS 14 or later">
+  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-2F6FDE?style=for-the-badge" alt="Windows 10 or 11">
   <img src="https://img.shields.io/badge/Swift-6-B9770E?style=for-the-badge&logo=swift&logoColor=white" alt="Swift 6">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-7A5AD6?style=for-the-badge" alt="MIT license"></a>
 </p>
 
 <p align="center">
   <a href="https://getprune.web.id"><b>Website</b></a> &nbsp;&nbsp;
-  <a href="https://github.com/abdillahadam20/Prune/releases/latest/download/Prune.dmg"><b>Download</b></a> &nbsp;&nbsp;
+  <a href="https://github.com/abdillahadam20/Prune/releases/latest/download/Prune.dmg"><b>Mac</b></a> &nbsp;&nbsp;
+  <a href="https://github.com/abdillahadam20/Prune/releases/latest/download/Prune-Setup.exe"><b>Windows</b></a> &nbsp;&nbsp;
   <a href="https://getprune.web.id/guide"><b>Guide</b></a> &nbsp;&nbsp;
   <a href="https://getprune.web.id/feedback"><b>Feedback</b></a>
 </p>
 
-Prune finds what fills up your Mac: caches that rebuild themselves, apps you never open, apps sitting idle in memory, and the git worktrees your AI coding agents left behind. You see the list first, and nothing goes until you confirm.
+Prune finds what fills up your Mac or Windows PC: caches that rebuild themselves, apps you never open, apps sitting idle in memory, and the git worktrees your AI coding agents left behind. You see the list first, and nothing goes until you confirm.
 
 <p align="center">
   <img src="design/readme/overview.webp" width="880" alt="Prune's Home screen: a health score, and cards for Clean, Disk, Optimize and Uninstall">
@@ -26,6 +28,8 @@ Prune finds what fills up your Mac: caches that rebuild themselves, apps you nev
 
 ## Install
 
+### Mac
+
 Download [Prune.dmg](https://github.com/abdillahadam20/Prune/releases/latest/download/Prune.dmg) and drag Prune to Applications, or use Homebrew:
 
 ```sh
@@ -33,6 +37,10 @@ brew install --cask abdillahadam20/tap/prune
 ```
 
 macOS blocks the first start, because Prune is not signed with a paid Apple developer account. Open System Settings, go to Privacy & Security and click **Open Anyway**. The [guide](https://getprune.web.id/guide/install) shows each step.
+
+### Windows
+
+Download [Prune-Setup.exe](https://github.com/abdillahadam20/Prune/releases/latest/download/Prune-Setup.exe) and open it. Windows warns about it, because Prune has no paid signature: click **More info**, then **Run anyway**. The Windows version is new and few people have tried it. The [Windows guide](https://getprune.web.id/guide/windows) lists what is different; the rest of this page describes the Mac app.
 
 ## A look inside
 
@@ -83,6 +91,8 @@ swift run PruneApp                      # open the app
 ```
 
 Drag `dist/Prune.app` to Applications to use it like any other app. A build you make yourself is not signed with a Developer ID, so macOS asks for its permissions again after each rebuild.
+
+The Windows app lives in `windows/`: a Rust core, a Tauri shell and Vue screens. [Its plan](windows/PLAN.md) explains how it is put together.
 
 ## Contributing
 
