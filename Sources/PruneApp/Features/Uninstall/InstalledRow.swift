@@ -19,7 +19,7 @@ struct InstalledRow: View {
                         Image(nsImage: NSWorkspace.shared.icon(forFile: app.url.path)).resizable().frame(width: 36, height: 36)
                         VStack(alignment: .leading, spacing: 3) {
                             Text(app.name).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.ink)
-                            Text(app.signOfUse).font(.system(size: 12.5)).foregroundStyle(Theme.dim)
+                            Text(app.signOfUse + (app.cask == nil ? "" : tr(", from Homebrew", ", dari Homebrew"))).font(.system(size: 12.5)).foregroundStyle(Theme.dim)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
@@ -69,13 +69,13 @@ private struct BlockerHint: View {
         case .running: Text(tr("still running", "masih berjalan")).font(.system(size: 13)).foregroundStyle(Theme.dim)
         case .needsPermission: Text(tr("needs permission", "butuh izin macOS")).font(.system(size: 13)).foregroundStyle(Theme.dim)
         case .homebrew(let cask):
-            let command = "brew uninstall --cask \(cask)"
+            let command = cask.command
             link(tr("Copy brew command", "Salin perintah brew"), help: command) {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(command, forType: .string)
             }
         case .systemExtension, .needsAdmin:
-            link(tr("Remove in Finder", "Hapus lewat Finder"), help: tr("Shows this app in Finder", "Menampilkan app ini di Finder")) { NSWorkspace.shared.activateFileViewerSelecting([app.url]) }
+            link(tr("Remove in Finder", "Hapus lewat Finder"), help: tr("Shows this app in Finder", "Menampilkan app ini di Finder") + (app.cask.map { tr(". Afterwards, in the Terminal: ", ". Setelah itu, di Terminal: ") + $0.command } ?? "")) { NSWorkspace.shared.activateFileViewerSelecting([app.url]) }
         }
     }
 

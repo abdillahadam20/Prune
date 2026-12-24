@@ -22,6 +22,8 @@ struct PlanItem: Identifiable, Equatable {
     var isWorktree: Bool { if case .worktree = target { true } else { false } }
     var isCache: Bool { if case .cache = target { true } else { false } }
     var isUninstall: Bool { if case .uninstall = target { true } else { false } }
+    /// Homebrew deletes the app for good, so only its files can be put back.
+    var isFromHomebrew: Bool { if case .uninstall(let app) = target { app.cask != nil } else { false } }
     var isCleanup: Bool { isWorktree || isCache }
     var isOwnWork: Bool {
         switch target {
@@ -106,6 +108,7 @@ private extension ActionOutcome.Note {
         case .branchKept: tr("branch kept", "branch disimpan")
         case .foldersKept(let count): counted(count, "folder", "folder") + tr(" skipped", " dilewati")
         case .leftoversKept(let count): counted(count, "file", "sisa file") + tr(" left behind", " tertinggal")
+        case .homebrewUnfinished(let command): tr("the app is gone, but Homebrew did not finish. In the Terminal: ", "app-nya sudah terhapus, tapi Homebrew belum selesai. Di Terminal: ") + command
         }
     }
 }
@@ -123,6 +126,7 @@ private extension ActionOutcome.Reason {
         case .stillRunning: tr("still running", "masih berjalan")
         case .gitRefused: tr("git refused to delete it", "git menolak menghapusnya")
         case .notPermitted: tr("macOS did not allow it, nothing changed", "macOS tidak mengizinkan, tidak ada yang diubah")
+        case .homebrewRefused(let command): tr("Homebrew could not do it. In the Terminal: ", "Homebrew tidak bisa melakukannya. Di Terminal: ") + command
         case .notResponding: tr("the app does not respond", "app tidak merespons")
         }
     }

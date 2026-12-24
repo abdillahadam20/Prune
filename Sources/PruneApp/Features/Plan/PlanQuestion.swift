@@ -54,9 +54,12 @@ struct PlanQuestion: View {
                     group(tr("Temporary files", "File sementara"), caches,
                           tr("Deleted for good, not to the Trash. Apps make them again when they need them.",
                              "Dihapus permanen, tidak masuk ke Trash. App membuatnya lagi saat butuh."))
-                    group("Uninstall", uninstalls,
+                    group("Uninstall", uninstalls.filter { !$0.isFromHomebrew },
                           tr("The apps, their settings and saved data move to the Trash, so you can still put them back.",
                              "App, pengaturan, dan data tersimpannya dipindah ke Trash, jadi masih bisa dikembalikan."))
+                    group(tr("Uninstall with Homebrew", "Uninstall lewat Homebrew"), uninstalls.filter(\.isFromHomebrew),
+                          tr("Homebrew deletes these apps for good; you can install them again. Their settings and saved data move to the Trash.",
+                             "Homebrew menghapus app ini permanen, tapi bisa dipasang lagi. Pengaturan dan data tersimpannya dipindah ke Trash."))
                     group(tr("Apps to quit", "App yang ditutup"), apps,
                           tr("They quit the normal way. An app may ask you to save first.",
                              "Ditutup dengan cara biasa. App bisa meminta kamu menyimpan dulu."))

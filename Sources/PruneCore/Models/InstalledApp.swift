@@ -10,8 +10,8 @@ public struct InstalledApp: Equatable, Sendable {
     /// Why Prune will not uninstall it.
     public enum Blocker: Equatable, Sendable {
         case running
-        /// Homebrew keeps its own record, so it has to do the removing.
-        case homebrew(cask: String)
+        /// Homebrew needs a password for it, or would remove more than this app.
+        case homebrew(HomebrewCask)
         /// Finder also removes the extension; moving the app alone would leave it behind.
         case systemExtension
         case needsAdmin
@@ -30,6 +30,8 @@ public struct InstalledApp: Equatable, Sendable {
     public var appBytes: Int64
     public var leftoverBytes: Int64
     public var blocker: Blocker?
+    /// Set when Homebrew installed it.
+    public var cask: HomebrewCask?
 
     public var bytes: Int64 { appBytes + leftoverBytes }
 

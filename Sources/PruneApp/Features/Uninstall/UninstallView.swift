@@ -137,6 +137,7 @@ struct UninstallView: View {
     private var panel: some View {
         let ticked = state.uninstallItems.filter(state.isPlanned)
         let total = ticked.total
+        let hasHomebrew = ticked.contains(where: \.isFromHomebrew)
         let names = ticked.map(\.name).joined(separator: ", ")
         let bar: [(share: Double, color: Color)] = ticked.enumerated().map { index, item in
             (Double(item.bytes), violet(index, of: ticked.count))
@@ -149,12 +150,12 @@ struct UninstallView: View {
             lines.append(.init(id: tr("Others", "Lainnya"), color: Theme.violet.opacity(0.2), value: ByteFormat.gigabytes(rest)))
         }
         return SidePanel(
-            title: tr("Moves to the Trash", "Pindah ke Trash"),
+            title: hasHomebrew ? tr("What you picked", "Yang kamu pilih") : tr("Moves to the Trash", "Pindah ke Trash"),
             headline: ByteFormat.gigabytes(total),
             caption: ticked.isEmpty ? tr("Nothing ticked yet", "Belum ada yang dicentang") : names,
             bar: bar,
             lines: lines,
-            note: tr("You can put them back until you empty the Trash.",
+            note: hasHomebrew ? tr("Homebrew deletes its apps for good. Everything else goes to the Trash.", "App dari Homebrew dihapus permanen. Sisanya masuk Trash.") : tr("You can put them back until you empty the Trash.",
                      "Masih bisa dikembalikan selama Trash belum dikosongkan."))
     }
 
@@ -162,7 +163,7 @@ struct UninstallView: View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             Image(systemName: "trash").font(.system(size: 13))
             VStack(alignment: .leading, spacing: 6) {
-                Text(tr("Apps and their files move to the Trash, so you can still put them back. Apps that come with macOS are not listed.", "App dan sisa filenya dipindah ke Trash, jadi masih bisa dikembalikan. App bawaan macOS tidak ditampilkan."))
+                Text(tr("Apps and their files move to the Trash, so you can still put them back. Apps from Homebrew are deleted by Homebrew, and only their files go to the Trash. Apps that come with macOS are not listed.", "App dan sisa filenya dipindah ke Trash, jadi masih bisa dikembalikan. App dari Homebrew dihapus oleh Homebrew, cuma sisa filenya yang masuk Trash. App bawaan macOS tidak ditampilkan."))
                 Text(tr("macOS does not always record when an app was opened. Without a record, Prune uses the date its data last changed.", "macOS tidak selalu mencatat kapan app dibuka. Kalau tidak ada, Prune memakai tanggal data app itu terakhir berubah."))
                 Text(tr("App data that macOS guards (the Containers folder) is left in place.", "Data app yang dijaga macOS (folder Containers) tidak ikut dipindah."))
             }

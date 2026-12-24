@@ -11,6 +11,7 @@ struct PlanBar: View {
     private var items: [PlanItem] { state.planItems }
     private var disk: [PlanItem] { items.filter { $0.isCleanup || $0.isOwnWork } }
     private var uninstalls: [PlanItem] { items.filter(\.isUninstall) }
+    private var hasHomebrew: Bool { uninstalls.contains(where: \.isFromHomebrew) }
     private var apps: [PlanItem] { items.filter(\.isApp) }
     private var hasResults: Bool { state.planResults != nil }
 
@@ -29,9 +30,9 @@ struct PlanBar: View {
         if items.isEmpty { return tr("Nothing selected yet", "Belum ada yang dipilih") }
         var extras: [String] = []
         if !apps.isEmpty, !disk.isEmpty || !uninstalls.isEmpty { extras.append("\(ByteFormat.appMemory(apps.total)) \(tr("of memory", "memori"))") }
-        if !uninstalls.isEmpty, !disk.isEmpty { extras.append("\(ByteFormat.gigabytes(uninstalls.total)) \(tr("to the Trash", "ke Trash"))") }
+        if !uninstalls.isEmpty, !disk.isEmpty { extras.append("\(ByteFormat.gigabytes(uninstalls.total)) \(hasHomebrew ? "uninstall" : tr("to the Trash", "ke Trash"))") }
         let main = !disk.isEmpty ? tr("of disk freed", "disk dibebaskan")
-            : uninstalls.isEmpty ? tr("of memory freed", "memori dibebaskan") : tr("moved to the Trash", "dipindah ke Trash")
+            : uninstalls.isEmpty ? tr("of memory freed", "memori dibebaskan") : hasHomebrew ? tr("of apps and their files", "app dan sisa filenya") : tr("moved to the Trash", "dipindah ke Trash")
         return main + (extras.isEmpty ? (uninstalls.isEmpty ? tr(", at most", ", paling banyak") : "") : ", plus " + extras.joined(separator: tr(" and ", " dan ")))
     }
 

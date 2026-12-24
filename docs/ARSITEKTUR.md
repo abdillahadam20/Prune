@@ -96,7 +96,7 @@ Kerjakan satu fitur dari bawah ke atas, dan jangan lanjut ke langkah berikutnya 
 | 4 | Ukuran folder dan file sementara, layar Bersihkan | Butuh pemindaian di latar |
 | 5 | Rencana dan aksi hapus worktree dan cache | Bagian berisiko, dikerjakan setelah semua bacaan terbukti benar |
 | 6 | Optimalkan: app menganggur | Daftar app saat login tidak bisa dibaca app lain, jadi Prune hanya membuka Pengaturan Sistem |
-| 7 | Uninstall | Paling berisiko. App dari Homebrew cask diserahkan ke `brew uninstall`, supaya catatan Homebrew tetap benar |
+| 7 | Uninstall | Paling berisiko. App dari Homebrew cask dihapus lewat `brew uninstall`, supaya catatan Homebrew tetap benar. Yang butuh password tetap lewat Terminal |
 | 8 | Jelajah disk dan layar sambutan | Prune tidak memindai apa pun sebelum pengguna memilih tempat mencarinya |
 | 9 | Bundle `.app`, `.dmg`, Homebrew | |
 
