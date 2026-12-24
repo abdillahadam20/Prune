@@ -88,6 +88,15 @@ private func uninstall(_ app: InstalledApp, _ box: Sandbox) -> ActionOutcome {
     #expect(exists(box, "Applications/Sleeper.app"))
 }
 
+@Test func aWidgetIsNotAnOpenApp() {
+    let app = URL(fileURLWithPath: "/Applications/Paint.app")
+    let isRunning = { InstalledAppScanner.isRunning("/Applications/" + $0, of: app) }
+    #expect(isRunning("Paint.app/Contents/MacOS/Paint") && isRunning("Paint.app/Contents/Resources/server"))
+    #expect(isRunning("Paint.app/Contents/PlugIns/tool"))
+    #expect(!isRunning("Paint.app/Contents/PlugIns/Widget.appex/Contents/MacOS/Widget"))
+    #expect(!isRunning("Paint.app/Contents/Extensions/Share.appex/Contents/MacOS/Share") && !isRunning("Paint.app.old/x"))
+}
+
 @Test func keepsTheFilesWhenTheAppCannotMove() throws {
     let box = try Sandbox()
     defer { box.remove() }

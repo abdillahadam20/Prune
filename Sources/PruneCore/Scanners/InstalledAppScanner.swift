@@ -112,12 +112,19 @@ public enum InstalledAppScanner {
     // MARK: Blockers
 
     private static func blocker(of app: URL, programs: [String], cask: HomebrewCask?) -> InstalledApp.Blocker? {
-        let path = app.resolvingSymlinksInPath().path + "/"
-        if programs.contains(where: { $0.hasPrefix(path) || $0.hasPrefix(app.path + "/") }) { return .running }
+        if programs.contains(where: { isRunning($0, of: app) }) { return .running }
         let own = ownBlocker(of: app)
         // Homebrew would leave the extension behind too.
         guard let cask, own != .systemExtension else { return own }
         return (own == nil || own == .needsPermission) && cask.isSimple ? own : .homebrew(cask)
+    }
+
+    /// macOS starts widgets and share buttons by itself, also for an app nobody opened, and there is no way to quit them.
+    static func isRunning(_ program: String, of app: URL) -> Bool {
+        [app.path, app.resolvingSymlinksInPath().path].contains { path in
+            program.hasPrefix(path + "/")
+                && !["PlugIns", "Extensions"].contains { program.hasPrefix("\(path)/Contents/\($0)/") && program.contains(".appex/") }
+        }
     }
 
     private static func ownBlocker(of app: URL) -> InstalledApp.Blocker? {
