@@ -8,16 +8,17 @@ App Prune tidak punya akun, tidak punya server sendiri, dan tidak melacak kamu. 
 
 ## App Prune
 
-Prune membaca folder di Mac kamu, dan hasilnya tetap di sana. Tidak ada file, nama file, atau proyek yang dikirim ke kami.
+Prune membaca folder di komputermu, dan hasilnya tetap di sana. Tidak ada file, nama file, atau proyek yang dikirim ke kami.
 
 Prune memakai internet hanya untuk ini:
 
 | Kapan | Bertanya ke siapa | Yang mereka lihat |
 | --- | --- | --- |
-| Sekali sehari, untuk mengecek versi baru. Bisa dimatikan di menu Prune. | GitHub | Alamat IP kamu |
+| Sekali sehari, untuk mengecek versi baru. Bisa dimatikan di pengaturan. | GitHub | Alamat IP kamu |
 | Waktu kamu memperbarui Prune | GitHub | Alamat IP kamu |
 | Waktu kamu push atau mengambil pembaruan di layar Git | Server yang memang dipakai proyekmu | Yang selalu dikirim git |
 | Waktu kamu menyalakan pull request | GitHub, lewat alat `gh` yang sudah kamu login | Akun GitHub kamu dan proyek yang kamu buka |
+| Waktu kamu mengirim masukan dari app | Google Forms | Tulisanmu, sistem yang kamu pakai, versi Prune, alamat IP, serta rating dan email kalau kamu isi |
 
 Prune tidak pernah melihat password GitHub kamu dan tidak menyimpan login kamu. Itu tetap diurus `gh` dan git.
 

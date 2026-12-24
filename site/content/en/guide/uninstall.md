@@ -7,13 +7,16 @@ section: Screens
 
 An app counts as rarely used when it shows no sign of use for three months. macOS does not always record when an app was opened; Prune then uses the date its data last changed.
 
-![The Uninstall screen with rarely used apps.](/img/en/uninstall.webp){width="782" height="340" loading="lazy"}
+![The Uninstall screen with rarely used apps.](/img/en/screen-uninstall.webp){width="1120" height="700" loading="lazy"}
 
-Nothing is ticked for you. Some apps cannot be ticked, and the row says what to do:
+Nothing is ticked for you. Tick the apps you want gone and run the plan, or click **Uninstall** on one row. Both ask first.
 
-| The row says | What to do |
+The row says when something is different:
+
+| The row says | What it means |
 | --- | --- |
-| still running | Quit the app first. |
+| still open | Prune first quits the app the normal way, so save your work there. If it stays open, it is not uninstalled. |
+| from Homebrew | Homebrew uninstalls it and deletes the app for good. The files it leaves behind go to the Trash. |
+| asks for your password | macOS shows its own password window. Prune never sees what you type. |
 | needs permission | Turn on Prune under App Management in Privacy & Security, then open Prune again. |
-| Copy brew command | Homebrew installed it. Paste the command into your terminal. |
-| Remove in Finder | It needs an administrator. Move it to the Trash in Finder, which asks for your password. |
+| Copy brew command | Prune cannot do this one. Paste the command into your terminal. |

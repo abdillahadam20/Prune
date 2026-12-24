@@ -7,7 +7,7 @@ section: Screens
 
 A task here is a git worktree: a second copy of a project, made so that someone, often an AI agent, can work on one thing without touching the rest.
 
-Work without git shows up too. **Folders you worked on** lists folders in Desktop, Documents and Downloads where a file changed in the last 30 days. Click one to see which files changed, or to open the latest one. Prune cannot know when that work is finished, so it never offers to delete these folders.
+Work without git shows up too. **Folders you worked on** lists folders in Desktop, Documents and Downloads where a file changed in the last 30 days. Click one to see which files changed, or to open the latest one. Prune cannot know when that work is finished, so it never ticks these folders for you.
 
 | Group | What it means |
 | --- | --- |
@@ -27,7 +27,11 @@ Done with a folder? Open it and click **Mark as finished**. It moves to its own 
 
 Click a task to see its branch, folder, size, running programs, uncommitted files and commits. From there you can open the folder in Finder or in your terminal.
 
-![A task that is merged but kept, because its .env file exists only there.](/img/en/kept.webp){width="782" height="640" loading="lazy"}
+![A task that is merged but kept, because its .env file exists only there.](/img/en/kept.webp){width="1120" height="700" loading="lazy"}
+
+## Delete work that is not finished
+
+You can tick a task or a folder yourself, also when nothing says it is finished. Prune never does that for you. After you click **Clean up now…** you choose between the Trash and deleting for good. The branch of a task stays. A task that a program is using, or that git has locked, cannot be ticked.
 
 ## When a finished task will not go
 

@@ -8,16 +8,17 @@ The Prune app has no account, no server of its own and no tracking. This website
 
 ## The app
 
-Prune reads your folders on your Mac, and what it finds stays there. No file, file name or project is sent to us.
+Prune reads your folders on your computer, and what it finds stays there. No file, file name or project is sent to us.
 
 It goes online for these things only:
 
 | When | Who it asks | What they see |
 | --- | --- | --- |
-| Once a day, to look for a new version. You can turn this off in the Prune menu. | GitHub | Your IP address |
+| Once a day, to look for a new version. You can turn this off in the settings. | GitHub | Your IP address |
 | When you update Prune | GitHub | Your IP address |
 | When you push or get updates on the Git screen | The server your project already uses | What git always sends |
 | When you turn on pull requests | GitHub, through the `gh` tool you signed in to | Your GitHub account and the projects you open |
+| When you send feedback from the app | Google Forms | What you wrote, your system, the Prune version, your IP address, and your rating and email if you filled them in |
 
 Prune never sees your GitHub password and does not store your sign-in. That stays with `gh` and git.
 

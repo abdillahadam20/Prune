@@ -14,7 +14,7 @@ App dan kode situs ini open source dengan [lisensi MIT](https://github.com/abdil
 
 Prune menghapus file, folder, dan app, tapi hanya setelah kamu konfirmasi. Sebagian masuk ke Trash, sebagian dihapus permanen. Pertanyaan sebelumnya selalu menyebutkan yang mana. Di panduan ada halaman tentang [apa yang bisa dibatalkan](/id/guide/undo).
 
-Baca pertanyaannya sebelum menyetujui, dan simpan cadangan untuk data yang penting. Time Machine sudah cukup.
+Baca pertanyaannya sebelum menyetujui, dan simpan cadangan untuk data yang penting. Time Machine di Mac atau Riwayat File di Windows sudah cukup.
 
 ## Tanpa jaminan
 
@@ -22,7 +22,7 @@ Prune diberikan apa adanya, tanpa jaminan. Kami mengetesnya, tapi tidak bisa men
 
 ## Perusahaan lain
 
-Prune adalah proyek independen. Prune tidak dibuat, disponsori, atau disetujui oleh Apple, GitHub, atau perusahaan lain yang disebut di situs ini. Nama dan merek mereka milik mereka masing-masing. Kalau kamu memakai layanan mereka lewat Prune, ketentuan mereka yang berlaku.
+Prune adalah proyek independen. Prune tidak dibuat, disponsori, atau disetujui oleh Apple, Microsoft, GitHub, atau perusahaan lain yang disebut di situs ini. Nama dan merek mereka milik mereka masing-masing. Kalau kamu memakai layanan mereka lewat Prune, ketentuan mereka yang berlaku.
 
 ## Kalau ketentuan ini berubah
 

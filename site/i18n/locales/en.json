@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "Prune: free Mac cleaner and git worktree manager",
-    "description": "Free, open source Mac app that clears caches, finished git worktrees and unused apps. Nothing goes until you confirm.",
+    "title": "Prune: free cleaner for Mac and Windows",
+    "description": "Free, open source app for Mac and Windows that clears caches, finished git worktrees and unused apps. Nothing goes until you confirm.",
     "guideTitle": "Prune guide: {title}"
   },
   "nav": {
@@ -44,14 +44,13 @@
     "line2": "Prune it back.",
     "sub": "Prune finds finished git worktrees, caches, idle apps and apps you never open. You pick what goes.",
     "guide": "Read the guide",
-    "small": "Free and open source, for macOS 14 or later",
+    "small": "Free and open source, for macOS 14 or later and Windows 10 or 11",
     "downloads": "Downloaded {count} times"
   },
   "download": {
     "mac": "Download for Mac",
+    "forWindows": "Download for Windows",
     "more": "More download choices",
-    "macOnly": "Prune is for Mac only",
-    "getMac": "Get the Mac file",
     "silicon": "Mac with Apple silicon",
     "intel": "Mac with Intel",
     "oneFile": "One file for both",
@@ -59,6 +58,8 @@
     "versions": "All versions",
     "macName": "Mac",
     "windows": "Windows",
+    "windowsVersions": "Windows 10 and 11",
+    "noLinux": "Not on Linux yet",
     "linux": "Linux",
     "notYet": "Not available yet",
     "notYetShort": "not yet"
@@ -115,16 +116,8 @@
     "tabAlt": "Prune's {tab} screen",
     "tabs": {
       "overview": {
-        "label": "Overview",
-        "text": "One score for how much room your Mac has left, and where the rest went."
-      },
-      "work": {
-        "label": "Work",
-        "text": "Every copy of a project your AI agents left open, sorted by what is merged, in progress, or still holding something you would lose."
-      },
-      "git": {
-        "label": "Git",
-        "text": "Commit, push and switch branches in the same window. A push asks first, and Prune never force-pushes."
+        "label": "Home",
+        "text": "One score for how much room your Mac has left, and how much of it is safe to delete now."
       },
       "clean": {
         "label": "Clean",
@@ -136,7 +129,19 @@
       },
       "uninstall": {
         "label": "Uninstall",
-        "text": "Apps with no sign of use for three months, removed together with the files they leave behind."
+        "text": "Apps with no sign of use for three months, removed together with the files they leave behind. Apps from Homebrew too."
+      },
+      "disk": {
+        "label": "Disk map",
+        "text": "The folders Finder hides, how large they are, and which ones can be cleaned."
+      },
+      "work": {
+        "label": "Work",
+        "text": "Every copy of a project your AI agents left open, sorted by what is merged, in progress, or still holding something you would lose."
+      },
+      "git": {
+        "label": "Git",
+        "text": "Commit, push and switch branches in the same window. A push asks first, and Prune never force-pushes."
       }
     }
   },
@@ -153,7 +158,7 @@
     },
     "keeps": {
       "title": "It keeps what exists only once",
-      "text": "A task stays if it has uncommitted files, commits that are not merged, a program running in it, or a local file such as .env that is nowhere else.",
+      "text": "Prune does not tick a task that has uncommitted files, commits that are not merged, a program running in it, or a local file such as .env that is nowhere else.",
       "coupon": {
         "label": "Coupon codes",
         "note": "Local files not copied: .env"
@@ -200,13 +205,19 @@
       "copy": "Copy",
       "copied": "Copied",
       "copyBlocked": "Press ⌘C"
+    },
+    "windows": {
+      "title": "On Windows",
+      "text": "Open Prune-Setup.exe. Windows warns about it, because Prune has no paid signature. Click More info, then Run anyway.",
+      "link": "See how",
+      "button": "Download for Windows"
     }
   },
   "faq": {
     "title": "Questions",
     "notDeveloper": {
       "question": "I am not a developer. Is it useful for me?",
-      "answer": "Yes. Every screen works without git. Work lists the folders in Desktop, Documents and Downloads that you changed in the last 30 days, with their size and latest files. You can also choose other folders, on an external disk for example. Prune only shows them. It never deletes them."
+      "answer": "Yes. Every screen works without git. Work lists the folders in Desktop, Documents and Downloads that you changed in the last 30 days, with their size and latest files. You can also choose other folders, on an external disk for example. Prune never ticks them for you. If you tick one, you choose between the Trash and deleting it for good."
     },
     "finished": {
       "question": "What is a finished task?",
@@ -214,13 +225,17 @@
     },
     "undo": {
       "question": "Can I undo a clean-up?",
-      "answer": "Uninstalled apps go to the Trash, so you can put them back. Finished tasks and caches are deleted for good. The work itself is safe in your main version, and caches are built again when needed."
+      "answer": "Uninstalled apps go to the Trash, so you can put them back. Apps from Homebrew, finished tasks and caches are deleted for good. The work itself is safe in your main version, and caches are built again when needed."
     },
     "warning": {
       "question": "Why does macOS warn me the first time?",
       "answerBefore": "Prune is not signed with a paid Apple developer account yet. You allow it once in System Settings. ",
       "link": "The guide shows how",
       "answerAfter": "."
+    },
+    "windows": {
+      "question": "Is the Windows version the same?",
+      "answer": "Nearly. It has the same screens and the same confirmations. The big difference is uninstalling: Windows apps bring their own uninstaller, so Prune opens that one, and it cannot be undone. The Windows version is new and few people have tried it. The pictures on this page are from the Mac app."
     },
     "finishedYet": {
       "question": "Is it finished?",
@@ -231,7 +246,7 @@
     "title": "Make some room",
     "sub": "Free, open source, in English and Indonesian.",
     "source": "View the source",
-    "small": "macOS 14 or later, Apple silicon and Intel"
+    "small": "macOS 14 or later, or Windows 10 or 11"
   },
   "error": {
     "title": "This page is not here",
@@ -252,7 +267,7 @@
     "madeBy": "Made by",
     "label": "More about Prune",
     "updated": "Last changed on",
-    "note": "Free and open source, for macOS 14 or later. Prune is not affiliated with Apple."
+    "note": "Free and open source, for macOS 14 or later and Windows 10 or 11. Prune is not affiliated with Apple or Microsoft."
   },
   "analytics": {
     "title": "May we use cookies?",

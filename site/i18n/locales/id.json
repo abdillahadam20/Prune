@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "Prune: pembersih Mac gratis dan pengelola git worktree",
-    "description": "App Mac gratis untuk membersihkan cache, worktree git yang selesai, dan app tak terpakai. Semua menunggu persetujuanmu.",
+    "title": "Prune: pembersih gratis untuk Mac dan Windows",
+    "description": "App gratis untuk Mac dan Windows. Membersihkan cache, worktree git yang selesai, dan app tak terpakai. Semua menunggu persetujuanmu.",
     "guideTitle": "Panduan Prune: {title}"
   },
   "nav": {
@@ -44,14 +44,13 @@
     "line2": "Rapikan dengan Prune.",
     "sub": "Prune menemukan worktree git yang sudah selesai, cache, app yang menganggur, dan app yang tidak pernah kamu buka. Kamu yang pilih mana yang dibuang.",
     "guide": "Baca panduan",
-    "small": "Gratis dan open source, untuk macOS 14 atau lebih baru",
+    "small": "Gratis dan open source, untuk macOS 14 ke atas dan Windows 10 atau 11",
     "downloads": "Sudah diunduh {count} kali"
   },
   "download": {
     "mac": "Unduh untuk Mac",
+    "forWindows": "Unduh untuk Windows",
     "more": "Pilihan unduhan lain",
-    "macOnly": "Prune untuk Mac saja",
-    "getMac": "Ambil file Mac",
     "silicon": "Mac dengan Apple silicon",
     "intel": "Mac dengan Intel",
     "oneFile": "Satu file untuk keduanya",
@@ -59,6 +58,8 @@
     "versions": "Semua versi",
     "macName": "Mac",
     "windows": "Windows",
+    "windowsVersions": "Windows 10 dan 11",
+    "noLinux": "Belum ada untuk Linux",
     "linux": "Linux",
     "notYet": "Belum tersedia",
     "notYetShort": "belum"
@@ -115,16 +116,8 @@
     "tabAlt": "Layar {tab} Prune",
     "tabs": {
       "overview": {
-        "label": "Ringkasan",
-        "text": "Satu skor untuk kondisi Mac kamu, dan apa saja yang memakan tempat."
-      },
-      "work": {
-        "label": "Pekerjaan",
-        "text": "Setiap salinan proyek yang dibiarkan terbuka oleh agen AI kamu, dipisah menurut yang sudah digabung, sedang dikerjakan, atau masih menyimpan sesuatu yang sayang kalau hilang."
-      },
-      "git": {
-        "label": "Git",
-        "text": "Commit, push, dan pindah branch di jendela yang sama. Push selalu bertanya dulu, dan Prune tidak pernah force-push."
+        "label": "Beranda",
+        "text": "Satu skor untuk sisa ruang di Mac kamu, dan berapa yang aman dihapus sekarang."
       },
       "clean": {
         "label": "Bersihkan",
@@ -136,7 +129,19 @@
       },
       "uninstall": {
         "label": "Uninstall",
-        "text": "App yang tidak menunjukkan tanda dipakai selama tiga bulan, dihapus bersama file yang ditinggalkannya."
+        "text": "App yang tidak menunjukkan tanda dipakai selama tiga bulan, dihapus bersama file yang ditinggalkannya. App dari Homebrew juga bisa."
+      },
+      "disk": {
+        "label": "Jelajah disk",
+        "text": "Folder yang disembunyikan Finder, ukurannya, dan mana yang boleh dibersihkan."
+      },
+      "work": {
+        "label": "Pekerjaan",
+        "text": "Setiap salinan proyek yang dibiarkan terbuka oleh agen AI kamu, dipisah menurut yang sudah digabung, sedang dikerjakan, atau masih menyimpan sesuatu yang sayang kalau hilang."
+      },
+      "git": {
+        "label": "Git",
+        "text": "Commit, push, dan pindah branch di jendela yang sama. Push selalu bertanya dulu, dan Prune tidak pernah force-push."
       }
     }
   },
@@ -153,7 +158,7 @@
     },
     "keeps": {
       "title": "Yang cuma ada satu tetap disimpan",
-      "text": "Pekerjaan tetap disimpan kalau ada file yang belum di-commit, commit yang belum digabung, program yang sedang berjalan di dalamnya, atau file lokal seperti .env yang tidak ada di tempat lain.",
+      "text": "Prune tidak mencentang pekerjaan kalau masih ada file yang belum di-commit, commit yang belum digabung, program yang sedang berjalan di dalamnya, atau file lokal seperti .env yang tidak ada di tempat lain.",
       "coupon": {
         "label": "Kode kupon",
         "note": "File lokal yang tidak disalin: .env"
@@ -200,13 +205,19 @@
       "copy": "Salin",
       "copied": "Tersalin",
       "copyBlocked": "Tekan ⌘C"
+    },
+    "windows": {
+      "title": "Di Windows",
+      "text": "Buka Prune-Setup.exe. Windows akan memberi peringatan, karena Prune belum punya tanda tangan berbayar. Klik Info selengkapnya, lalu Tetap jalankan.",
+      "link": "Lihat caranya",
+      "button": "Unduh untuk Windows"
     }
   },
   "faq": {
     "title": "Pertanyaan",
     "notDeveloper": {
       "question": "Saya bukan developer. Apakah tetap berguna?",
-      "answer": "Iya. Semua layar jalan tanpa git. Layar Pekerjaan mendaftar folder di Desktop, Documents, dan Downloads yang kamu ubah dalam 30 hari terakhir, dengan ukuran dan file terbarunya. Kamu juga bisa memilih folder lain, misalnya di disk eksternal. Prune hanya menampilkannya. Tidak pernah menghapusnya."
+      "answer": "Iya. Semua layar jalan tanpa git. Layar Pekerjaan mendaftar folder di Desktop, Documents, dan Downloads yang kamu ubah dalam 30 hari terakhir, dengan ukuran dan file terbarunya. Kamu juga bisa memilih folder lain, misalnya di disk eksternal. Prune tidak pernah mencentangnya sendiri. Kalau kamu centang, kamu pilih: ke Trash atau hapus permanen."
     },
     "finished": {
       "question": "Apa itu pekerjaan selesai?",
@@ -214,13 +225,17 @@
     },
     "undo": {
       "question": "Bisa dibatalkan setelah dibersihkan?",
-      "answer": "App yang di-uninstall masuk Trash, jadi bisa kamu kembalikan. Pekerjaan selesai dan cache dihapus permanen. Pekerjaannya sendiri aman di versi utamamu, dan cache akan dibangun lagi saat dibutuhkan."
+      "answer": "App yang di-uninstall masuk Trash, jadi bisa kamu kembalikan. App dari Homebrew, pekerjaan selesai, dan cache dihapus permanen. Pekerjaannya sendiri aman di versi utamamu, dan cache akan dibangun lagi saat dibutuhkan."
     },
     "warning": {
       "question": "Kenapa macOS memberi peringatan saat pertama kali?",
       "answerBefore": "Prune belum ditandatangani dengan akun developer Apple berbayar. Kamu cukup mengizinkannya sekali di Pengaturan Sistem. ",
       "link": "Panduan menunjukkan caranya",
       "answerAfter": "."
+    },
+    "windows": {
+      "question": "Versi Windows-nya sama?",
+      "answer": "Hampir sama. Layar dan konfirmasinya sama. Bedanya di uninstall: app Windows membawa uninstaller sendiri, jadi Prune membuka yang itu, dan hasilnya tidak bisa dibatalkan. Versi Windows masih baru dan belum banyak yang mencobanya. Gambar di halaman ini diambil dari app Mac."
     },
     "finishedYet": {
       "question": "Sudah jadi?",
@@ -231,7 +246,7 @@
     "title": "Saatnya beres-beres",
     "sub": "Gratis, open source, dalam bahasa Inggris dan Indonesia.",
     "source": "Lihat kodenya",
-    "small": "macOS 14 atau lebih baru, Apple silicon dan Intel"
+    "small": "macOS 14 atau lebih baru, atau Windows 10 dan 11"
   },
   "error": {
     "title": "Halaman ini tidak ada",
@@ -252,7 +267,7 @@
     "madeBy": "Dibuat oleh",
     "label": "Lainnya tentang Prune",
     "updated": "Terakhir diubah",
-    "note": "Gratis dan open source, untuk macOS 14 atau lebih baru. Prune tidak berafiliasi dengan Apple."
+    "note": "Gratis dan open source, untuk macOS 14 ke atas dan Windows 10 atau 11. Prune tidak berafiliasi dengan Apple atau Microsoft."
   },
   "analytics": {
     "title": "Boleh pakai cookie?",

@@ -7,7 +7,7 @@ section: Screens
 
 Pekerjaan di sini adalah worktree git: salinan kedua sebuah proyek, dibuat supaya seseorang, sering kali agen AI, bisa mengerjakan satu hal tanpa menyentuh yang lain.
 
-Pekerjaan tanpa git juga muncul. **Folder yang kamu kerjakan** mendaftar folder di Desktop, Documents, dan Downloads yang file-nya berubah dalam 30 hari terakhir. Klik satu folder untuk melihat file apa saja yang berubah, atau membuka file terbarunya. Prune tidak bisa tahu kapan pekerjaan itu selesai, jadi Prune tidak pernah menawarkan menghapus folder ini.
+Pekerjaan tanpa git juga muncul. **Folder yang kamu kerjakan** mendaftar folder di Desktop, Documents, dan Downloads yang file-nya berubah dalam 30 hari terakhir. Klik satu folder untuk melihat file apa saja yang berubah, atau membuka file terbarunya. Prune tidak bisa tahu kapan pekerjaan itu selesai, jadi Prune tidak pernah mencentang folder ini sendiri.
 
 | Kelompok | Artinya |
 | --- | --- |
@@ -27,7 +27,11 @@ Sudah selesai dengan sebuah folder? Buka foldernya lalu klik **Tandai selesai**.
 
 Klik sebuah pekerjaan untuk melihat branch, folder, ukuran, program yang berjalan, file yang belum di-commit, dan commit-nya. Dari situ kamu bisa membuka foldernya di Finder atau di terminal.
 
-![Pekerjaan yang sudah digabung tapi tetap disimpan, karena file .env-nya cuma ada di situ.](/img/id/kept.webp){width="782" height="640" loading="lazy"}
+![Pekerjaan yang sudah digabung tapi tetap disimpan, karena file .env-nya cuma ada di situ.](/img/id/kept.webp){width="1120" height="700" loading="lazy"}
+
+## Menghapus pekerjaan yang belum selesai
+
+Pekerjaan atau folder bisa kamu centang sendiri, walaupun belum selesai. Prune tidak pernah mencentangnya untukmu. Setelah klik **Bersihkan sekarang…**, kamu pilih: ke Trash atau hapus permanen. Branch pekerjaannya tetap disimpan. Pekerjaan yang sedang dipakai program atau dikunci git tidak bisa dicentang.
 
 ## Kalau pekerjaan selesai tidak bisa dihapus
 

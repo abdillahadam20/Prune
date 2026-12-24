@@ -6,7 +6,7 @@ const { t } = useI18n()
 const localePath = useLocalePath()
 const guideInstall = computed(() => localePath('/guide/install'))
 
-const questions = ['notDeveloper', 'finished', 'undo', 'warning', 'finishedYet']
+const questions = ['notDeveloper', 'finished', 'undo', 'warning', 'windows', 'finishedYet']
 const trigger = 'group px-0 py-[22px] text-[19px] font-semibold hover:no-underline'
 const answer = 'max-w-[60ch] pb-6 text-[17px] text-muted-foreground'
 </script>
