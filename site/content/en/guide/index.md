@@ -9,10 +9,10 @@ Prune only looks until you tell it to act. You can open it, click around and sca
 
 ## Your first clean-up
 
-1. Open **Overview**. The score shows how much room is left: free disk space, memory and swap.
+1. Look at **Home**. The score shows how much room is left: free disk space, memory and swap.
 2. Open **Clean**. Finished tasks and caches are already ticked. Untick what you want to keep.
-3. Look at the **Plan** on the right. It lists everything you ticked, on every screen.
-4. Click the green button. It names the action, for example “Delete 2.8 GB…”.
+3. Look at the **Plan** at the bottom. It adds up everything you ticked, on every screen. **Details** shows the list.
+4. Click **Clean up now…**.
 5. Read the confirmation and accept it. The plan then shows what was freed and what was skipped, with the reason.
 
-![The Clean screen with finished tasks and temporary files ticked.](/img/en/clean.webp){width="782" height="631" loading="lazy"}
+![The Clean screen with finished tasks and temporary files ticked.](/img/en/screen-clean.webp){width="1120" height="700" loading="lazy"}

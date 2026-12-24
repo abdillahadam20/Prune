@@ -27,9 +27,9 @@ macOS says it cannot check Prune, because it is not signed with a paid Apple dev
 
 ## Update Prune
 
-Once a day Prune asks GitHub whether there is a new version. When there is, a green **Update** button appears at the bottom left. Click it whenever it suits you: Prune downloads the new version, checks the file, and opens again. Your settings stay, and nothing is installed without that click.
+Once a day Prune asks GitHub whether there is a new version. When there is, a green button appears at the top right, for example **Update to 0.2.0**. Click it whenever it suits you: Prune downloads the new version, checks the file, and opens again. Your settings stay, and nothing is installed without that click.
 
-To look right away, click **Check for updates** in the same place. To stop the daily check, open the Prune menu at the top of the screen and untick **Check for Updates Every Day**.
+To look right away, open the settings, the gear at the top right. You can turn off the daily check there too.
 
 With Homebrew you can also run `brew upgrade --cask prune`.
 

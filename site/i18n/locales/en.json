@@ -115,16 +115,8 @@
     "tabAlt": "Prune's {tab} screen",
     "tabs": {
       "overview": {
-        "label": "Overview",
-        "text": "One score for how much room your Mac has left, and where the rest went."
-      },
-      "work": {
-        "label": "Work",
-        "text": "Every copy of a project your AI agents left open, sorted by what is merged, in progress, or still holding something you would lose."
-      },
-      "git": {
-        "label": "Git",
-        "text": "Commit, push and switch branches in the same window. A push asks first, and Prune never force-pushes."
+        "label": "Home",
+        "text": "One score for how much room your Mac has left, and how much of it is safe to delete now."
       },
       "clean": {
         "label": "Clean",
@@ -136,7 +128,19 @@
       },
       "uninstall": {
         "label": "Uninstall",
-        "text": "Apps with no sign of use for three months, removed together with the files they leave behind."
+        "text": "Apps with no sign of use for three months, removed together with the files they leave behind. Apps from Homebrew too."
+      },
+      "disk": {
+        "label": "Disk map",
+        "text": "The folders Finder hides, how large they are, and which ones can be cleaned."
+      },
+      "work": {
+        "label": "Work",
+        "text": "Every copy of a project your AI agents left open, sorted by what is merged, in progress, or still holding something you would lose."
+      },
+      "git": {
+        "label": "Git",
+        "text": "Commit, push and switch branches in the same window. A push asks first, and Prune never force-pushes."
       }
     }
   },
@@ -153,7 +157,7 @@
     },
     "keeps": {
       "title": "It keeps what exists only once",
-      "text": "A task stays if it has uncommitted files, commits that are not merged, a program running in it, or a local file such as .env that is nowhere else.",
+      "text": "Prune does not tick a task that has uncommitted files, commits that are not merged, a program running in it, or a local file such as .env that is nowhere else.",
       "coupon": {
         "label": "Coupon codes",
         "note": "Local files not copied: .env"
@@ -206,7 +210,7 @@
     "title": "Questions",
     "notDeveloper": {
       "question": "I am not a developer. Is it useful for me?",
-      "answer": "Yes. Every screen works without git. Work lists the folders in Desktop, Documents and Downloads that you changed in the last 30 days, with their size and latest files. You can also choose other folders, on an external disk for example. Prune only shows them. It never deletes them."
+      "answer": "Yes. Every screen works without git. Work lists the folders in Desktop, Documents and Downloads that you changed in the last 30 days, with their size and latest files. You can also choose other folders, on an external disk for example. Prune never ticks them for you. If you tick one, you choose between the Trash and deleting it for good."
     },
     "finished": {
       "question": "What is a finished task?",
@@ -214,7 +218,7 @@
     },
     "undo": {
       "question": "Can I undo a clean-up?",
-      "answer": "Uninstalled apps go to the Trash, so you can put them back. Finished tasks and caches are deleted for good. The work itself is safe in your main version, and caches are built again when needed."
+      "answer": "Uninstalled apps go to the Trash, so you can put them back. Apps from Homebrew, finished tasks and caches are deleted for good. The work itself is safe in your main version, and caches are built again when needed."
     },
     "warning": {
       "question": "Why does macOS warn me the first time?",

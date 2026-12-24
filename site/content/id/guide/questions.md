@@ -11,7 +11,7 @@ Rencana menunjukkan hasil paling banyak yang bisa didapat. Sebagian file dipakai
 
 ## Apakah memindai menghapus sesuatu?
 
-Tidak. Prune memindai saat kamu membukanya dan saat kamu klik **Pindai sistem** di Ringkasan. Pemindaian hanya membaca. Penghapusan dimulai dari tombol di rencana, setelah kamu menyetujui.
+Tidak. Prune memindai saat kamu membukanya dan saat kamu klik **Pindai sistem** di Beranda. Pemindaian hanya membaca. Penghapusan dimulai dari tombol di rencana, setelah kamu menyetujui.
 
 ## Apakah Prune berjalan di latar belakang?
 
@@ -19,7 +19,7 @@ Tidak. Prune hanya bekerja selama jendelanya terbuka, dan tidak pernah membersih
 
 ## Bisa ganti bahasa?
 
-Bisa. Pilih English atau Indonesia di kiri bawah. Sebelum kamu memilih, Prune mengikuti bahasa Mac kamu.
+Bisa. Pilih English atau Indonesia di pengaturan, ikon gerigi di kanan atas. Sebelum kamu memilih, Prune mengikuti bahasa Mac kamu.
 
 ## Bagaimana cara menghapus Prune?
 
