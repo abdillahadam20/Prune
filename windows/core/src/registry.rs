@@ -77,6 +77,20 @@ impl Key {
         Some(number)
     }
 
+    /// The names of the values, whatever is in them.
+    pub fn names(&self) -> Vec<String> {
+        use windows::Win32::System::Registry::RegEnumValueW;
+        let mut names = vec![];
+        let mut name = vec![0u16; 16_384];
+        for index in 0.. {
+            let mut length = name.len() as u32;
+            // SAFETY: `length` says how much room there is, and the contents are not asked for.
+            if unsafe { RegEnumValueW(self.0, index, Some(windows::core::PWSTR(name.as_mut_ptr())), &mut length, None, None, None, None) }.is_err() { break }
+            names.push(String::from_utf16_lossy(&name[..length as usize]));
+        }
+        names
+    }
+
     /// Every value with its bytes, as long as it is small.
     pub fn values(&self) -> Vec<(String, Vec<u8>)> {
         use windows::Win32::Foundation::{ERROR_MORE_DATA, ERROR_SUCCESS};
@@ -106,5 +120,6 @@ impl Key {
     pub fn children(&self) -> Vec<String> { vec![] }
     pub fn text(&self, _: &str) -> Option<String> { None }
     pub fn number(&self, _: &str) -> Option<u32> { None }
+    pub fn names(&self) -> Vec<String> { vec![] }
     pub fn values(&self) -> Vec<(String, Vec<u8>)> { vec![] }
 }

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { X } from 'lucide-vue-next'
 import { computed } from 'vue'
-import { appMemory, counted, gigabytes, tr } from '../language'
+import { appMemory, counted, gigabytes, memory, tr } from '../language'
 import { isDisk, planItems, state, total, type PlanItem, type Section } from '../state'
 import { remark, sections } from '../wording'
 
@@ -9,6 +9,21 @@ import { remark, sections } from '../wording'
 defineEmits<{ close: [] }>()
 
 const row = (item: PlanItem) => ({ name: item.app ? tr('Close ', 'Tutup ') + item.name : item.name, size: item.app ? appMemory(item.bytes) : item.bytes || !item.uninstall ? gigabytes(item.bytes) : '?' })
+/** What Windows itself says, next to what each item gave back. */
+const measured = computed(() => {
+  if (!state.results || !state.measured) return null
+  const { before, after } = state.measured
+  const closed = state.results.some(({ item, outcome }) => item.app && outcome.kind === 'done')
+  const deleted = state.results.some(({ item, outcome, isInBin }) => !item.app && !isInBin && outcome.kind === 'done')
+  const lines = [
+    ...(closed ? [{ name: tr('Memory used', 'Memori terpakai'), value: `${memory(before.memoryUsed)} → ${memory(after.memoryUsed)} GB` }] : []),
+    ...(closed && before.swapUsed ? [{ name: 'Page file', value: `${memory(before.swapUsed)} → ${memory(after.swapUsed)} GB` }] : []),
+    ...(deleted ? [{ name: tr('Free disk space', 'Disk kosong'), value: `${gigabytes(before.diskFree)} → ${gigabytes(after.diskFree)}` }] : []),
+  ]
+  const freed = state.results.reduce((sum, { item, outcome }) => sum + (item.app && outcome.kind === 'done' ? outcome.freed : 0), 0)
+  const isRefilled = closed && before.memoryUsed - after.memoryUsed < freed / 2
+  return lines.length ? { lines, note: isRefilled ? tr('Memory did not drop as much as the apps used. Other apps took it, or Windows used it for what was in the page file.', 'Memori tidak turun sebanyak yang tadi dipakai app-nya. Bagian itu dipakai app lain, atau diisi Windows dengan isi page file.') : '' } : null
+})
 const groups = computed(() => {
   const open = planItems.value.filter((item) => item.isOpenTask)
   const cleanup = planItems.value.filter((item) => isDisk(item) && !item.isOpenTask)
@@ -26,10 +41,14 @@ const groups = computed(() => {
 </script>
 
 <template>
-  <section class="w-[380px] rounded-xl border border-line bg-white text-[13.5px] shadow-2xl">
+  <section class="w-[380px] rounded-xl border border-line bg-surface text-[13.5px] shadow-2xl">
     <h2 class="flex items-center justify-between py-3 pr-3.5 pl-5 text-[15px] font-semibold">{{ state.results ? tr('Result', 'Hasil') : tr('In the plan', 'Isi rencana') }}
       <button type="button" :title="tr('Close', 'Tutup')" :aria-label="tr('Close', 'Tutup')" class="grid size-7 place-items-center rounded-full bg-selected text-dim" @click="$emit('close')"><X :size="14" :stroke-width="2.5" /></button></h2>
     <div class="max-h-[400px] overflow-y-auto px-5 pb-5">
+      <dl v-if="measured" class="space-y-2 border-t border-line py-3">
+        <div v-for="line in measured.lines" :key="line.name" class="flex justify-between gap-3"><dt class="font-medium">{{ line.name }}</dt><dd class="shrink-0 font-semibold tabular-nums">{{ line.value }}</dd></div>
+        <p v-if="measured.note" class="text-[12.5px] text-dim">{{ measured.note }}</p>
+      </dl>
       <ul v-if="state.results" class="space-y-3 border-t border-line pt-3">
         <li v-for="{ item, outcome } in state.results" :key="item.id">
           <div class="flex justify-between gap-3"><span class="truncate">{{ item.name }}</span><span v-if="outcome.kind === 'done' && outcome.freed" class="shrink-0 text-dim">{{ item.app ? appMemory(outcome.freed) : gigabytes(outcome.freed) }}</span></div>

@@ -48,8 +48,12 @@ pub struct InstalledApp {
     pub is_running: bool,
     pub last_sign: Option<i64>,
     pub evidence: Option<Evidence>,
-    /// Folders in AppData that carry exactly its name.
+    /// The day it was installed or last updated, or else when its folder was made.
+    pub installed_at: Option<i64>,
+    /// Folders for data that carry exactly its name.
     pub leftovers: Vec<PathBuf>,
+    /// What each of them takes, in the same order. Empty until measured.
+    pub leftover_sizes: Vec<i64>,
     /// Measured, or else what its installer wrote down. Zero when neither is known.
     pub app_bytes: i64,
     pub leftover_bytes: i64,
@@ -75,7 +79,8 @@ pub fn scan(places: &Places, processes: &[RunningProcess]) -> Vec<InstalledApp> 
     let mut apps = find(places, processes);
     for app in &mut apps {
         if let Some(folder) = &app.folder { app.app_bytes = FolderSize::measure(folder).freeable() }
-        app.leftover_bytes = app.leftovers.iter().map(|folder| FolderSize::measure(folder).freeable()).sum();
+        app.leftover_sizes = app.leftovers.iter().map(|folder| FolderSize::measure(folder).freeable()).collect();
+        app.leftover_bytes = app.leftover_sizes.iter().sum();
     }
     apps.sort_by(|a, b| (b.app_bytes + b.leftover_bytes).cmp(&(a.app_bytes + a.leftover_bytes)).then_with(|| a.name.cmp(&b.name)));
     apps
@@ -101,7 +106,7 @@ fn describe(entries: &[Entry], places: &Places, processes: &[RunningProcess], op
         // A folder that also holds another app says nothing about this one.
         let folder = folders[index].clone().filter(|folder| !others().any(|(other, _)| folders[other].as_ref().is_some_and(|theirs| is_inside(theirs, folder))));
         let is_name_shared = others().any(|(_, other)| other.name.eq_ignore_ascii_case(&entry.name));
-        let leftovers = if is_name_shared { vec![] } else { leftovers(&entry.name, folder.as_deref(), places) };
+        let leftovers = if is_name_shared { vec![] } else { leftovers(&entry.name, entry.publisher.as_deref(), folder.as_deref(), places) };
         let opened = folder.as_ref().and_then(|folder| openings.iter().filter(|(program, _)| is_inside(Path::new(program), folder)).map(|(_, at)| *at).max());
         let changed = leftovers.iter().flat_map(|folder| children(folder).into_iter().chain([folder.clone()])).filter_map(|path| changed_at(&path)).max();
         let installed = entry.install_date.as_deref().and_then(day);
@@ -110,7 +115,7 @@ fn describe(entries: &[Entry], places: &Places, processes: &[RunningProcess], op
             .filter_map(|(at, evidence)| Some((at.filter(|at| *at <= now)?, evidence))).max_by_key(|(at, _)| *at);
         let is_running = folder.as_ref().is_some_and(|folder| processes.iter().any(|process| process.program.as_ref().is_some_and(|program| is_inside(program, folder))));
         InstalledApp {
-            id: entry.id.clone(), name: entry.name.clone(), publisher: entry.publisher.clone(), folder, leftovers,
+            id: entry.id.clone(), name: entry.name.clone(), publisher: entry.publisher.clone(), installed_at: installed.or_else(|| folder.as_deref().and_then(made_at)), folder, leftovers, leftover_sizes: vec![],
             last_sign: sign.map(|(at, _)| at), evidence: sign.map(|(_, evidence)| evidence),
             app_bytes: i64::from(entry.estimated_kb) * 1024, leftover_bytes: 0,
             is_running,
@@ -162,7 +167,7 @@ fn uninstall(entry: &Entry, places: &Places) -> Option<Uninstall> {
 
 /// `"C:\App\un.exe" /x` and `C:\My App\un.exe /x`. Without quotes the shortest program that exists would let
 /// "C:\My.exe" step in, so the text is cut only right after ".exe".
-fn split_command(command: &str, exists: impl Fn(&Path) -> bool) -> Option<(PathBuf, String)> {
+pub(crate) fn split_command(command: &str, exists: impl Fn(&Path) -> bool) -> Option<(PathBuf, String)> {
     let command = command.trim();
     let (program, arguments) = if let Some(rest) = command.strip_prefix('"') { rest.split_once('"')? } else {
         // Same length in bytes, so the place is right for both.
@@ -191,16 +196,24 @@ const RESERVED: &[&str] = &["microsoft", "google", "mozilla", "adobe", "jetbrain
                             "cache", "caches", "data", "local", "roaming", "publishers", "connecteddevicesplatform", "virtualstore", "windows", "npm", "yarn", "pip", "git", "docker", "python", "node", "nodejs"];
 
 /// Only the exact name, never "starts with", so another app's files cannot match.
-fn leftovers(name: &str, own: Option<&Path>, places: &Places) -> Vec<PathBuf> {
-    let is_plain = name.chars().count() > 2 && !name.contains(['/', '\\', ':', '*', '?', '"', '<', '>', '|']) && !name.starts_with('.') && !name.ends_with(['.', ' ']) && !RESERVED.contains(&name.to_lowercase().as_str());
-    if !is_plain { return vec![] }
-    [&places.local, &places.roaming].into_iter().map(|place| place.join(name))
+fn leftovers(name: &str, maker: Option<&str>, own: Option<&Path>, places: &Places) -> Vec<PathBuf> {
+    let is_plain = |name: &str| name.chars().count() > 2 && !name.contains(['/', '\\', ':', '*', '?', '"', '<', '>', '|']) && !name.starts_with('.') && !name.ends_with(['.', ' ']) ;
+    if !is_plain(name) || RESERVED.contains(&name.to_lowercase().as_str()) { return vec![] }
+    let places = [places.local.clone(), places.roaming.clone(), places.local.with_file_name("LocalLow"), places.program_data.clone()];
+    // Many apps keep theirs in a folder of their maker, which itself stays.
+    let maker = maker.filter(|maker| is_plain(maker));
+    places.iter().flat_map(|place| [Some(place.join(name)), maker.map(|maker| place.join(maker).join(name))]).flatten()
         // An app that lives in AppData takes its own folder along.
         .filter(|folder| own.is_none_or(|own| !is_inside(folder, own) && !is_inside(own, folder)))
         .filter(|folder| std::fs::symlink_metadata(folder).is_ok_and(|meta| meta.is_dir() && !is_link(&meta))).collect()
 }
 
 fn children(folder: &Path) -> Vec<PathBuf> { std::fs::read_dir(folder).map(|entries| entries.flatten().map(|entry| entry.path()).collect()).unwrap_or_default() }
+
+fn made_at(path: &Path) -> Option<i64> {
+    let made = std::fs::metadata(path).ok()?.created().ok()?;
+    made.duration_since(UNIX_EPOCH).ok().map(|passed| passed.as_secs() as i64)
+}
 
 fn changed_at(path: &Path) -> Option<i64> {
     let changed = std::fs::symlink_metadata(path).ok()?.modified().ok()?;
@@ -303,8 +316,11 @@ mod tests {
         let of = |entries: &[Entry]| describe(entries, &places, &[], &HashMap::new()).remove(0).leftovers;
         assert_eq!(of(&[app(&root, &places, "Note")]), [places.roaming.join("Note")]);
         assert!(of(&[app(&root, &places, "Google")]).is_empty());
+        // In the folder of its maker, and only its own part of that.
+        for name in ["Note", "Other"] { std::fs::create_dir_all(places.program_data.join("Acme").join(name)).unwrap() }
+        assert_eq!(of(&[Entry { publisher: Some("Acme".into()), ..app(&root, &places, "Note") }]), [places.roaming.join("Note"), places.program_data.join("Acme").join("Note")]);
         assert!(of(&[app(&root, &places, "Note"), Entry { id: "pc64:n".into(), ..app(&root, &places, "Note") }]).is_empty());
-        for name in ["..", "a/b", r"a\b", "ab", ".git"] { assert!(leftovers(name, None, &places).is_empty(), "{name}") }
+        for name in ["..", "a/b", r"a\b", "ab", ".git"] { assert!(leftovers(name, None, None, &places).is_empty(), "{name}") }
         std::fs::remove_dir_all(root).unwrap();
     }
 

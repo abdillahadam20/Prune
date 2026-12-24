@@ -47,7 +47,7 @@ const list = computed(() => props.parts ?? [])
         <span class="w-[13px] shrink-0" />
       </div>
     </template>
-    <button v-if="list.length > shown && !showsAll" class="mt-3.5 text-[14px] font-semibold text-brand hover:underline" @click="showsAll = true">
+    <button v-if="list.length > shown && !showsAll" class="mt-3.5 text-[14px] font-semibold text-accent hover:underline" @click="showsAll = true">
       {{ tr(`Show ${list.length - shown} more`, `Tampilkan ${list.length - shown} lagi`) }}
     </button>
   </div>

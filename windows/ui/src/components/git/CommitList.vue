@@ -64,7 +64,7 @@ const waiting = computed(() => props.line && props.line.name === git.copy?.branc
         </template>
         <button v-if="history.start" type="button" :title="history.start.commit.subject" class="flex h-[60px] w-full items-center gap-2.5 rounded-[10px] px-3 text-left" :class="history.start.commit.hash === git.commit ? 'bg-selected/75' : 'hover:bg-rail'" @click="selectCommit(history.start.commit.hash)">
           <LaneGraph :graph="history.start.graph" :lanes="lanes" :height="60" tint="green" />
-          <span class="min-w-0"><span class="block truncate text-[13.5px] font-semibold text-brand">{{ tr(`Continues from ${main}`, `Lanjutan dari ${main}`) }}</span><span class="block truncate text-[12.5px] text-dim">{{ history.start.commit.subject }}, {{ ago(history.start.commit.date) }}</span></span>
+          <span class="min-w-0"><span class="block truncate text-[13.5px] font-semibold text-accent">{{ tr(`Continues from ${main}`, `Lanjutan dari ${main}`) }}</span><span class="block truncate text-[12.5px] text-dim">{{ history.start.commit.subject }}, {{ ago(history.start.commit.date) }}</span></span>
         </button>
         <button v-if="history.hasMore" type="button" :disabled="isLoading" class="mx-auto my-5 block h-8 rounded-lg border border-line px-3 text-[13px] font-medium hover:bg-rail disabled:opacity-45" @click="limit += PAGE">{{ tr('Show older commits', 'Tampilkan commit yang lebih lama') }}</button>
       </div>

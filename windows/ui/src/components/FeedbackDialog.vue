@@ -14,7 +14,7 @@ const kinds = computed(() => [
   { id: 'other' as FeedbackKind, name: tr('Other', 'Lainnya') },
 ])
 const isReady = computed(() => feedback.kind !== null && feedback.text.trim() !== '' && step.value !== 'sending')
-const field = 'block w-full rounded-lg border border-line bg-white px-[11px] py-2 text-[13.5px] text-ink placeholder:text-faint'
+const field = 'block w-full rounded-lg border border-line bg-surface px-[11px] py-2 text-[13.5px] text-ink placeholder:text-faint'
 
 async function send() {
   if (!feedback.kind) return
@@ -37,14 +37,14 @@ async function send() {
       <div class="flex items-center gap-0.5 text-[13px] text-ink">
         <span class="mr-auto">{{ tr('Your rating (optional)', 'Nilai kamu (boleh kosong)') }}</span>
         <!-- A second click on the same star takes the rating back. -->
-        <button v-for="star in 5" :key="star" type="button" :aria-label="counted(star, 'star', 'bintang')" :aria-pressed="feedback.stars === star" class="grid size-7 place-items-center" :class="star <= (feedback.stars ?? 0) ? 'text-brand' : 'text-faint'" @click="feedback.stars = feedback.stars === star ? null : star">
+        <button v-for="star in 5" :key="star" type="button" :aria-label="counted(star, 'star', 'bintang')" :aria-pressed="feedback.stars === star" class="grid size-7 place-items-center" :class="star <= (feedback.stars ?? 0) ? 'text-accent' : 'text-faint'" @click="feedback.stars = feedback.stars === star ? null : star">
           <Star :size="18" :fill="star <= (feedback.stars ?? 0) ? 'currentColor' : 'none'" />
         </button>
       </div>
       <input v-model="feedback.email" type="email" maxlength="200" :aria-label="tr('Email, if you want a reply', 'Email, kalau mau dibalas')" :placeholder="tr('Email, if you want a reply', 'Email, kalau mau dibalas')" :class="field" />
       <div v-if="step === 'offline' || step === 'refused'" role="alert" class="text-[12.5px]">
         <p class="text-amber">{{ step === 'offline' ? tr('Not sent: no connection. Your text is still here.', 'Belum terkirim: tidak ada koneksi. Tulisanmu masih ada.') : tr('Not sent: the form did not accept it. Your text is still here.', 'Belum terkirim: formulirnya menolak. Tulisanmu masih ada.') }}</p>
-        <button type="button" class="mt-1 font-medium text-brand" @click="openFeedback(language === 'id')">{{ tr('Send it on the website instead', 'Kirim lewat website saja') }}</button>
+        <button type="button" class="mt-1 font-medium text-accent" @click="openFeedback(language === 'id')">{{ tr('Send it on the website instead', 'Kirim lewat website saja') }}</button>
       </div>
       <p class="text-xs">{{ tr('Goes to a Google Form that only the people who make Prune can read, together with your system and the version of Prune. Leave out passwords and private file names.', 'Masuk ke Google Form yang hanya bisa dibaca pembuat Prune, bersama sistem dan versi Prune kamu. Jangan tulis kata sandi atau nama file pribadi.') }}</p>
     </fieldset>

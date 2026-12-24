@@ -13,13 +13,13 @@ Goal: everything the Mac app does, on Windows 10 (22H2) and 11, with the same lo
 
 | Screen | Same as on the Mac | Different on Windows |
 | --- | --- | --- |
-| Home | Score, processor and memory graphs, a card per screen, the scan | Swap becomes the page file |
+| Home | Score, processor and memory graphs, a card per screen, the scan | Swap becomes the page file. The summary of the PC comes from the registry and the state of the disks from Windows' own disk tool, both without administrator rights; what Windows does not tell is left out |
 | Work | Worktrees, folders without git, pull requests through `gh`, folders the user chose, a page for each | Open in File Explorer, Terminal, or a git app or editor that is installed. Windows, installed programs and AppData are never listed as work, whatever folder is chosen |
 | Git | Changes, history per branch, commit, pull, push, branches | Git may be missing: say so and link to it |
 | Clean | Finished worktrees, npm, pnpm, Gradle | App caches are listed one by one, see below |
-| Optimize | Memory graph, idle apps, quit normally | Closing is `WM_CLOSE`, never `TerminateProcess` |
+| Optimize | Memory graph, idle apps, quit normally | Closing is `WM_CLOSE`, never `TerminateProcess`. The start-up list reads the Run keys and the Startup folders; switching off happens in Settings |
 | Uninstall | Rarely used apps, never pre-ticked | Closes an open app the normal way first, then runs the app's own uninstaller, see below |
-| Disk map | Biggest folders, what is safe | Other folders, other explanations |
+| Disk map | Biggest folders, what is safe | Other folders, other explanations. Every disk with a letter has its own map |
 | Updates | Daily check, a button, one click | Replaces itself through the installer |
 
 ## What must not be copied blindly
@@ -28,7 +28,7 @@ Goal: everything the Mac app does, on Windows 10 (22H2) and 11, with the same lo
 2. **Links.** Junctions and symlinks are never followed, neither when measuring nor when deleting. Check the reparse attribute, not only "is symlink".
 3. **OneDrive.** Files that are only in the cloud take no space. Read attributes only: opening one would download it.
 4. **App caches.** Windows has no folder that holds only caches; `AppData\Local` also holds real data. So there is a fixed list: the user's `Temp` (only entries untouched for a week, like Windows' own Disk Cleanup), and the `Cache`, `Code Cache` and `GPUCache` folders of known browsers and Electron apps, only while that app is closed.
-5. **Uninstall cannot be undone.** Mac apps go to the Trash; Windows apps have their own uninstaller. The dialog must say so. Leftover folders go to the Recycle Bin, and only on an exact name match. Prune never runs a silent uninstall and never edits the registry.
+5. **Uninstall cannot be undone.** Mac apps go to the Trash; Windows apps have their own uninstaller. The dialog must say so. Leftover folders go to the Recycle Bin, only on an exact name match, and only those left ticked in the question. Prune never runs a silent uninstall and never edits the registry.
 6. **Paths.** Compare without case, accept paths over 260 characters, and expect `/` from git and `\` from Windows.
 7. **Admin rights.** Prune never asks for them. What needs them is shown with the reason.
 

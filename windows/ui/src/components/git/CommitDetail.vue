@@ -48,7 +48,7 @@ function openPage() {
   const { repo, commit } = git
   if (repo && commit) gitOpenCommit(repo, commit).catch(() => { git.notice = { kind: 'problem', text: tr('The page could not be opened.', 'Halamannya tidak bisa dibuka.') } })
 }
-const quiet = 'flex h-8 items-center gap-1.5 rounded-lg border border-line bg-white px-3 text-[13px] font-medium hover:bg-rail'
+const quiet = 'flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-[13px] font-medium hover:bg-rail'
 </script>
 
 <template>

@@ -81,7 +81,7 @@ export interface DiskContents { parts: DiskPart[]; isReadable: boolean }
 export type Reason = 'alreadyGone' | 'programsUnknown' | 'changedSinceScan' | 'inUseOrEmpty' | 'filesOpen' | 'gitRefused' | 'notPermitted'
   | 'alreadyClosed' | 'offLimits' | 'programRunning' | 'notResponding' | 'stillOpen' | 'stillRunning' | 'notRemoved' | 'notStarted'
 export type Outcome =
-  | { kind: 'done'; freed: number; note: { kind: 'branchKept' } | { kind: 'entriesKept' | 'leftoversMoved' | 'leftoversKept'; count: number } | null }
+  | { kind: 'done'; freed: number; note: { kind: 'branchKept' } | { kind: 'entriesKept' | 'leftoversMoved' | 'leftoversKept' | 'helpersRunning'; count: number } | null }
   | { kind: 'skipped' | 'failed'; reason: Reason }
 export interface Ran { id: string; outcome: Outcome }
 
@@ -97,8 +97,11 @@ export interface InstalledApp {
   id: string; name: string; publisher: string | null
   lastSign: number | null
   evidence: 'opened' | 'dataChanged' | 'installed' | null
-  /** Folders in AppData that carry its name. */
+  /** The day it was installed or last updated. */
+  installedAt: number | null
+  /** Folders for data that carry its name, and what each takes. */
   leftovers: string[]
+  leftoverSizes: number[]
   /** Zero when neither Windows nor its installer tells. */
   appBytes: number
   leftoverBytes: number
@@ -107,6 +110,21 @@ export interface InstalledApp {
   blocker: 'noUninstaller' | null
   isRare: boolean
 }
+
+/** A program that opens together with Windows. */
+export interface StartupItem {
+  id: string; name: string; maker: string | null
+  command: string
+  /** Null when its command names no file that can be told for sure. */
+  file: string | null
+  isMissing: boolean
+  isForEveryone: boolean
+  isOn: boolean
+}
+
+export interface Device { model: string | null; processor: string | null; threads: number; graphics: string[]; system: string | null }
+/** What Windows does not tell stays null. */
+export interface DiskState { path: string; kind: 'SSD' | 'HDD' | null; health: 'good' | 'warning' | 'bad' | null; celsius: number | null }
 
 export type RefKind = 'branch' | 'remote' | 'tag'
 export interface GitRef { name: string; kind: RefKind }
@@ -171,11 +189,20 @@ export const openPullRequest = (url: string) => ask<null>('open_pull_request', {
 /** `newestFile` shows the file in its folder and does not start it. Only for a `FolderWork`. */
 export const openWorkIn = (path: string, target: 'folder' | 'terminal' | 'newestFile') => ask<null>('open_work', { path, with: target })
 export const scanClean = () => ask<Cleanable>('scan_clean')
-/** Reads only. The map names its folders; only those may be opened afterwards. */
-export const diskMap = () => ask<DiskFolder[]>('read_disk_map')
+/** A disk with a letter. `path` is "D:\\"; `label` is empty when it has no name. */
+export interface Drive { path: string; label: string; free: number; total: number; isSystem: boolean }
+export const readDrives = () => ask<Drive[]>('read_drives')
+/** Reads only. The map names its folders; only those may be opened afterwards. Null means the disk Windows is on. */
+export const diskMap = (drive: string | null) => ask<DiskFolder[]>('read_disk_map', { drive })
 export const diskContents = (path: string) => ask<DiskContents>('read_disk_contents', { path })
 /** Null when Windows does not tell. */
 export const openApps = () => ask<OpenApp[] | null>('open_apps')
+export const scanStartup = () => ask<StartupItem[]>('scan_startup')
+/** Shows the file or a page about it, and never starts it. `web` searches for its name and maker in the browser. */
+export const openStartupItem = (id: string, about: 'folder' | 'properties' | 'web') => ask<null>('open_startup_item', { id, about })
+export const readDevice = () => ask<Device>('read_device')
+export const readDiskStates = () => ask<DiskState[]>('read_disk_states')
+/** Windows' own page, where programs are switched off. */
 export const openStartupList = () => ask<null>('open_startup_list')
 export const scanInstalled = () => ask<InstalledApp[]>('scan_installed')
 export type FeedbackKind = 'broken' | 'idea' | 'other'
@@ -183,7 +210,7 @@ export const sendFeedback = (note: { kind: FeedbackKind; text: string; email: st
 export const openFeedback = (isIndonesian: boolean) => ask<null>('open_feedback', { isIndonesian })
 export const openAppSettings = () => ask<null>('open_app_settings')
 /** Deletes, closes apps and starts uninstallers. Only the plan calls this, after the question. */
-export const runPlan = (worktrees: string[], tasks: string[], folders: string[], isPermanent: boolean, caches: string[], close: { pid: number; startedAt: number }[], uninstall: string[]) =>
+export const runPlan = (worktrees: string[], tasks: string[], folders: string[], isPermanent: boolean, caches: string[], close: { pid: number; startedAt: number }[], uninstall: { id: string; leftovers: string[] }[]) =>
   ask<Ran[]>('run_plan', { chosen: { worktrees, tasks, folders, isPermanent, caches, close, uninstall } })
 
 /** Reads only. A project may be read only when the last scan found it. */
@@ -222,5 +249,6 @@ export const openReleasePage = () => ask<null>('open_release_page')
 
 export const ICON_SIDE = 64
 /** Pixels of the app's own icon: red, green, blue, how solid. Empty when it has none. */
-export const readIcon = (app: InstalledApp | OpenApp) => ('pid' in app
-  ? ask<ArrayBuffer>('open_app_icon', { run: { pid: app.pid, startedAt: app.startedAt } }) : ask<ArrayBuffer>('installed_icon', { id: app.id }))
+export type WithIcon = InstalledApp | OpenApp | StartupItem
+export const readIcon = (app: WithIcon) => ('pid' in app
+  ? ask<ArrayBuffer>('open_app_icon', { run: { pid: app.pid, startedAt: app.startedAt } }) : ask<ArrayBuffer>('command' in app ? 'startup_icon' : 'installed_icon', { id: app.id }))

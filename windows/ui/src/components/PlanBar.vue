@@ -68,14 +68,14 @@ function confirm(isPermanent: boolean) {
       <p v-else class="truncate text-[13px] text-dim">{{ headline.caption }}<span v-if="unclear" class="ml-2 text-amber">{{ tr(unclear === 1 ? '1 item needs a look' : `${unclear} items need a look`, `${unclear} perlu dilihat`) }}</span></p>
     </div>
     <div class="relative shrink-0" @keydown.escape="showsDetails = false">
-      <button type="button" :disabled="!state.results && !planItems.length" :aria-expanded="showsDetails" class="h-8 rounded-lg border border-line bg-white px-3 text-[13px] font-medium hover:bg-rail disabled:opacity-45" @click="showsDetails = !showsDetails">{{ tr('Details', 'Rincian') }}</button>
+      <button type="button" :disabled="!state.results && !planItems.length" :aria-expanded="showsDetails" class="h-8 rounded-lg border border-line bg-surface px-3 text-[13px] font-medium hover:bg-rail disabled:opacity-45" @click="showsDetails = !showsDetails">{{ tr('Details', 'Rincian') }}</button>
       <template v-if="showsDetails && (state.results || planItems.length)">
         <div class="fixed inset-0" @click="showsDetails = false" />
         <PlanDetails class="absolute bottom-full left-1/2 mb-3 -translate-x-1/2" @close="showsDetails = false" />
       </template>
     </div>
     <p class="ml-auto hidden truncate text-[13px] text-dim wide:block">
-      <template v-if="state.results">{{ tr('Something missing?', 'Ada yang kurang?') }} <button type="button" class="font-semibold text-brand" @click="isGivingFeedback = true">{{ tr('Send feedback', 'Kirim masukan') }}</button></template>
+      <template v-if="state.results">{{ tr('Something missing?', 'Ada yang kurang?') }} <button type="button" class="font-semibold text-accent" @click="isGivingFeedback = true">{{ tr('Send feedback', 'Kirim masukan') }}</button></template>
       <template v-else-if="state.isRunningPlan && uninstalls.length">{{ tr('An uninstaller opens in its own window. Answer its questions there.', 'Uninstaller terbuka di jendelanya sendiri. Jawab pertanyaannya di sana.') }}</template>
       <template v-else>{{ tr('Nothing changes until you confirm.', 'Kamu konfirmasi dulu sebelum ada yang berubah.') }}</template>
     </p>

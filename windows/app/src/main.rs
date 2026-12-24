@@ -2,11 +2,13 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod browser;
+mod device;
 mod disk;
 mod git;
 mod git_write;
 mod installed;
 mod optimize;
+mod startup;
 mod tasks;
 mod update;
 
@@ -140,7 +142,14 @@ struct Chosen {
     is_permanent: bool,
     caches: Vec<String>,
     close: Vec<AppRun>,
-    uninstall: Vec<String>,
+    uninstall: Vec<ChosenApp>,
+}
+
+#[derive(Deserialize)]
+struct ChosenApp {
+    id: String,
+    /// The folders that stayed ticked in the question.
+    leftovers: Vec<PathBuf>,
 }
 
 /// Closes apps, starts uninstallers and deletes. Called only from the plan, after the user confirmed.
@@ -153,7 +162,7 @@ async fn run_plan(
     let (items, known_folders) = { let scan = scanned.read()?; (scan.items.clone(), scan.folders.clone()) };
     let places = Places::of_this_user().ok_or("no home folder")?;
     let close: Vec<_> = close.iter().filter_map(|run| activity.find(run)).collect();
-    let uninstall: Vec<_> = uninstall.iter().filter_map(|id| installed.find(id)).collect();
+    let uninstall: Vec<_> = uninstall.into_iter().filter_map(|chosen| Some((installed.find(&chosen.id)?, chosen.leftovers))).collect();
     let app_places = disk_map::Places::of_this_user().ok_or("no home folder")?;
     spawn_blocking(move || {
         // Together, because one app may sit waiting for an answer from the user. Before the caches, which skip open apps.
@@ -162,7 +171,7 @@ async fn run_plan(
             closing.into_iter().filter_map(|(app, outcome)| Some(Ran { id: format!("app:{}", app.pid), outcome: outcome.join().ok()? })).collect()
         });
         // One at a time, because each shows a window with questions.
-        for app in uninstall { results.push(Ran { id: format!("uninstall:{}", app.id), outcome: uninstaller::close_and_uninstall(&app, &app_places) }) }
+        for (app, leftovers) in uninstall { results.push(Ran { id: format!("uninstall:{}", app.id), outcome: uninstaller::close_and_uninstall(&app, &leftovers, &app_places) }) }
         for path in worktrees {
             let Some(item) = items.iter().find(|item| paths::key(&item.worktree.path) == paths::key(&path)) else { continue };
             results.push(Ran { id: path.to_string_lossy().into_owned(), outcome: cleaner::remove_worktree(item) });
@@ -190,11 +199,13 @@ fn main() {
         .manage(Activity::watch())
         .manage(disk::Listed::default())
         .manage(Installed::default())
+        .manage(startup::Startup::default())
         .manage(update::Found::default())
         .invoke_handler(tauri::generate_handler![
             read_usage, scan_work, scan_clean, run_plan, optimize::open_apps, optimize::open_startup_list, optimize::open_app_icon, installed::scan_installed, installed::installed_icon, installed::open_app_settings, browser::open_feedback, browser::send_feedback,
             tasks::work_details, tasks::load_pull_requests, tasks::forget_pull_requests, tasks::open_pull_request, tasks::open_work, tasks::tools, tasks::open_with, tasks::choose_folders,
-            disk::read_disk_map, disk::read_disk_contents,
+            startup::scan_startup, startup::startup_icon, startup::open_startup_item, device::read_device, device::read_disk_states,
+            disk::read_drives, disk::read_disk_map, disk::read_disk_contents,
             git::git_lines, git::git_history, git::git_commit, git::git_open_commit, git::git_commit_diff, git::git_working_copy, git::git_file_diff, git::git_branches,
             git_write::git_commit_files, git_write::git_push, git_write::git_update, git_write::git_switch, git_write::git_create_branch,
             git_write::git_open_request,

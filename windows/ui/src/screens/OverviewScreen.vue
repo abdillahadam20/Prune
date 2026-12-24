@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { LoaderCircle } from 'lucide-vue-next'
 import CleanCard from '../components/home/CleanCard.vue'
+import DeviceStrip from '../components/home/DeviceStrip.vue'
 import DiskCard from '../components/home/DiskCard.vue'
 import GitCard from '../components/home/GitCard.vue'
 import OptimizeCard from '../components/home/OptimizeCard.vue'
@@ -21,5 +22,6 @@ import { state } from '../state'
     <div class="grid h-[280px] grid-cols-[7fr_5fr] gap-3.5"><CleanCard /><DiskCard /></div>
     <div class="grid h-[218px] grid-cols-2 gap-3.5"><OptimizeCard /><UninstallCard /></div>
     <div class="grid h-[232px] gap-3.5" :class="{ 'grid-cols-2': gitRepos.length }"><WorkCard /><GitCard v-if="gitRepos.length" /></div>
+    <DeviceStrip />
   </div>
 </template>

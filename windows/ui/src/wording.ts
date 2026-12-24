@@ -101,6 +101,7 @@ export function remark(outcome: Outcome): string | null {
   if (!outcome.note) return null
   if (outcome.note.kind === 'branchKept') return tr('Git kept the branch', 'Branch-nya disimpan oleh git')
   const { kind, count } = outcome.note
+  if (kind === 'helpersRunning') return tr(count === 1 ? 'Closed, but 1 part of it still runs in the background, so its memory is still in use' : `Closed, but ${count} parts of it still run in the background, so their memory is still in use`, `Sudah ditutup, tapi ${count} bagiannya masih jalan di belakang, jadi memorinya masih dipakai`)
   if (kind === 'leftoversMoved') return tr('Its leftover files are in the Recycle Bin', 'Sisa filenya ada di Recycle Bin')
   if (kind === 'leftoversKept') return counted(count, 'leftover folder', 'folder sisa') + tr(' could not be moved', ' tidak bisa dipindahkan')
   return counted(count, 'item', 'item') + tr(' still in use, kept', ' masih dipakai, tidak dihapus')

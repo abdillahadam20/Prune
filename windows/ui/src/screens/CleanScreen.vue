@@ -57,8 +57,8 @@ const panel = computed(() => {
     { name: tr('Finished tasks', 'Pekerjaan selesai'), color: color('green'), bytes: total(tasks.value.filter(isPlanned)) },
   ]
   return {
-    headline: `${gigabytes(free)} ${tr('free', 'kosong')}`,
-    caption: tr(`now ${gigabytes(usage.diskFree)} of ${gigabytes(usage.diskTotal)}`, `sekarang ${gigabytes(usage.diskFree)} dari ${gigabytes(usage.diskTotal)}`),
+    headline: `${freeing ? '± ' : ''}${gigabytes(free)} ${tr('free', 'kosong')}`,
+    caption: tr(`now ${gigabytes(usage.diskFree)} of ${gigabytes(usage.diskTotal)}`, `sekarang ${gigabytes(usage.diskFree)} dari ${gigabytes(usage.diskTotal)}`) + (freeing ? tr('. Files in use are kept, so it can be a little less.', '. File yang sedang dipakai dilewati, jadi bisa sedikit kurang.') : ''),
     bar: [{ share: Math.max(usage.diskTotal - free, 0), color: color('ink') }, { share: freeing, color: color('green') }, { share: usage.diskFree, color: color('track') }],
     lines: lines.filter((line) => line.bytes).map((line) => ({ ...line, value: gigabytes(line.bytes) })),
   }

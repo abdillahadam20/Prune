@@ -20,7 +20,7 @@ const lanes = computed(() => width(rows.value))
 
 <template>
   <section class="shrink-0 border-t border-line px-4 pt-3.5 pb-2.5">
-    <h2 class="flex justify-between px-3 pb-1 text-[15px] font-semibold">History<button type="button" class="text-[13px] font-semibold text-brand" @click="git.tab = 'history'">{{ tr('See all', 'Lihat semua') }}</button></h2>
+    <h2 class="flex justify-between px-3 pb-1 text-[15px] font-semibold">History<button type="button" class="text-[13px] font-semibold text-accent" @click="git.tab = 'history'">{{ tr('See all', 'Lihat semua') }}</button></h2>
     <!-- These come from every branch, so the one picked may not be on the current branch. -->
     <CommitRow v-for="row in rows" :key="row.commit.hash" :row="row" :lanes="lanes" :time="ago(row.commit.date)" :is-selected="false" @click="showHistory('all', row.commit.hash)" />
   </section>

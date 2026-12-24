@@ -1,10 +1,10 @@
 <script lang="ts">
-import { ICON_SIDE, readIcon, type InstalledApp, type OpenApp } from '../api'
+import { ICON_SIDE, readIcon, type WithIcon } from '../api'
 
 /** Each icon is read once. The lists are drawn again every few seconds. */
 const icons = new Map<string, Promise<ImageData | null>>()
 
-function iconOf(app: InstalledApp | OpenApp) {
+function iconOf(app: WithIcon) {
   const key = 'pid' in app ? `${app.pid} ${app.startedAt}` : app.id
   const known = icons.get(key)
   if (known) return known
@@ -19,7 +19,7 @@ import { computed, ref, watch, watchEffect } from 'vue'
 import { color, type Tint } from '../colors'
 
 /** The app's own icon. Without one, its first letter on a colour that stays the same for that app. */
-const props = defineProps<{ app: InstalledApp | OpenApp; size: number }>()
+const props = defineProps<{ app: WithIcon; size: number }>()
 
 const icon = ref<ImageData | null>(null)
 const canvas = ref<HTMLCanvasElement | null>(null)

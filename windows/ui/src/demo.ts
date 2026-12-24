@@ -1,9 +1,9 @@
-import type {
-  Category, ChosenFolder, Cleanable, CommitDetails, CommitFile, DiffLine, DiskContents, DiskFolder, DiskPart, BranchLine, GitBranch, GitCommit, GitCopy,
+import type { Device, DiskState, StartupItem,
+  Category, ChosenFolder, Cleanable, CommitDetails, CommitFile, DiffLine, DiskContents, DiskFolder, DiskPart, Drive, BranchLine, GitBranch, GitCommit, GitCopy,
   FolderWork, GitHistory, GitOutcome, GitRef, GraphRow, InstalledApp, OpenApp, OwnPullRequest, PullProblem, PullRequest, Pulls, Ran, Reading, State, Work, WorkDetails, WorkItem,
 } from './api'
 
-const GB = 1_000_000_000
+const GB = 1_073_741_824
 const GiB = 1_073_741_824
 const day = 86_400
 
@@ -18,11 +18,12 @@ function task(repo: string, branch: string, hours: number, category: Category, s
 /** Different at every reading, so the small graphs have something to draw. */
 let readings = 0
 let busy = 0
+let closed = 0
 const readUsage = (): Reading => {
   const wave = 0.28 + 0.16 * Math.sin(readings / 5) + 0.08 * Math.sin(readings * 1.7)
   busy += wave
   readings++
-  return { ...usage, usage: { ...usage.usage, memoryUsed: (11.2 + Math.sin(readings / 9)) * GiB }, cpu: { busy, total: readings } }
+  return { ...usage, usage: { ...usage.usage, memoryUsed: (11.2 + Math.sin(readings / 9)) * GiB - closed }, cpu: { busy, total: readings } }
 }
 const usage: Reading = {
   cpu: null,
@@ -106,7 +107,7 @@ const apps = [
 ]
 
 const program = (name: string, appBytes: number, leftoverBytes: number, days: number, evidence: InstalledApp['evidence'], isRunning = false, blocker: InstalledApp['blocker'] = null): InstalledApp => ({
-  id: `pc64:${name}`, name, publisher: null, lastSign: evidence && Date.now() / 1000 - days * day, evidence, leftovers: leftoverBytes ? [`C:\\Users\\dina\\AppData\\Roaming\\${name}`] : [],
+  id: `pc64:${name}`, name, publisher: null, installedAt: Date.now() / 1000 - (days + appBytes * 90 + 3) * day, leftoverSizes: leftoverBytes ? [leftoverBytes * GB * 0.8, leftoverBytes * GB * 0.2] : [], lastSign: evidence && Date.now() / 1000 - days * day, evidence, leftovers: leftoverBytes ? [`C:\\Users\\dina\\AppData\\Roaming\\${name}`, `C:\\Users\\dina\\AppData\\Local\\${name}`] : [],
   appBytes: appBytes * GB, leftoverBytes: leftoverBytes * GB, isRunning, blocker, isRare: days > 90 && !!evidence && !isRunning,
 })
 const installed = [
@@ -114,13 +115,22 @@ const installed = [
   program('Visual Studio Code', 0.5, 0.6, 1, 'opened'), program('VLC media player', 0.2, 0, 20, 'installed'), program('Printer tools', 0.09, 0, 0, null, false, 'noUninstaller'), program('Small tool', 0, 0, 40, 'installed'),
 ]
 
+const starts = (name: string, maker: string | null, more: Partial<StartupItem> = {}): StartupItem =>
+  ({ id: `user:${name}`, name, maker, command: `"C:\\Program Files\\${name}\\${name}.exe" --background`, file: `C:\\Program Files\\${name}\\${name}.exe`, isMissing: false, isForEveryone: false, isOn: true, ...more })
+const startup = [
+  starts('Discord', 'Discord Inc.'), starts('Microsoft OneDrive', 'Microsoft Corporation'), starts('NVIDIA Broadcast', 'NVIDIA Corporation', { isForEveryone: true }), starts('Old Updater', null, { file: null, isMissing: true }),
+  starts('Spotify', 'Spotify AB', { isOn: false }), starts('Steam', 'Valve Corporation'),
+]
+const device: Device = { model: 'Acer Swift Go 14', processor: 'Intel Core Ultra 7 155H', threads: 22, graphics: ['Intel Arc Graphics'], system: 'Windows 11 Home 25H2' }
+const diskStates: DiskState[] = [{ path: 'C:\\', kind: 'SSD', health: 'good', celsius: 41 }, { path: 'D:\\', kind: 'SSD', health: 'good', celsius: null }]
+
 /** Deletes nothing: it only answers what the core would say. */
-const run = ({ chosen: { worktrees, tasks, folders, caches, close, uninstall } }: { chosen: { worktrees: string[]; tasks: string[]; folders: string[]; caches: string[]; close: { pid: number }[]; uninstall: string[] } }): Ran[] => [
-  ...installed.filter((app) => uninstall.includes(app.id)).map((app): Ran => ({ id: `uninstall:${app.id}`, outcome: app.name === 'Blender'
-    ? { kind: 'skipped', reason: 'notRemoved' } : { kind: 'done', freed: app.appBytes, note: app.leftovers.length ? { kind: 'leftoversMoved', count: 1 } : null } })),
+const run = ({ chosen: { worktrees, tasks, folders, caches, close, uninstall } }: { chosen: { worktrees: string[]; tasks: string[]; folders: string[]; caches: string[]; close: { pid: number }[]; uninstall: { id: string; leftovers: string[] }[] } }): Ran[] => [
+  ...installed.flatMap((app) => uninstall.filter(({ id }) => id === app.id).map(({ leftovers }) => ({ ...app, leftovers }))).map((app): Ran => ({ id: `uninstall:${app.id}`, outcome: app.name === 'Blender'
+    ? { kind: 'skipped', reason: 'notRemoved' } : { kind: 'done', freed: app.appBytes, note: app.leftovers.length ? { kind: 'leftoversMoved', count: app.leftovers.length } : null } })),
   ...apps.filter((app) => close.some(({ pid }) => pid === app.pid)).map((app): Ran => app.name === 'Microsoft Word'
     ? { id: `app:${app.pid}`, outcome: { kind: 'skipped', reason: 'stillOpen' } }
-    : { id: `app:${app.pid}`, outcome: { kind: 'done', freed: app.memory, note: null } }),
+    : (closed += app.name === 'Slack' ? 0 : app.memory, { id: `app:${app.pid}`, outcome: { kind: 'done', freed: app.name === 'Slack' ? app.memory * 0.3 : app.memory, note: app.name === 'Slack' ? { kind: 'helpersRunning', count: 2 } : null } })),
   ...clean.worktrees.filter((item) => worktrees.includes(item.path)).map((item, index): Ran => index === 1
     ? { id: item.path, outcome: { kind: 'skipped', reason: 'filesOpen' } }
     : { id: item.path, outcome: { kind: 'done', freed: item.bytes, note: null } }),
@@ -401,6 +411,16 @@ const map: DiskFolder[] = [
   place(`${user}\\.cargo`, 'tool', [piece('registry', 2.1 * GB), piece('bin', 0.6 * GB), piece('git', 0.2 * GB)]),
 ]
 
+/** `?drives=1` stands for a PC with one disk. */
+const drives: Drive[] = [
+  { path: 'C:\\', label: 'Windows', free: 26 * GB, total: 238 * GB, isSystem: true }, { path: 'D:\\', label: 'Data', free: 118.8 * GB, total: 931 * GB, isSystem: false },
+].slice(0, Number(new URLSearchParams(location.search).get('drives') ?? 2))
+const dataMap: DiskFolder[] = [
+  place('D:\\Videos', 'data', [piece('Holiday', 212 * GB), piece('Raw', 164 * GB), piece('Exports', 48 * GB)]),
+  place('D:\\Games', 'data', [piece('SteamLibrary', 231 * GB), piece('Saves', 1.2 * GB)]),
+  place('D:\\Clients', 'data', [piece('Old photos', 3.4 * GB), piece('Proposal', 0.12 * GB)]),
+  place('D:\\', 'data', [piece('backup.zip', 41 * GB, false), piece('notes.txt', 0.001 * GB, false)]),
+]
 const inside: Record<string, DiskPart[]> = {
   ...Object.fromEntries(map.map((folder) => [folder.path, folder.parts])),
   [`${user}\\Code\\web-shop`]: [piece('node_modules', 3.4 * GB), piece('dist', 1.8 * GB), piece('src', 0.9 * GB), piece('public', 0.1 * GB)],
@@ -444,7 +464,7 @@ export const answers: Record<string, unknown> = {
   tools: [{ id: 'fork', name: 'Fork' }, { id: 'vscode', name: 'VS Code' }], open_with: null,
   scan_clean: slowly(clean), run_plan: run,
   work_details: workDetails, load_pull_requests: pullsWith(true), forget_pull_requests: pullsWith(false), open_pull_request: null, open_work: null,
-  read_disk_map: slowly(map), read_disk_contents: diskContents,
+  read_drives: drives, read_disk_map: ({ drive }: { drive: string | null }) => slowly(drive ? dataMap : map)(), read_disk_contents: diskContents,
   git_lines: gitLines, git_history: gitHistory, git_open_commit: null, git_commit: gitCommit, git_commit_diff: gitCommitDiff,
   git_commit_files: gitDone((copy, { files }) => { copy.files = copy.files.filter((file) => !files.includes(file.path)); copy.ahead++ }),
   git_push: gitDone((copy) => { copy.ahead = 0; copy.isPublished = true }), git_update: gitDone((copy) => { copy.behind = 0 }),
@@ -454,7 +474,8 @@ export const answers: Record<string, unknown> = {
   app_version: '0.1.1', check_update: new URLSearchParams(location.search).get('update'), open_release_page: null,
   download_update: () => new Promise((_, refuse) => setTimeout(() => refuse('damaged'), 1500)), start_update: null,
   // `?icons=1` draws a disc, to see how a real icon sits.
-  open_app_icon: icon, installed_icon: icon,
+  open_app_icon: icon, installed_icon: icon, startup_icon: icon,
+  scan_startup: slowly(startup), open_startup_item: null, read_device: device, read_disk_states: diskStates,
   open_apps: apps, open_startup_list: null, scan_installed: slowly(installed), open_app_settings: null, open_feedback: null, send_feedback: ({ note }: { note: { text: string } }) => (note.text.includes('offline') ? 'offline' : 'sent'),
   git_working_copy: gitWorkingCopy, git_file_diff: gitFileDiff, git_branches: ({ repo }: { repo: string }) => branchLists[repo] ?? [],
 }

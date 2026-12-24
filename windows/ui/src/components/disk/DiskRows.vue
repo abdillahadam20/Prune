@@ -45,7 +45,7 @@ const biggest = computed(() => Math.max(...props.folders.map(folderBytes), 1))
       {{ tr('No folder could be measured. Try again.', 'Tidak ada folder yang bisa diukur. Coba lagi.') }}
     </p>
     <button v-if="folders.length > shown && !showsAll"
-      class="mt-3.5 text-[14px] font-semibold text-brand hover:underline" @click="showsAll = true">
+      class="mt-3.5 text-[14px] font-semibold text-accent hover:underline" @click="showsAll = true">
       {{ tr(`Show ${folders.length - shown} smaller folders`, `Tampilkan ${folders.length - shown} folder lain yang lebih kecil`) }}
     </button>
   </div>

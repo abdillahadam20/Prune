@@ -11,5 +11,5 @@ const tint = computed(() => tints[[...props.name].reduce((sum, letter) => (Math.
 </script>
 
 <template>
-  <span role="img" :aria-label="name" class="grid size-[26px] shrink-0 place-items-center rounded-full text-[10.5px] font-bold" :style="{ color: color(tint), background: `color-mix(in srgb, ${color(tint)} 13%, white)` }">{{ initials }}</span>
+  <span role="img" :aria-label="name" class="grid size-[26px] shrink-0 place-items-center rounded-full text-[10.5px] font-bold" :style="{ color: color(tint), background: `color-mix(in srgb, ${color(tint)} 13%, var(--color-surface))` }">{{ initials }}</span>
 </template>

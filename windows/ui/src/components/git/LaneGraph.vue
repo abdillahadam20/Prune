@@ -23,6 +23,6 @@ const lines = computed(() => [
 <template>
   <svg :width="lanes * STEP" :height="height" class="shrink-0 overflow-hidden" aria-hidden="true">
     <path v-for="drawn in lines" :key="drawn.id" :d="drawn.d" :stroke="drawn.stroke" stroke-width="2" fill="none" />
-    <circle :cx="x(graph.lane)" :cy="middle" :r="isSmall ? 3.5 : 5" :fill="isHollow ? 'white' : paint(graph.lane)" :stroke="isHollow ? paint(graph.lane) : 'none'" stroke-width="2" />
+    <circle :cx="x(graph.lane)" :cy="middle" :r="isSmall ? 3.5 : 5" :fill="isHollow ? 'var(--color-surface)' : paint(graph.lane)" :stroke="isHollow ? paint(graph.lane) : 'none'" stroke-width="2" />
   </svg>
 </template>

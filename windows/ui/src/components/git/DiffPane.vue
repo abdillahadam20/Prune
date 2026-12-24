@@ -31,7 +31,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="overflow-hidden rounded-lg border border-line bg-white">
+  <div class="overflow-hidden rounded-lg border border-line bg-surface">
     <p v-if="isLoading" role="status" class="flex items-center gap-2 p-3 text-[12.5px] text-dim"><LoaderCircle :size="13" class="animate-spin" />{{ tr('Reading the changes…', 'Membaca perubahannya…') }}</p>
     <p v-else-if="isTooBig" class="p-3 text-[12.5px] text-dim">{{ tr('Too many changes to show here.', 'Perubahannya terlalu banyak untuk ditampilkan di sini.') }}</p>
     <p v-else-if="failed" class="p-3 text-[12.5px] text-dim">{{ tr('Git could not read this.', 'Git tidak bisa membaca ini.') }}</p>
@@ -45,7 +45,7 @@ onMounted(async () => {
           <span class="min-w-0 flex-1 break-words whitespace-pre-wrap">{{ line.text || ' ' }}</span>
         </div>
       </template>
-      <button v-if="hidden && most < MOST_LINES" type="button" class="p-3 text-[12.5px] font-semibold text-brand" @click="isWhole = true">{{ tr('Show the rest', 'Tampilkan sisanya') }}</button>
+      <button v-if="hidden && most < MOST_LINES" type="button" class="p-3 text-[12.5px] font-semibold text-accent" @click="isWhole = true">{{ tr('Show the rest', 'Tampilkan sisanya') }}</button>
       <p v-else-if="hidden" class="p-3 text-[12.5px] text-dim">{{ tr(`and ${hidden} more lines`, `dan ${hidden} baris lagi`) }}</p>
     </template>
   </div>

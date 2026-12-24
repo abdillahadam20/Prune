@@ -94,7 +94,7 @@ const header = 'px-2.5 pt-2 pb-1 text-[12px] font-semibold text-dim'
     </button>
     <template v-if="isPicking">
       <div class="fixed inset-0 z-10" @click="close" />
-      <div class="absolute top-full left-0 z-20 mt-1.5 w-[400px] rounded-xl border border-line bg-white p-2 shadow-xl" @keydown.escape="close">
+      <div class="absolute top-full left-0 z-20 mt-1.5 w-[400px] rounded-xl border border-line bg-surface p-2 shadow-xl" @keydown.escape="close">
         <input ref="search" v-model="query" type="search" :aria-label="tr('Search, or name a new branch', 'Cari, atau beri nama branch baru')" :placeholder="tr('Search, or name a new branch', 'Cari, atau beri nama branch baru')"
           class="mb-1.5 h-9 w-full rounded-lg border border-line px-3 text-[13.5px] placeholder:text-faint" @keydown.enter.prevent="take" />
         <div class="max-h-[320px] overflow-y-auto text-[13.5px]">

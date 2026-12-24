@@ -113,3 +113,20 @@ fn says_so_when_a_folder_cannot_be_read() {
 
     std::fs::set_permissions(&secret, std::fs::Permissions::from_mode(0o755)).unwrap();
 }
+
+#[test]
+fn shows_every_folder_of_another_disk() {
+    let sandbox = Sandbox::new();
+    let big = "x".repeat(300_000);
+    sandbox.write("Games/Saves/a", &big);
+    sandbox.write(".cargo/b", &big[..100_000]);
+    sandbox.write("backup.zip", &big[..50_000]);
+    sandbox.write("$RECYCLE.BIN/c", &big);
+    sandbox.write("System Volume Information/d", &big);
+
+    let map = disk_map::scan_drive(&sandbox.0);
+    let found: Vec<(String, Kind)> = map.iter().map(|entry| (relative(&sandbox, &entry.path), entry.kind)).collect();
+    assert_eq!(found, [("Games".into(), Kind::Data), (".cargo".into(), Kind::Tool), (String::new(), Kind::Data)]);
+    let beside = map.last().unwrap();
+    assert!(beside.parts.len() == 1 && beside.parts[0].name == "backup.zip" && !beside.parts[0].is_folder);
+}

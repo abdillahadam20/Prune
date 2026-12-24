@@ -25,7 +25,7 @@ defineProps<{
         <i class="size-2.5 shrink-0 rounded-sm" :style="{ background: line.color }" /><span class="min-w-0 flex-1 truncate">{{ line.name }}</span><span class="font-medium tabular-nums">{{ line.value }}</span>
       </li>
     </ul>
-    <p v-if="note" class="mt-3.5 flex gap-2 text-[13px] text-dim"><ShieldCheck :size="15" class="mt-0.5 shrink-0 text-brand" />{{ note }}</p>
+    <p v-if="note" class="mt-3.5 flex gap-2 text-[13px] text-dim"><ShieldCheck :size="15" class="mt-0.5 shrink-0 text-accent" />{{ note }}</p>
     <slot />
   </section>
 </template>

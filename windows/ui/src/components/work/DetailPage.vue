@@ -19,7 +19,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey, true))
 </script>
 
 <template>
-  <button type="button" class="mb-5 flex items-center gap-1.5 text-[13px] font-medium text-brand hover:underline" @click="back"><ChevronLeft :size="15" />{{ tr('All work', 'Semua pekerjaan') }}</button>
+  <button type="button" class="mb-5 flex items-center gap-1.5 text-[13px] font-medium text-accent hover:underline" @click="back"><ChevronLeft :size="15" />{{ tr('All work', 'Semua pekerjaan') }}</button>
   <header>
     <p class="inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-semibold" :class="tint"><component :is="icon" :size="13" :stroke-width="2.5" />{{ pill }}</p>
     <h1 class="mt-3.5 text-[26px] leading-tight font-bold tracking-tight break-words wide:text-[30px]">{{ title }}</h1>
