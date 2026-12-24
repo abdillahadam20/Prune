@@ -235,7 +235,7 @@
     },
     "windows": {
       "question": "Versi Windows-nya sama?",
-      "answer": "Hampir sama. Layar dan konfirmasinya sama. Bedanya di uninstall: app Windows membawa uninstaller sendiri, jadi Prune membuka yang itu, dan hasilnya tidak bisa dibatalkan. Gambar di halaman ini diambil dari app Mac."
+      "answer": "Hampir sama. Layar dan konfirmasinya sama. Bedanya di uninstall: app Windows membawa uninstaller sendiri, jadi Prune membuka yang itu, dan hasilnya tidak bisa dibatalkan. Versi Windows masih baru dan belum banyak yang mencobanya. Gambar di halaman ini diambil dari app Mac."
     },
     "finishedYet": {
       "question": "Sudah jadi?",

@@ -235,7 +235,7 @@
     },
     "windows": {
       "question": "Is the Windows version the same?",
-      "answer": "Nearly. It has the same screens and the same confirmations. The big difference is uninstalling: Windows apps bring their own uninstaller, so Prune opens that one, and it cannot be undone. The pictures on this page are from the Mac app."
+      "answer": "Nearly. It has the same screens and the same confirmations. The big difference is uninstalling: Windows apps bring their own uninstaller, so Prune opens that one, and it cannot be undone. The Windows version is new and few people have tried it. The pictures on this page are from the Mac app."
     },
     "finishedYet": {
       "question": "Is it finished?",
