@@ -51,7 +51,7 @@ private func node(_ pid: pid_t, parent: pid_t = 1, responsible: pid_t? = nil, _ 
 }
 
 @Test func countsOnlyHelpersThatReallyEnded() async throws {
-    let programs = try (0..<2).map { _ in try Process.run(URL(fileURLWithPath: "/bin/sleep"), arguments: ["30"]) }
+    let programs = try (0..<2).map { _ in try Process.run(URL(fileURLWithPath: "/bin/sleep"), arguments: ["600"]) }
     defer { programs[1].terminate() }
     var nodes = AppScanner.nodes().filter { node in programs.contains { $0.processIdentifier == node.pid } }
     #expect(nodes.count == 2 && nodes.allSatisfy(AppScanner.isAlive))
