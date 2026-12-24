@@ -111,11 +111,8 @@ fn run(gh: &Path, arguments: &[&str], folder: Option<&Path>, environment: &[(&st
         let _ = child.kill();
         let _ = child.wait();
     }
-    let text = reader.join().ok().flatten();
-    match status {
-        Some(status) if status.success() => text,
-        _ => None,
-    }
+    // Only a finished gh is read to the end: something it started may still hold the pipe of a stopped one.
+    if status?.success() { reader.join().ok().flatten() } else { None }
 }
 
 /// GitHub's tool must never ask a question, print colours or call home.
