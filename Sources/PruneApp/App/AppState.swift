@@ -297,6 +297,57 @@ final class AppState {
         if scanStep == .hiddenFolders { scanStep = nil }
     }
 
+    /// The startup disk first.
+    private(set) var volumes: [Volume] = []
+    /// The disk shown on the Disk map screen; nil for the startup disk.
+    private(set) var pickedVolume: Volume?
+    /// Maps of the other disks, by where they are mounted. Kept until Prune closes or the user scans again.
+    private(set) var otherMaps: [String: [DiskFolder]] = [:]
+    private var mappingVolumes: Set<String> = []
+
+    var shownMap: [DiskFolder]? { pickedVolume.map { otherMaps[$0.id] } ?? diskMap }
+    var isMappingShown: Bool { pickedVolume.map { mappingVolumes.contains($0.id) } ?? isMappingDisk }
+    /// Where the paths on the shown map start.
+    var mapRoot: URL { pickedVolume?.url ?? FileManager.default.homeDirectoryForCurrentUser }
+
+    func mapPath(_ path: String) -> String { (pickedVolume.map { $0.url.path + "/" } ?? "~/") + path }
+
+    /// Another disk is measured right away, because picking it is asking for it.
+    func pick(_ volume: Volume) {
+        openedDiskFolder = nil
+        pickedVolume = volume.isStartup ? nil : volume
+        if !volume.isStartup, otherMaps[volume.id] == nil { Task { await map(volume) } }
+    }
+
+    func mapShown() async {
+        if let pickedVolume { await map(pickedVolume) } else { await mapDisk() }
+    }
+
+    private func map(_ volume: Volume) async {
+        guard mappingVolumes.insert(volume.id).inserted else { return }
+        let found = await DiskMapScanner.scan(disk: volume.url)
+        mappingVolumes.remove(volume.id)
+        // It may have been taken out in the meantime.
+        if volumes.contains(where: { $0.id == volume.id }) { otherMaps[volume.id] = found }
+    }
+
+    private func refreshVolumes() async {
+        volumes = await Task.detached(priority: .utility) { VolumeScanner.scan() }.value
+        let mounted = Set(volumes.map(\.id))
+        otherMaps = otherMaps.filter { mounted.contains($0.key) }
+        if let picked = pickedVolume, !mounted.contains(picked.id) {
+            openedDiskFolder = nil
+            pickedVolume = nil
+        }
+    }
+
+    func watchVolumes() async {
+        while !Task.isCancelled {
+            await refreshVolumes()
+            try? await Task.sleep(for: .seconds(10))
+        }
+    }
+
     // MARK: Git tasks
 
     /// Last finished worktree scan; nil until the first one completes.

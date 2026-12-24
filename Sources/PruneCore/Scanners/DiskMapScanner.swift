@@ -38,6 +38,28 @@ public enum DiskMapScanner {
         .sorted { ($0.bytes, $1.path) > ($1.bytes, $0.path) }
     }
 
+    /// What macOS keeps on every disk for itself, and the Trash.
+    private static let diskParts: Set<String> = [
+        ".Spotlight-V100", ".fseventsd", ".Trashes", ".DocumentRevisions-V100", ".TemporaryItems", ".PKInstallSandboxManager",
+        ".PKInstallSandboxManager-SystemSoftware", ".com.apple.timemachine.donotpresent", "System Volume Information", "$RECYCLE.BIN",
+    ]
+
+    /// Every folder at the top of a disk that is not the startup disk. All of it is the user's own, so none of it can be cleaned.
+    public static func scan(disk: URL) async -> [DiskFolder] {
+        let top = ((try? FileManager.default.contentsOfDirectory(at: disk, includingPropertiesForKeys: nil)) ?? [])
+            .filter { !diskParts.contains($0.lastPathComponent) }
+        var work: [(folder: String, child: URL)] = []
+        for item in top {
+            guard isFolder(item) else { work.append(("", item)); continue }
+            for child in (try? FileManager.default.contentsOfDirectory(at: item, includingPropertiesForKeys: nil)) ?? [] {
+                work.append((item.lastPathComponent, child))
+            }
+        }
+        return await measure(work).map { DiskFolder(path: $0, kind: .data, parts: sorted($1)) }
+            .filter { $0.bytes > 0 }
+            .sorted { ($0.bytes, $1.path) > ($1.bytes, $0.path) }
+    }
+
     /// What is directly inside any folder, biggest first.
     public static func contents(of folder: URL) async -> [DiskFolder.Part] {
         let children = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []

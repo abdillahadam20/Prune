@@ -45,7 +45,7 @@ struct DiskTiles: View {
                     DiskTile(folder: folder, apps: apps, size: size, isSelected: selected == folder.path)
                 }
                 .buttonStyle(RowStyle())
-                .help("~/\(folder.path), \(ByteFormat.gigabytes(folder.bytes))")
+                .help("\(state.mapPath(folder.path)), \(ByteFormat.gigabytes(folder.bytes))")
                 .offset(x: tile.minX, y: tile.minY)
             }
             if rest > 0, let last = tiles.last {

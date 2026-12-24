@@ -24,6 +24,7 @@ struct RootView: View {
         // Not before the welcome screen is answered.
         .task(id: state.hasStarted) { if state.hasStarted { await state.updates.watch() } }
         .task { await state.watchApps() }
+        .task { await state.watchVolumes() }
     }
 
     private var showsPlan: Bool {
