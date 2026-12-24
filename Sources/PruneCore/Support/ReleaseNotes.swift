@@ -20,6 +20,7 @@ public struct ReleaseNotes: Equatable, Sendable, Identifiable {
                    "Uninstall: urutkan menurut ukuran, nama, atau tanggal pasang, dan pilih sisa file mana yang ikut dibuang."),
                 tr("Home shows your Mac's model, processor, memory and disks.",
                    "Beranda menampilkan model, prosesor, memori, dan disk Mac kamu."),
+                tr("Fixed: a scan no longer asks for access to Apple Music.", "Perbaikan: pemindaian tidak lagi meminta akses ke Apple Music."),
             ]),
             ReleaseNotes(version: "0.2.0", lines: [
                 tr("A new look: the menu is at the top, and Home starts with one scan button.",

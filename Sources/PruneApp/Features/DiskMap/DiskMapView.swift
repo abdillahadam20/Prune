@@ -209,7 +209,7 @@ struct DiskMapView: View {
     }
 
     private var notCountedNote: some View {
-        Text(tr("Mail, Photos and data that macOS protects for other apps are not counted.", "Mail, Photos, dan data app lain yang dilindungi macOS tidak ikut dihitung."))
+        Text(tr("Mail, Photos, Music and data that macOS protects for other apps are not counted.", "Mail, Photos, Music, dan data app lain yang dilindungi macOS tidak ikut dihitung."))
             .font(.system(size: 13)).foregroundStyle(Theme.dim)
     }
 }

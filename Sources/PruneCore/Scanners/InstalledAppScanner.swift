@@ -98,7 +98,7 @@ public enum InstalledAppScanner {
         ]
         let isPlainName = name.count > 2 && !name.contains("/") && !name.hasPrefix(".") && !reservedNames.contains(name.lowercased())
         if isPlainName { paths += ["Application Support/\(name)", "Caches/\(name)", "Logs/\(name)"] }
-        return paths.map { library.appendingPathComponent($0) }.filter { exists($0) && !isLink($0) }
+        return paths.map { library.appendingPathComponent($0) }.filter { !OffLimits.contains($0) && exists($0) && !isLink($0) }
     }
 
     // MARK: Last use
