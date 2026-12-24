@@ -15,6 +15,7 @@ pub mod history;
 pub mod installed;
 pub mod paths;
 pub mod processes;
+pub mod pull_requests;
 pub mod registry;
 pub mod repo_finder;
 pub mod shell;
