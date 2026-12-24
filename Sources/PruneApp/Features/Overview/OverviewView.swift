@@ -8,17 +8,17 @@ struct OverviewView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                ZStack(alignment: .topTrailing) {
+                Group {
                     if state.isScanningSystem {
                         ScanSection().transition(.opacity)
                     } else if let usage = state.usage {
                         ScoreRow(score: HealthScore(usage), usage: usage)
                             .frame(maxWidth: .infinity, alignment: .leading).transition(.opacity)
+                    } else {
+                        ScanStatus()
                     }
-                    HStack(spacing: 14) { ScanStatus() }
-                        .font(.system(size: 14)).foregroundStyle(Theme.dim).lineLimit(1)
                 }
-                .frame(maxWidth: .infinity, alignment: .topTrailing)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
                 VStack(spacing: 14) {
                     GeometryReader { box in
                         let room = max(box.size.width - 14, 0)
@@ -56,23 +56,30 @@ private struct ScanStatus: View {
     @Environment(AppState.self) private var state
 
     var body: some View {
-        if state.isScanningSystem {
-            EmptyView()
-        } else if let step = state.scanStep {
-            ProgressView().controlSize(.small)
-            Text(step.title)
-        } else {
-            if let date = state.scannedAt {
-                Text(Date().timeIntervalSince(date) < 60 ? tr("Scanned just now", "Baru saja dipindai") : tr("Scanned ", "Dipindai ") + ago(date))
+        HStack(spacing: 14) {
+            if let step = state.scanStep {
+                ProgressView().controlSize(.small)
+                Text(step.title)
+            } else {
+                Button { Task { await state.scanSystem() } } label: {
+                    Label(tr("Scan system", "Pindai sistem"), systemImage: "arrow.clockwise")
+                        .font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
+                        .padding(.horizontal, 20).frame(height: 42)
+                        .background(Theme.brand, in: RoundedRectangle(cornerRadius: 11))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(RowStyle())
+                .fixedSize()
+                .help(tr("Looks at everything again. Nothing is deleted.", "Memeriksa semuanya lagi. Tidak ada yang dihapus."))
+                .disabled(state.isRunningPlan)
+                if let date = state.scannedAt {
+                    Text(Date().timeIntervalSince(date) < 60 ? tr("Scanned just now", "Baru saja dipindai") : tr("Scanned ", "Dipindai ") + ago(date))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
-            Button { Task { await state.scanSystem() } } label: {
-                Label(tr("Scan system", "Pindai sistem"), systemImage: "arrow.clockwise")
-            }
-            .buttonStyle(QuietButtonStyle(isTinted: true))
-            .fixedSize()
-            .help(tr("Looks at everything again. Nothing is deleted.", "Memeriksa semuanya lagi. Tidak ada yang dihapus."))
-            .disabled(state.isRunningPlan)
         }
+        .font(.system(size: 14)).foregroundStyle(Theme.dim).lineLimit(2)
+        .frame(minHeight: 42)
     }
 }
 
@@ -99,8 +106,7 @@ private struct ScoreRow: View {
                     number
                     summary
                     Spacer(minLength: 0)
-                    // Below the scan button, which sits in the corner above.
-                    meters.padding(.top, 48)
+                    meters
                 }
             }
         }
@@ -119,6 +125,8 @@ private struct ScoreRow: View {
                 .lineLimit(2).fixedSize(horizontal: false, vertical: true)
             Text(explanation).font(.system(size: 15)).lineSpacing(4).foregroundStyle(Theme.dim)
                 .fixedSize(horizontal: false, vertical: true)
+            // Right under what it found, where the eye already is.
+            ScanStatus().padding(.top, 6)
         }
         .frame(maxWidth: 480, alignment: .leading)
     }
