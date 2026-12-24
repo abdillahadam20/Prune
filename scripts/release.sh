@@ -7,7 +7,14 @@ set -eu
 cd "$(dirname "$0")/.."
 
 VERSION="${VERSION:-0.1.0}"
-UNIVERSAL=1 VERSION="$VERSION" ./scripts/bundle.sh
+# The same certificate for every release, or macOS takes each update for a new app and asks for
+# every permission again. It is self-made and lives only in the maintainer's keychain.
+SIGN_IDENTITY="${SIGN_IDENTITY:-Prune Code Signing}"
+if [ "$SIGN_IDENTITY" != "-" ] && ! security find-identity -p codesigning | grep -qF "$SIGN_IDENTITY"; then
+  echo "No certificate \"$SIGN_IDENTITY\" in the keychain. SIGN_IDENTITY=- builds without one, not for a release." >&2
+  exit 1
+fi
+UNIVERSAL=1 VERSION="$VERSION" SIGN_IDENTITY="$SIGN_IDENTITY" ./scripts/bundle.sh
 
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
