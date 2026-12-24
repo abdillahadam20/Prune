@@ -40,6 +40,7 @@ struct OverviewView: View {
                         }
                     }
                     .frame(height: 232)
+                    DeviceCard()
                 }
                 .padding(.top, 20)
             }

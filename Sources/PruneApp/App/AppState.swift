@@ -331,6 +331,22 @@ final class AppState {
         if volumes.contains(where: { $0.id == volume.id }) { otherMaps[volume.id] = found }
     }
 
+    /// What this Mac is; nil until it is read once.
+    private(set) var device: DeviceInfo?
+    /// By where the disk is mounted. Without an entry the disk said nothing.
+    private(set) var diskHealth: [String: DiskHealth] = [:]
+    private var askedHealth: Set<String> = []
+
+    /// Once for every disk that shows up: it takes a moment, and it does not change by the minute.
+    private func readHealth() async {
+        let mounted = Set(volumes.map(\.id))
+        askedHealth.formIntersection(mounted)
+        diskHealth = diskHealth.filter { mounted.contains($0.key) }
+        for volume in volumes where askedHealth.insert(volume.id).inserted {
+            diskHealth[volume.id] = await Task.detached(priority: .utility) { DeviceScanner.health(of: volume.url) }.value
+        }
+    }
+
     private func refreshVolumes() async {
         volumes = await Task.detached(priority: .utility) { VolumeScanner.scan() }.value
         let mounted = Set(volumes.map(\.id))
@@ -342,8 +358,10 @@ final class AppState {
     }
 
     func watchVolumes() async {
+        device = DeviceScanner.scan()
         while !Task.isCancelled {
             await refreshVolumes()
+            await readHealth()
             try? await Task.sleep(for: .seconds(10))
         }
     }
