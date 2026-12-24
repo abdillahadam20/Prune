@@ -1,0 +1,256 @@
+//! Git worktrees and how far along each of them is. Only reads.
+
+use crate::paths;
+use crate::processes::{self, RunningProcess};
+use crate::pull_requests::PullRequest;
+use crate::shell::{git, git_succeeds};
+use serde::Serialize;
+use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Worktree {
+    pub path: PathBuf,
+    pub head: String,
+    pub branch: Option<String>,
+    pub is_main: bool,
+    /// Git reports the folder as gone.
+    pub is_prunable: bool,
+    /// Someone ran `git worktree lock`; git refuses to remove it.
+    pub is_locked: bool,
+}
+
+/// Where a worktree's branch stands against the repo's main branch.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase", tag = "kind")]
+pub enum WorkState {
+    /// The repo's own folder, or a worktree on the main branch.
+    Main,
+    /// Every commit is already in the main branch.
+    Merged { into: String },
+    /// Branch made, nothing committed yet.
+    NoCommits,
+    /// `ahead` is None when there is no main branch to compare with.
+    Unmerged { ahead: Option<u32> },
+    Detached,
+    /// The folder is gone; git still lists it.
+    Missing,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum WorkCategory { Active, Done, NeedsCheck }
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkItem {
+    pub repo: PathBuf,
+    pub worktree: Worktree,
+    pub state: WorkState,
+    /// None when git could not tell, which must never read as "nothing to lose".
+    pub uncommitted_files: Option<usize>,
+    /// Seconds since 1970.
+    pub last_commit: Option<i64>,
+    /// Files git ignores, such as .env, that exist nowhere else and would be lost. None when unknown.
+    pub local_only_files: Option<Vec<String>>,
+    /// A program working inside the folder right now.
+    pub running_program: Option<String>,
+    /// Only when the user turned on GitHub.
+    pub pull_request: Option<PullRequest>,
+}
+
+const STALE_AFTER: i64 = 30 * 24 * 3600;
+
+pub fn now() -> i64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |time| time.as_secs() as i64)
+}
+
+impl WorkItem {
+    pub fn is_stale(&self, now: i64) -> bool { self.last_commit.is_some_and(|date| now - date > STALE_AFTER) }
+
+    /// Merged on GitHub in a way git cannot see, such as a squash. The last commit here must be the one GitHub merged.
+    pub fn is_merged_on_github(&self) -> bool {
+        matches!(self.state, WorkState::Unmerged { .. })
+            && self.pull_request.as_ref().is_some_and(|pull| pull.is_in_main && !pull.head.is_empty() && pull.head == self.worktree.head)
+    }
+
+    /// Whether the user may still remove it by hand when it is not finished. Never pre-ticked, always asked.
+    pub fn can_be_removed(&self) -> bool {
+        !self.worktree.is_main && self.state != WorkState::Missing && !self.worktree.is_locked && self.running_program.is_none()
+    }
+
+    /// "Done" means safe to remove: merged with nothing that exists only there, or a folder that is gone.
+    pub fn category(&self, now: i64) -> WorkCategory {
+        if self.running_program.is_some() { return WorkCategory::Active }
+        if matches!(self.state, WorkState::Merged { .. }) || self.is_merged_on_github() {
+            let nothing_to_lose = self.uncommitted_files == Some(0) && self.local_only_files.as_ref().is_some_and(Vec::is_empty);
+            return if nothing_to_lose && !self.worktree.is_locked { WorkCategory::Done } else { WorkCategory::NeedsCheck };
+        }
+        match self.state {
+            // The drive may only be unplugged: then its root is missing too.
+            WorkState::Missing => {
+                if self.worktree.is_locked || !has_drive(&self.worktree.path) { WorkCategory::NeedsCheck } else { WorkCategory::Done }
+            }
+            WorkState::Main => WorkCategory::Active,
+            _ => if self.is_stale(now) { WorkCategory::NeedsCheck } else { WorkCategory::Active },
+        }
+    }
+}
+
+fn has_drive(path: &Path) -> bool {
+    if path.starts_with("/Volumes") { return false }
+    path.ancestors().last().is_some_and(Path::exists)
+}
+
+pub fn parse(porcelain: &str) -> Vec<Worktree> {
+    let text = porcelain.replace("\r\n", "\n");
+    let blocks = text.split("\n\n").filter_map(|block| {
+        let mut tree = Worktree { path: PathBuf::new(), head: String::new(), branch: None, is_main: false, is_prunable: false, is_locked: false };
+        for line in block.lines() {
+            let (word, rest) = line.split_once(' ').unwrap_or((line, ""));
+            match word {
+                "worktree" => tree.path = PathBuf::from(rest),
+                "HEAD" => tree.head = rest.into(),
+                "branch" => tree.branch = Some(rest.trim_start_matches("refs/heads/").into()),
+                "prunable" => tree.is_prunable = true,
+                "locked" => tree.is_locked = true,
+                _ => {}
+            }
+        }
+        (!tree.path.as_os_str().is_empty()).then_some(tree)
+    });
+    // Git lists the repo's own folder first.
+    blocks.enumerate().map(|(index, tree)| Worktree { is_main: index == 0, ..tree }).collect()
+}
+
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct WorkScan { pub repos: Vec<PathBuf>, pub items: Vec<WorkItem> }
+
+/// Finds every repo under the given folders and inspects each of their worktrees.
+pub fn scan(roots: &[PathBuf]) -> WorkScan {
+    // A chosen folder can sit inside another root.
+    let mut repos: Vec<PathBuf> = roots.iter().flat_map(|root| crate::repo_finder::repos(root)).collect();
+    repos.sort_by_key(|repo| paths::key(repo));
+    repos.dedup_by_key(|repo| paths::key(repo));
+    let processes = processes::all().unwrap_or_default();
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let items = std::sync::Mutex::new(vec![]);
+    // Git waits for the disk most of the time, but too many at once would slow the PC down.
+    std::thread::scope(|threads| {
+        for _ in 0..repos.len().min(6) {
+            threads.spawn(|| {
+                while let Some(repo) = repos.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
+                    let found = inspect_repo(repo, &processes);
+                    items.lock().unwrap().extend(found);
+                }
+            });
+        }
+    });
+    let mut items: Vec<WorkItem> = items.into_inner().unwrap();
+    items.sort_by(|a, b| a.worktree.path.cmp(&b.worktree.path));
+    WorkScan { repos, items }
+}
+
+/// Every worktree of one repo.
+pub fn inspect_repo(repo: &Path, processes: &[RunningProcess]) -> Vec<WorkItem> {
+    let Some(list) = git(&["worktree", "list", "--porcelain"], repo) else { return vec![] };
+    let bases = base_refs(repo);
+    parse(&list).into_iter().map(|tree| inspect(tree, repo, &bases, processes)).collect()
+}
+
+/// The refs a finished branch ends up in: origin's default branch and its local twin,
+/// or main/master when the repo has no origin/HEAD.
+pub fn base_refs(repo: &Path) -> Vec<String> {
+    let exists = |name: &str| git_succeeds(&["rev-parse", "--verify", "--quiet", &format!("{name}^{{commit}}")], repo);
+    let head = git(&["symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"], repo).unwrap_or_default();
+    let head = head.trim();
+    if !head.is_empty() {
+        return match head.strip_prefix("origin/") {
+            Some(local) if exists(local) => vec![head.into(), local.into()],
+            _ => vec![head.into()],
+        };
+    }
+    ["origin/main", "origin/master", "main", "master"].into_iter().filter(|name| exists(name)).map(String::from).collect()
+}
+
+fn inspect(tree: Worktree, repo: &Path, bases: &[String], processes: &[RunningProcess]) -> WorkItem {
+    let exists = tree.path.exists();
+    let is_base = |branch: &String| bases.iter().any(|base| base.strip_prefix("origin/").unwrap_or(base) == branch);
+    let state = if tree.is_prunable || !exists {
+        WorkState::Missing
+    } else if tree.is_main || tree.branch.as_ref().is_some_and(is_base) {
+        WorkState::Main
+    } else if let Some(branch) = &tree.branch {
+        branch_state(branch, &tree.head, repo, bases)
+    } else {
+        WorkState::Detached
+    };
+    WorkItem {
+        repo: repo.into(),
+        uncommitted_files: if exists { uncommitted_files(&tree.path) } else { Some(0) },
+        last_commit: git(&["log", "-1", "--format=%ct", &tree.head], repo).and_then(|text| text.trim().parse().ok()),
+        local_only_files: if exists && !tree.is_main { local_only_files(&tree.path, repo) } else { Some(vec![]) },
+        running_program: processes::main_in(&tree.path, processes),
+        worktree: tree,
+        state,
+        pull_request: None,
+    }
+}
+
+fn branch_state(branch: &str, head: &str, repo: &Path, bases: &[String]) -> WorkState {
+    let Some(first) = bases.first() else { return WorkState::Unmerged { ahead: None } };
+    if let Some(base) = bases.iter().find(|base| git_succeeds(&["merge-base", "--is-ancestor", head, base], repo)) {
+        // A branch nobody committed on also sits inside main, so ask the reflog whether commits were
+        // made on it. Without a reflog, fall back to "moved past where main is".
+        let had_commits = made_commits(branch, repo)
+            .unwrap_or_else(|| git(&["rev-parse", base], repo).is_none_or(|main| main.trim() != head));
+        return if had_commits { WorkState::Merged { into: base.clone() } } else { WorkState::NoCommits };
+    }
+    let ahead = git(&["rev-list", "--count", &format!("{first}..{head}")], repo).and_then(|text| text.trim().parse().ok());
+    WorkState::Unmerged { ahead }
+}
+
+/// Fast-forwards and pulls do not count: they bring in other people's work. None without a reflog.
+fn made_commits(branch: &str, repo: &Path) -> Option<bool> {
+    let log = git(&["reflog", "show", "--format=%gs", &format!("refs/heads/{branch}"), "--"], repo)?;
+    let mut entries = log.lines().filter(|line| !line.is_empty()).peekable();
+    entries.peek()?;
+    Some(entries.any(|entry| ["commit", "cherry-pick", "rebase", "revert"].iter().any(|word| entry.starts_with(word))))
+}
+
+fn uncommitted_files(folder: &Path) -> Option<usize> {
+    Some(git(&["status", "--porcelain"], folder)?.lines().filter(|line| !line.is_empty()).count())
+}
+
+/// Folders and files a build or install brings back.
+const REGENERABLE: &[&str] = &[
+    "node_modules", ".next", ".nuxt", ".turbo", ".svelte-kit", ".vite", ".parcel-cache", ".cache", ".swc", "dist", "build", "out",
+    "coverage", "target", "vendor", "Pods", "DerivedData", ".build", ".gradle", ".venv", "venv", "__pycache__", ".pytest_cache",
+    ".mypy_cache", ".ruff_cache", ".eslintcache", ".DS_Store", "Thumbs.db", "desktop.ini", ".vs", "next-env.d.ts",
+];
+
+/// `git worktree remove` deletes ignored files without a word, so look for ones worth keeping:
+/// not regenerable, and missing from or different in the repo's own folder.
+fn local_only_files(folder: &Path, repo: &Path) -> Option<Vec<String>> {
+    let list = git(&["ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "-z"], folder)?;
+    let is_kept = |path: &&str| {
+        let name = path.trim_end_matches('/').rsplit('/').next().unwrap_or(path);
+        !REGENERABLE.contains(&name) && !name.ends_with(".log") && !name.ends_with(".tsbuildinfo") && !is_same(&folder.join(path), &repo.join(path))
+    };
+    Some(list.split('\0').filter(|path| !path.is_empty()).filter(is_kept).map(String::from).collect())
+}
+
+/// Same contents, all the way down. Anything unreadable, and any link, counts as different.
+fn is_same(a: &Path, b: &Path) -> bool {
+    let (Ok(first), Ok(second)) = (std::fs::symlink_metadata(a), std::fs::symlink_metadata(b)) else { return false };
+    if [&first, &second].iter().any(|meta| paths::is_link(meta) || paths::is_cloud(meta)) { return false }
+    if first.is_dir() != second.is_dir() { return false }
+    if !first.is_dir() { return first.len() == second.len() && matches!((std::fs::read(a), std::fs::read(b)), (Ok(x), Ok(y)) if x == y) }
+    let names = |folder: &Path| -> Option<Vec<_>> {
+        let mut names = std::fs::read_dir(folder).ok()?.map(|entry| entry.map(|entry| entry.file_name())).collect::<Result<Vec<_>, _>>().ok()?;
+        names.sort();
+        Some(names)
+    };
+    matches!((names(a), names(b)), (Some(x), Some(y)) if x == y && x.iter().all(|name| is_same(&a.join(name), &b.join(name))))
+}

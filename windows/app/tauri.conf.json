@@ -1,0 +1,28 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Prune",
+  "identifier": "io.github.abdillahadam20.prune",
+  "build": {
+    "frontendDist": "../ui/dist",
+    "devUrl": "http://localhost:1420",
+    "beforeDevCommand": { "script": "pnpm dev", "cwd": "../ui" },
+    "beforeBuildCommand": { "script": "pnpm build", "cwd": "../ui" }
+  },
+  "app": {
+    "windows": [
+      { "title": "Prune", "width": 1440, "height": 900, "minWidth": 1100, "minHeight": 720, "theme": "Light", "backgroundColor": "#ffffff" }
+    ],
+    "security": { "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src ipc: http://ipc.localhost" }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": ["icons/icon.png", "icons/icon.ico"],
+    "publisher": "Adam Abdillah",
+    "license": "MIT",
+    "licenseFile": "../../LICENSE",
+    "category": "Utility",
+    "shortDescription": "See what fills your PC, then clean it up",
+    "windows": { "nsis": { "installMode": "currentUser", "languages": ["English", "Indonesian"] } }
+  }
+}

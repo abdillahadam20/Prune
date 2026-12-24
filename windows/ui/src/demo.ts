@@ -1,0 +1,460 @@
+import type {
+  Category, ChosenFolder, Cleanable, CommitDetails, CommitFile, DiffLine, DiskContents, DiskFolder, DiskPart, BranchLine, GitBranch, GitCommit, GitCopy,
+  FolderWork, GitHistory, GitOutcome, GitRef, GraphRow, InstalledApp, OpenApp, OwnPullRequest, PullProblem, PullRequest, Pulls, Ran, Reading, State, Work, WorkDetails, WorkItem,
+} from './api'
+
+const GB = 1_000_000_000
+const GiB = 1_073_741_824
+const day = 86_400
+
+function task(repo: string, branch: string, hours: number, category: Category, state: State, more: Partial<WorkItem> = {}): WorkItem {
+  return {
+    repo: `C:\\Users\\dina\\Code\\${repo}`,
+    worktree: { path: `C:\\Users\\dina\\Code\\${repo}-${branch.split('/').pop()}`, head: 'a1b2c3d', branch, isMain: false, isLocked: false },
+    state, category, uncommittedFiles: 0, lastCommit: Date.now() / 1000 - hours * 3600, localOnlyFiles: [], runningProgram: null, pullRequest: null, ...more,
+  }
+}
+
+/** Different at every reading, so the small graphs have something to draw. */
+let readings = 0
+let busy = 0
+const readUsage = (): Reading => {
+  const wave = 0.28 + 0.16 * Math.sin(readings / 5) + 0.08 * Math.sin(readings * 1.7)
+  busy += wave
+  readings++
+  return { ...usage, usage: { ...usage.usage, memoryUsed: (11.2 + Math.sin(readings / 9)) * GiB }, cpu: { busy, total: readings } }
+}
+const usage: Reading = {
+  cpu: null,
+  usage: { memoryUsed: 11.2 * GiB, memoryTotal: 16 * GiB, swapUsed: 2.4 * GiB, swapTotal: 8 * GiB, diskFree: 26 * GB, diskTotal: 238 * GB },
+  health: { value: 84, level: 'healthy', problems: ['disk'] },
+}
+
+const ago = (hours: number) => Date.now() / 1000 - hours * 3600
+const folder = (path: string, bytes: number, files: [string, number][], isLoose = false): FolderWork => {
+  const changed = files.map(([path, hours]) => ({ path, changedAt: ago(hours) }))
+  return { path: `C:\\Users\\dina\\${path}`, isLoose, bytes: bytes * GB, files: changed, latest: changed[0]! }
+}
+
+const mainOf = (repo: string, hours: number, uncommittedFiles = 0): WorkItem => {
+  const item = task(repo, 'main', hours, 'active', { kind: 'main' }, { uncommittedFiles })
+  return { ...item, worktree: { ...item.worktree, path: item.repo, isMain: true } }
+}
+const work: Work = {
+  chosen: [],
+  folders: [
+    folder('Documents\\Campaign photos', 2.7, [['selection\\poster-final.psd', 5], ['selection\\poster-draft.psd', 29], ['raw\\DSC_0412.jpg', 77]]),
+    folder('Documents\\Thesis', 0.24, [['chapter-3.docx', 22], ['sources.xlsx', 50]]),
+    folder('Desktop', 0.41, [['budget 2027.xlsx', 9], ['screen recording.mp4', 31]], true),
+    folder('Downloads\\old-website', 0.9, [['index.html', 24 * 19]]),
+  ],
+  hasGithub: true,
+  repos: ['C:\\Users\\dina\\Code\\web-shop', 'C:\\Users\\dina\\Code\\travel-blog'],
+  items: [
+    mainOf('web-shop', 3, 1), mainOf('travel-blog', 1500),
+    task('web-shop', 'feat/one-page-checkout', 2, 'active', { kind: 'unmerged', ahead: 3 }, { uncommittedFiles: 2 }),
+    task('travel-blog', 'feat/dark-mode', 26, 'active', { kind: 'unmerged', ahead: 1 }),
+    task('web-shop', 'feat/search-filters', 74, 'done', { kind: 'merged', into: 'main' }),
+    task('web-shop', 'fix/invoice-total', 146, 'done', { kind: 'merged', into: 'main' }),
+    task('travel-blog', 'feat/photo-gallery', 190, 'done', { kind: 'merged', into: 'main' }),
+    task('web-shop', 'feat/coupon-codes', 125, 'needsCheck', { kind: 'merged', into: 'main' }, { localOnlyFiles: ['.env'] }),
+  ],
+}
+
+const github = (repo: string, number: number) => `https://github.com/dina/${repo}/pull/${number}`
+const pull = (repo: string, number: number, more: Partial<PullRequest>): PullRequest => ({ number, url: github(repo, number), state: 'open', isApproved: false, changesRequested: false, hasFailedChecks: false, head: 'a1b2c3d', base: 'main', isInMain: false, ...more })
+const pullOf: Record<string, PullRequest> = {
+  'feat/one-page-checkout': pull('web-shop', 48, {}), 'feat/dark-mode': pull('travel-blog', 17, { isApproved: true }), 'fix/invoice-total': pull('web-shop', 45, { state: 'merged', isInMain: true }),
+}
+const own = (project: string, number: number, title: string, hours: number, stage: OwnPullRequest['stage'], trouble: OwnPullRequest['trouble'] = null): OwnPullRequest => ({ number, title, project, url: github(project, number), date: ago(hours), stage, trouble })
+const ownPulls = [
+  own('web-shop', 44, 'Fix rounding in the cart', 30, 'needsYou', 'failedChecks'), own('travel-blog', 17, 'Add a dark mode', 20, 'ready'), own('web-shop', 48, 'Checkout on one page', 2, 'waiting'),
+  own('travel-blog', 18, 'Try a new map', 52, 'draft'), own('web-shop', 45, 'Correct the invoice total', 140, 'merged'), own('travel-blog', 15, 'Photo gallery', 160, 'merged'),
+]
+/** `?pulls=notInstalled`, `notSignedIn` or `unreadable` shows what goes wrong. */
+const pullTrouble = new URLSearchParams(location.search).get('pulls')
+const pullsWith = (isOn: boolean) => (): Pulls => {
+  const problem: PullProblem | null = !isOn || !pullTrouble ? null : pullTrouble === 'unreadable' ? { kind: 'unreadable', names: ['web-shop'] } : { kind: pullTrouble as 'notInstalled' | 'notSignedIn' }
+  return { tasks: work.items.map((item) => ({ path: item.worktree.path, category: item.category, pullRequest: isOn && !problem ? pullOf[item.worktree.branch ?? ''] ?? null : null })), own: isOn && !problem ? ownPulls : null, problem }
+}
+const workDetails = ({ path }: { path: string }): WorkDetails => {
+  const item = work.items.find((item) => item.worktree.path === path)
+  if (!item) throw new Error('that task was not in the last scan')
+  const files: WorkDetails['files'] = [{ path: 'src/checkout/Summary.vue', kind: 'changed' }, { path: 'src/checkout/address.ts', kind: 'added' }]
+  return {
+    commits: item.state.kind === 'unmerged' ? ['Show the total while typing', 'Put address and payment on one page', 'Start the new checkout'].slice(0, item.state.ahead ?? 0).map((subject, index) => ({ hash: `a1b2c3${index}`, date: ago(2 + index * 9), subject })) : [],
+    files: item.uncommittedFiles ? files : [], programs: item.uncommittedFiles ? ['node'] : [], createdAt: ago(24 * 9),
+  }
+}
+
+const local = 'C:\\Users\\dina\\AppData\\Local'
+const clean: Cleanable = {
+  worktrees: work.items.map((item, index) => ({ path: item.worktree.path, bytes: [3.2, 1.1, 2.1, 0.8, 1.4, 0.9, 0.6, 0.3][index]! * GB })),
+  caches: [
+    { id: 'gradle', isTool: true, name: 'Gradle', path: 'C:\\Users\\dina\\.gradle\\caches', bytes: 3.1 * GB },
+    { id: 'npm', isTool: true, name: 'npm', path: `${local}\\npm-cache\\_cacache`, bytes: 1.8 * GB },
+    { id: 'chrome', isTool: false, name: 'Google Chrome', path: `${local}\\Google\\Chrome\\User Data`, bytes: 0.7 * GB },
+    { id: 'temp', isTool: false, name: 'Temp', path: `${local}\\Temp`, bytes: 0.4 * GB },
+  ],
+}
+
+const open = (pid: number, name: string, memory: number, idleMinutes: number, more: Partial<OpenApp> = {}): OpenApp =>
+  ({ pid, name, startedAt: 1, memory: memory * GiB, program: null, isInFront: false, wasUsed: true, idleSeconds: idleMinutes * 60, ...more })
+const apps = [
+  open(11, 'Google Chrome', 3.1, 0, { isInFront: true }), open(12, 'Visual Studio Code', 1.9, 4), open(13, 'Figma', 1.2, 96),
+  open(14, 'Windows Terminal', 0.8, 12, { program: 'node' }), open(15, 'Slack', 0.62, 41), open(16, 'Spotify', 0.38, 185, { wasUsed: false }), open(17, 'Microsoft Word', 0.29, 8),
+]
+
+const program = (name: string, appBytes: number, leftoverBytes: number, days: number, evidence: InstalledApp['evidence'], isRunning = false, blocker: InstalledApp['blocker'] = null): InstalledApp => ({
+  id: `pc64:${name}`, name, publisher: null, lastSign: evidence && Date.now() / 1000 - days * day, evidence, leftovers: leftoverBytes ? [`C:\\Users\\dina\\AppData\\Roaming\\${name}`] : [],
+  appBytes: appBytes * GB, leftoverBytes: leftoverBytes * GB, isRunning, blocker, isRare: days > 90 && !!evidence && !isRunning,
+})
+const installed = [
+  program('Android Studio', 3.4, 1.1, 212, 'opened'), program('Blender', 1.3, 0.2, 154, 'opened'), program('OBS Studio', 0.5, 0.1, 131, 'dataChanged'), program('Google Chrome', 0.8, 0, 0, 'opened', true),
+  program('Visual Studio Code', 0.5, 0.6, 1, 'opened'), program('VLC media player', 0.2, 0, 20, 'installed'), program('Printer tools', 0.09, 0, 0, null, false, 'noUninstaller'), program('Small tool', 0, 0, 40, 'installed'),
+]
+
+/** Deletes nothing: it only answers what the core would say. */
+const run = ({ chosen: { worktrees, tasks, folders, caches, close, uninstall } }: { chosen: { worktrees: string[]; tasks: string[]; folders: string[]; caches: string[]; close: { pid: number }[]; uninstall: string[] } }): Ran[] => [
+  ...installed.filter((app) => uninstall.includes(app.id)).map((app): Ran => ({ id: `uninstall:${app.id}`, outcome: app.name === 'Blender'
+    ? { kind: 'skipped', reason: 'notRemoved' } : { kind: 'done', freed: app.appBytes, note: app.leftovers.length ? { kind: 'leftoversMoved', count: 1 } : null } })),
+  ...apps.filter((app) => close.some(({ pid }) => pid === app.pid)).map((app): Ran => app.name === 'Microsoft Word'
+    ? { id: `app:${app.pid}`, outcome: { kind: 'skipped', reason: 'stillOpen' } }
+    : { id: `app:${app.pid}`, outcome: { kind: 'done', freed: app.memory, note: null } }),
+  ...clean.worktrees.filter((item) => worktrees.includes(item.path)).map((item, index): Ran => index === 1
+    ? { id: item.path, outcome: { kind: 'skipped', reason: 'filesOpen' } }
+    : { id: item.path, outcome: { kind: 'done', freed: item.bytes, note: null } }),
+  ...clean.worktrees.filter((item) => tasks.includes(item.path)).map((item): Ran => ({ id: `task:${item.path}`, outcome: { kind: 'done', freed: item.bytes, note: { kind: 'branchKept' } } })),
+  ...[...work.folders, ...chosenFolders].filter((item) => folders.includes(item.path)).map((item): Ran => ({ id: `folder:${item.path}`, outcome: { kind: 'done', freed: item.bytes, note: null } })),
+  ...clean.caches.filter((item) => caches.includes(item.id)).map((item): Ran => ({ id: item.id, outcome: { kind: 'done', freed: item.bytes, note: null } })),
+]
+
+const shop = 'C:\\Users\\dina\\Code\\web-shop'
+const blog = 'C:\\Users\\dina\\Code\\travel-blog'
+const hash = (index: number) => index.toString(16).padStart(2, '0').repeat(20)
+
+const branch = (name: string): GitRef => ({ name, kind: 'branch' })
+const remote = (name: string): GitRef => ({ name, kind: 'remote' })
+const tag = (name: string): GitRef => ({ name, kind: 'tag' })
+
+function commit(index: number, subject: string, parents: number[], refs: GitRef[], days: number, author = 'Dina Putri'): GitCommit {
+  return { hash: hash(index), parents: parents.map(hash), author, date: Date.now() / 1000 - days * day, subject, refs, fileCount: null }
+}
+
+/** The core's own lane reader, for the made-up commits. */
+function graph(commits: { hash: string; parents: string[] }[]): GraphRow[] {
+  const lanes: (string | null)[] = []
+  const free = () => { const gap = lanes.indexOf(null); return gap >= 0 ? gap : lanes.push(null) - 1 }
+  return commits.map(({ hash, parents }) => {
+    const all = lanes.map((target, lane) => ({ target, lane }))
+    const incoming = all.filter(({ target }) => target === hash).map(({ lane }) => lane)
+    const passing = all.filter(({ target }) => target && target !== hash).map(({ lane }) => lane)
+    const lane = incoming[0] ?? free()
+    for (const end of incoming) lanes[end] = null
+    const outgoing = parents.map((parent, index) => {
+      const known = lanes.indexOf(parent)
+      const target = index === 0 ? lane : known >= 0 ? known : free()
+      lanes[target] = parent
+      return target
+    })
+    return { lane, incoming, passing, outgoing }
+  })
+}
+
+const shopCommits: GitCommit[] = [
+  commit(1, "Merge branch 'feat/coupon-codes'", [2, 3], [branch('main')], 0.1),
+  commit(2, 'Show the discount in the basket', [4], [], 0.4, 'Budi Santoso'),
+  commit(3, 'Validate a coupon at checkout', [4], [branch('feat/coupon-codes')], 0.3, 'Budi Santoso'),
+  commit(4, 'Keep the cart between visits', [5], [remote('origin/main')], 1.2),
+  commit(5, 'Round prices before tax', [6], [tag('v1.2.1')], 2.4),
+  commit(6, 'Send the receipt by email', [7], [], 3.1),
+  commit(7, 'Add a second address step', [8], [], 4.6),
+  commit(8, 'Load product images lazily', [9], [], 6.0),
+  commit(9, 'Show sold-out sizes', [10], [], 8.3),
+  commit(10, 'Ask for the size before adding', [11], [], 11.5),
+  commit(11, 'Filter by price', [12], [], 15.2),
+  commit(12, 'Sort the results by price', [13], [], 19.4),
+  commit(13, 'Add the first checkout page', [14], [], 27.1),
+  commit(14, 'Start the shop', [], [], 41.5),
+  commit(15, 'Show the total while you type', [16], [branch('feat/one-page-checkout')], 0.08),
+  commit(16, 'Put the address and payment on one page', [17], [], 0.9),
+  commit(17, 'Move the basket next to the form', [4], [remote('origin/feat/one-page-checkout')], 1.1),
+  commit(18, 'Copy a link to a product', [19], [remote('origin/share')], 5.2, 'Budi Santoso'),
+  commit(19, 'Add share buttons', [8], [], 5.6, 'Budi Santoso'),
+].sort((a, b) => b.date - a.date)
+
+const blogCommits: GitCommit[] = [
+  commit(1, 'Add tags to posts', [2], [branch('main')], 0.6),
+  commit(2, 'Write about Yogyakarta', [3], [], 2.2),
+  commit(3, 'Make the photo grid bigger', [4], [], 5.4),
+  commit(4, 'Fix the date on the archive page', [5], [], 9.7),
+  commit(5, 'Set up the build', [6], [], 16.3),
+  commit(6, 'Add the first post', [7], [], 30.8),
+  commit(7, 'Start the blog', [], [], 44.0),
+  commit(8, 'Follow the dark mode of Windows', [2], [branch('feat/dark-mode')], 1.1),
+].sort((a, b) => b.date - a.date)
+
+const histories: Record<string, GitCommit[]> = { [shop]: shopCommits, [blog]: blogCommits }
+
+/** Path, added and removed lines for each commit, by its number. */
+type Change = [path: string, added: number, removed: number]
+const shopChanges: Change[][] = [
+  [['src/checkout/Coupon.svelte', 34, 0], ['src/checkout/Basket.svelte', 6, 2]],
+  [['src/checkout/Basket.svelte', 12, 3]],
+  [['src/checkout/Coupon.svelte', 41, 0]],
+  [['src/checkout/store.ts', 24, 6]],
+  [['src/checkout/total.ts', 8, 5]],
+  [['src/email/Receipt.ts', 63, 0], ['src/email/Receipt.test.ts', 22, 0]],
+  [['src/checkout/Address.svelte', 31, 4]],
+  [['src/media/lazy.ts', 17, 1]],
+  [['src/catalog/Size.svelte', 26, 0]],
+  [['src/catalog/SizePicker.svelte', 45, 9]],
+  [['src/catalog/Filter.ts', 38, 2]],
+  [['src/catalog/Sort.ts', 19, 7]],
+  [['src/checkout/Checkout.svelte', 88, 0], ['src/routes.ts', 3, 1]],
+  [['package.json', 26, 0], ['README.md', 14, 0], ['src/App.svelte', 12, 0]],
+  [['src/checkout/Total.svelte', 27, 6]],
+  [['src/checkout/Checkout.svelte', 52, 38], ['src/checkout/Address.svelte', 14, 9], ['src/checkout/Payment.svelte', 11, 4]],
+  [['src/checkout/Basket.svelte', 18, 12], ['src/checkout/layout.css', 23, 5]],
+  [['src/catalog/Share.svelte', 16, 1]],
+  [['src/catalog/Share.svelte', 33, 0], ['src/catalog/Product.svelte', 4, 0]],
+]
+const blogChanges: Change[][] = [
+  [['src/tags.ts', 21, 0], ['src/Post.svelte', 9, 2]],
+  [['content/yogyakarta.md', 64, 0]],
+  [['src/Gallery.svelte', 18, 11]],
+  [['src/Archive.svelte', 4, 4]],
+  [['vite.config.ts', 15, 0], ['package.json', 21, 0]],
+  [['content/hello.md', 38, 0]],
+  [['README.md', 6, 0]],
+  [['src/theme.css', 31, 8], ['src/App.svelte', 5, 1]],
+]
+const changes: Record<string, Change[][]> = { [shop]: shopChanges, [blog]: blogChanges }
+
+const bodies: Record<string, string> = {
+  [hash(1)]: 'The coupon branch was tested by Budi.\nIt works with the one-page checkout.',
+  [hash(6)]: 'Sent through the mail queue, so the checkout does not wait for the server.',
+}
+
+const copies: Record<string, GitCopy> = {
+  [shop]: {
+    branch: 'main', head: hash(1), ahead: 3, behind: 0, remote: 'origin', isPublished: true, author: 'Dina Putri <dina@example.com>',
+    isUnfinished: false, mainBranch: 'main', canRequest: true,
+    files: [
+      { path: 'src/checkout/Basket.svelte', kind: 'changed', mayHoldSecrets: false },
+      { path: 'src/checkout/Coupon.svelte', kind: 'added', mayHoldSecrets: false },
+      { path: '.env', kind: 'changed', mayHoldSecrets: true },
+      { path: 'src/old/Cart.ts', kind: 'deleted', mayHoldSecrets: false },
+    ],
+  },
+  [blog]: {
+    branch: 'main', head: hash(1), ahead: 0, behind: 0, remote: null, isPublished: false, author: 'Dina Putri <dina@example.com>', files: [],
+    isUnfinished: false, mainBranch: 'main', canRequest: false,
+  },
+  [`${shop}-one-page-checkout`]: {
+    branch: 'feat/one-page-checkout', head: hash(15), ahead: 2, behind: 0, remote: 'origin', isPublished: true, author: 'Dina Putri <dina@example.com>',
+    isUnfinished: false, mainBranch: 'main', canRequest: true,
+    files: [{ path: 'src/checkout/Payment.svelte', kind: 'changed', mayHoldSecrets: false }, { path: 'src/checkout/Total.svelte', kind: 'changed', mayHoldSecrets: false }],
+  },
+}
+
+const branchLists: Record<string, GitBranch[]> = {
+  [shop]: [
+    { name: 'main', remote: null, folder: shop, date: Date.now() / 1000 - day * 0.1 },
+    { name: 'feat/coupon-codes', remote: null, folder: `${shop}-coupon-codes`, date: Date.now() / 1000 - day * 0.3 },
+    { name: 'feat/one-page-checkout', remote: null, folder: `${shop}-one-page-checkout`, date: Date.now() / 1000 - day * 0.1 },
+    { name: 'share', remote: 'origin', folder: null, date: Date.now() / 1000 - day * 5.2 },
+  ],
+  [blog]: [
+    { name: 'main', remote: null, folder: blog, date: Date.now() / 1000 - day * 0.6 },
+    { name: 'feat/dark-mode', remote: null, folder: `${blog}-dark-mode`, date: Date.now() / 1000 - day * 1.1 },
+  ],
+}
+
+/** Answers what the core would say, and refuses what it would refuse. */
+function found(repo: string, hash: string) {
+  const commit = histories[repo]?.find((commit) => commit.hash === hash)
+  if (!commit) throw new Error('that is not a commit of this project')
+  return { commit, index: parseInt(hash.slice(0, 2), 16) - 1 }
+}
+
+/** A commit and everything before it. */
+function behind(repo: string, tip: string, seen = new Set<string>()) {
+  if (seen.has(tip)) return seen
+  seen.add(tip)
+  for (const parent of found(repo, tip).commit.parents) behind(repo, parent, seen)
+  return seen
+}
+const tipOf = (repo: string, name: string, remote: string | null) =>
+  histories[repo]?.find((commit) => commit.refs.some((ref) => ref.name === (remote ? `${remote}/${name}` : name)))?.hash
+const gitLines = ({ repo }: { repo: string }): BranchLine[] => {
+  const main = behind(repo, tipOf(repo, 'main', null)!)
+  return (branchLists[repo] ?? []).flatMap((branch) => {
+    const tip = tipOf(repo, branch.name, branch.remote)
+    return tip ? [{ ...branch, tip, ahead: [...behind(repo, tip)].filter((hash) => !main.has(hash)).length, isMain: branch.name === 'main' }] : []
+  })
+}
+
+const filesOf = (repo: string, index: number): CommitFile[] =>
+  (changes[repo]?.[index] ?? []).map(([path, added, removed]) => ({ path, oldPath: null, added, removed }))
+
+const diffOf = (file: CommitFile): DiffLine[] => {
+  const lines: DiffLine[] = [{ kind: 'same', text: 'export function total(items: Item[]): number {' }]
+  for (let index = 0; index < Math.min(file.removed ?? 0, 4); index++) lines.push({ kind: 'removed', text: `  return items[${index}].price` })
+  for (let index = 0; index < Math.min(file.added ?? 0, 6); index++) lines.push({ kind: 'added', text: `  sum += items[${index}].price ?? 0` })
+  lines.push({ kind: 'same', text: '}' })
+  return lines
+}
+
+const gitHistory = ({ repo, line, limit }: { repo: string; line: { tip: string; isOwn: boolean } | null; limit: number }): GitHistory => {
+  const all = histories[repo]
+  if (!all) throw new Error('git cannot read this project')
+  const pushed = new Set(all.filter((commit) => commit.refs.some((ref) => ref.kind === 'remote')).flatMap((commit) => [...behind(repo, commit.hash)]))
+  const unpushed = pushed.size ? all.map((commit) => commit.hash).filter((hash) => !pushed.has(hash)) : []
+  const page = (list: GitCommit[], start: GitCommit | null = null): GitHistory => {
+    const commits = list.slice(0, limit)
+    const links = line ? commits.map((commit, index) => ({ hash: commit.hash, parents: [commits[index + 1] ?? start].flatMap((next) => (next ? [next.hash] : [])) })) : commits
+    const rows = graph(start ? [...links, { hash: start.hash, parents: [] }] : links)
+    return { commits, rows: rows.slice(0, commits.length), start: start && { commit: start, graph: rows.at(-1)! }, unpushed, hasMore: list.length > limit }
+  }
+  if (!line) return page(all)
+  // The first parents, down to the main branch or to the very first commit.
+  const main = behind(repo, tipOf(repo, 'main', null)!)
+  const own: GitCommit[] = []
+  let next: GitCommit | undefined = found(repo, line.tip).commit
+  while (next && !(line.isOwn && main.has(next.hash))) {
+    own.push(line.isOwn ? { ...next, fileCount: filesOf(repo, found(repo, next.hash).index).length } : next)
+    const parent: string | undefined = next.parents[0]
+    next = parent ? found(repo, parent).commit : undefined
+  }
+  return page(own, next ?? null)
+}
+
+const gitCommit = ({ repo, hash: wanted }: { repo: string; hash: string }): CommitDetails => {
+  const { commit, index } = found(repo, wanted)
+  const having = gitLines({ repo }).filter((line) => behind(repo, line.tip).has(commit.hash))
+  return {
+    branches: having.some((line) => line.isMain) ? ['main'] : having.map((line) => line.name),
+    hash: commit.hash, author: commit.author, date: commit.date, subject: commit.subject, body: bodies[commit.hash] ?? '',
+    isMerge: commit.parents.length > 1, files: filesOf(repo, index), page: null,
+  }
+}
+
+const gitCommitDiff = ({ repo, hash: wanted, file }: { repo: string; hash: string; file: string }): DiffLine[] => {
+  const { index } = found(repo, wanted)
+  const changed = filesOf(repo, index).find((entry) => entry.path === file)
+  if (!changed) throw new Error('that file is not in this commit')
+  return diffOf(changed)
+}
+
+const copyOf = (folder: string) => copies[folder] ??= {
+  branch: branchLists[shop]?.find((branch) => branch.folder === folder)?.name ?? 'feat/dark-mode', head: hash(3), ahead: 1, behind: 0, remote: 'origin', isPublished: false,
+  author: 'Dina Putri <dina@example.com>', files: [], isUnfinished: false, mainBranch: 'main', canRequest: true,
+}
+
+/** Changes nothing but the made-up project on screen. */
+const gitDone = (change: (copy: GitCopy, input: { files: string[]; branch: string; text: string }) => void) =>
+  (input: { folder: string; files: string[]; branch: string; text: string }): GitOutcome => {
+    change(copyOf(input.folder), input)
+    return { kind: 'done' }
+  }
+
+const gitWorkingCopy = ({ repo }: { repo: string }): GitCopy => {
+  const copy = structuredClone(copyOf(repo))
+  if (!copy) throw new Error('git cannot read this folder')
+  return copy
+}
+
+const gitFileDiff = ({ repo, path }: { repo: string; path: string }): DiffLine[] => {
+  const file = copies[repo]?.files.find((entry) => entry.path === path)
+  if (!file) throw new Error('that file has not changed')
+  const added = file.kind === 'deleted' ? 0 : 12
+  const removed = file.kind === 'added' ? 0 : 4
+  return diffOf({ path: file.path, oldPath: null, added, removed })
+}
+
+const user = 'C:\\Users\\dina'
+const programs = 'C:\\Program Files'
+const programsX86 = 'C:\\Program Files (x86)'
+
+const piece = (name: string, bytes: number, isFolder = true, isReadable = true): DiskPart => ({ name, bytes, isFolder, isReadable })
+const place = (path: string, kind: DiskFolder['kind'], parts: DiskPart[], isReadable = true): DiskFolder => ({ path, kind, parts, isReadable })
+
+/** The folders Windows fills on Dina's PC, biggest first. */
+const map: DiskFolder[] = [
+  place('C:\\Windows', 'data', [piece('WinSxS', 9.8 * GB), piece('System32', 6.4 * GB), piece('SoftwareDistribution', 4.9 * GB),
+    piece('Installer', 3.1 * GB), piece('assembly', 2.0 * GB), piece('Fonts', 0.8 * GB)]),
+  place(`${user}\\AppData\\Local`, 'data', [piece('Microsoft', 8.4 * GB), piece('Packages', 4.6 * GB), piece('Google', 3.2 * GB),
+    piece('Programs', 2.1 * GB), piece('npm-cache', 1.8 * GB), piece('Temp', 1.3 * GB), piece('pip', 0.7 * GB), piece('pnpm', 0.5 * GB)]),
+  place(programs, 'data', [piece('Microsoft Office', 4.2 * GB), piece('Adobe', 3.1 * GB), piece('VideoEditor', 2.9 * GB),
+    piece('Docker', 2.4 * GB), piece('Common Files', 1.6 * GB), piece('Git', 0.4 * GB)]),
+  place(`${user}\\Videos`, 'data', [piece('clips', 6.8 * GB), piece('travel', 4.4 * GB), piece('screen recordings', 1.2 * GB)]),
+  place(`${user}\\Code`, 'data', [piece('web-shop', 6.2 * GB), piece('travel-blog', 2.4 * GB), piece('client-site', 1.1 * GB), piece('archive', 0.8 * GB)]),
+  place('C:\\ProgramData', 'data', [piece('Microsoft', 4.8 * GB), piece('NVIDIA', 2.1 * GB), piece('Package Cache', 1.9 * GB), piece('Adobe', 0.9 * GB)]),
+  place(`${user}\\Documents`, 'data', [piece('Projects', 4.2 * GB), piece('Invoices', 1.1 * GB), piece('design', 1.6 * GB), piece('notes.txt', 0.002 * GB, false)]),
+  place(programsX86, 'data', [piece('Steam', 3.1 * GB), piece('Microsoft', 1.9 * GB), piece('Common Files', 1.4 * GB)]),
+  place(`${user}\\AppData\\Roaming`, 'data', [piece('Code', 2.2 * GB), piece('Slack', 1.1 * GB), piece('discord', 0.9 * GB),
+    piece('Postman', 0.6 * GB), piece('Notion', 0.3 * GB), piece('Microsoft', 0, true, false)]),
+  place(`${user}\\.gradle`, 'tool', [piece('caches', 3.4 * GB), piece('wrapper', 0.9 * GB), piece('daemon', 0.3 * GB)]),
+  place(`${user}\\Downloads`, 'data', [piece('installers', 1.8 * GB), piece('photos', 1.4 * GB), piece('invoice.pdf', 0.003 * GB, false), piece('setup.exe', 0.9 * GB, false)]),
+  place(`${user}\\Pictures`, 'data', [piece('2025', 2.1 * GB), piece('screenshots', 1.4 * GB), piece('profile.png', 0.002 * GB, false)]),
+  place(`${user}\\.cargo`, 'tool', [piece('registry', 2.1 * GB), piece('bin', 0.6 * GB), piece('git', 0.2 * GB)]),
+]
+
+const inside: Record<string, DiskPart[]> = {
+  ...Object.fromEntries(map.map((folder) => [folder.path, folder.parts])),
+  [`${user}\\Code\\web-shop`]: [piece('node_modules', 3.4 * GB), piece('dist', 1.8 * GB), piece('src', 0.9 * GB), piece('public', 0.1 * GB)],
+  [`${user}\\Code\\travel-blog`]: [piece('node_modules', 1.6 * GB), piece('.git', 0.5 * GB), piece('content', 0.3 * GB)],
+  [`${user}\\AppData\\Local\\Temp`]: [piece('chunk-4471.tmp', 0.4 * GB, false), piece('node-compile-cache', 0.3 * GB), piece('chrome_drag', 0.2 * GB)],
+  [`${user}\\Documents\\Projects`]: [piece('web-shop', 2.6 * GB), piece('travel-blog', 1.1 * GB), piece('client-site', 0.5 * GB)],
+  [`${user}\\.gradle\\caches`]: [piece('modules-2', 2.4 * GB), piece('jars-9', 0.6 * GB), piece('transforms-3', 0.4 * GB)],
+  [programsX86 + '\\Steam']: [piece('steamapps', 2.9 * GB), piece('bin', 0.2 * GB)],
+}
+
+const diskContents = ({ path }: { path: string }): DiskContents => {
+  const parts = inside[path]
+  if (!parts) throw new Error('that folder was not in the last disk map')
+  return { parts, isReadable: true }
+}
+
+const clients = 'D:\\Clients'
+const inClients = (name: string, bytes: number, hours: number, file: string): FolderWork => {
+  const latest = { path: file, changedAt: ago(hours) }
+  return { path: name ? `${clients}\\${name}` : clients, isLoose: !name, bytes: bytes * GB, files: hours < 720 ? [latest] : [], latest }
+}
+const chosenFolders = [inClients('Proposal', 0.12, 7, 'draft.docx'), inClients('', 0.05, 30, 'notes.txt'), inClients('Old photos', 3.4, 2900, 'one.jpg')]
+/** `?folders=gone` shows a disk that is not connected. */
+const readChosen = (path: string): ChosenFolder => new URLSearchParams(location.search).get('folders') === 'gone'
+  ? { path, isReachable: false, repos: [], folders: [] } : { path, isReachable: true, repos: work.repos, folders: chosenFolders }
+
+/** `?slow=3000` makes each step of a scan take that long, to see how it looks. */
+const pause = Number(new URLSearchParams(location.search).get('slow') ?? 0)
+const slowly = (answer: unknown) => () => new Promise((done) => setTimeout(() => done(answer), pause))
+
+const icon = () => (new URLSearchParams(location.search).has('icons')
+  ? Uint8ClampedArray.from({ length: 64 * 64 * 4 }, (_, at) => [38, 122, 76, Math.hypot((at >> 2) % 64 - 31.5, (at >> 8) - 31.5) < 30 ? 255 : 0][at % 4]!).buffer : new ArrayBuffer(0))
+
+export const answers: Record<string, unknown> = {
+  read_usage: readUsage, scan_work: async ({ searchesHome, chosen }: { searchesHome: boolean; chosen: string[] }) => {
+    await new Promise((done) => setTimeout(done, pause))
+    return { ...work, folders: searchesHome ? work.folders : [], items: searchesHome || chosen.length ? work.items : [], chosen: chosen.map(readChosen) }
+  },
+  // `?folders=none` stands for cancelling.
+  choose_folders: () => (new URLSearchParams(location.search).get('folders') === 'none' ? [] : [clients]),
+  tools: [{ id: 'fork', name: 'Fork' }, { id: 'vscode', name: 'VS Code' }], open_with: null,
+  scan_clean: slowly(clean), run_plan: run,
+  work_details: workDetails, load_pull_requests: pullsWith(true), forget_pull_requests: pullsWith(false), open_pull_request: null, open_work: null,
+  read_disk_map: slowly(map), read_disk_contents: diskContents,
+  git_lines: gitLines, git_history: gitHistory, git_open_commit: null, git_commit: gitCommit, git_commit_diff: gitCommitDiff,
+  git_commit_files: gitDone((copy, { files }) => { copy.files = copy.files.filter((file) => !files.includes(file.path)); copy.ahead++ }),
+  git_push: gitDone((copy) => { copy.ahead = 0; copy.isPublished = true }), git_update: gitDone((copy) => { copy.behind = 0 }),
+  git_switch: gitDone((copy, { branch }) => { copy.branch = branch }), git_create_branch: gitDone((copy, { text }) => { copy.branch = text.trim().toLowerCase().replaceAll(' ', '-').replace(/[^a-z0-9/-]/g, '') }),
+  git_open_request: null,
+  // `?update=0.1.2` shows what a newer version looks like.
+  app_version: '0.1.1', check_update: new URLSearchParams(location.search).get('update'), open_release_page: null,
+  download_update: () => new Promise((_, refuse) => setTimeout(() => refuse('damaged'), 1500)), start_update: null,
+  // `?icons=1` draws a disc, to see how a real icon sits.
+  open_app_icon: icon, installed_icon: icon,
+  open_apps: apps, open_startup_list: null, scan_installed: slowly(installed), open_app_settings: null, open_feedback: null, send_feedback: ({ note }: { note: { text: string } }) => (note.text.includes('offline') ? 'offline' : 'sent'),
+  git_working_copy: gitWorkingCopy, git_file_diff: gitFileDiff, git_branches: ({ repo }: { repo: string }) => branchLists[repo] ?? [],
+}

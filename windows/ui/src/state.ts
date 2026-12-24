@@ -1,0 +1,298 @@
+import { computed, reactive } from 'vue'
+import { chooseFolders, openApps, readUsage, runPlan, scanClean, scanInstalled, scanWork, type Cleanable, type FolderWork, type InstalledApp, type OpenApp, type Outcome, type Reading, type Work, type WorkItem } from './api'
+import { disk, measure } from './disk'
+import { nameOf, progress } from './folders'
+import { sameFolder, tr } from './language'
+import { loadPulls } from './pulls'
+import { displayName, removalBlocker } from './wording'
+
+export type Section = 'overview' | 'clean' | 'optimize' | 'uninstall' | 'disk' | 'work' | 'git'
+/** What a scan is busy with, in order. */
+export const scanSteps = ['projects', 'sizes', 'apps', 'folders'] as const
+export type ScanStep = typeof scanSteps[number]
+
+/** One thing the plan can delete, close or uninstall. For an app, `bytes` is memory. `isOpenTask` marks work the user picked: a task that is not finished, or a `folder` without git. */
+export interface PlanItem { id: string; name: string; bytes: number; path: string; work: WorkItem | null; isOpenTask?: boolean; folder?: FolderWork; isTool?: boolean; app?: OpenApp; uninstall?: InstalledApp }
+export interface PlanResult { item: PlanItem; outcome: Outcome; isInBin: boolean }
+
+function savedRoots(): string[] {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem('workFolders') ?? '[]')
+    return Array.isArray(saved) ? saved.filter((path) => typeof path === 'string') : []
+  } catch { return [] }
+}
+
+export const state = reactive({
+  section: 'overview' as Section,
+  /** False until the user said on the welcome screen that Prune may look. */
+  hasStarted: localStorage.getItem('hasStarted') === 'yes',
+  reading: null as Reading | null,
+  work: null as Work | null,
+  /** Path of the task or folder whose page is open on the Work screen. */
+  openedWork: null as string | null,
+  isScanning: false,
+  scanFailed: false,
+  /** False when work is looked for only in the chosen folders. */
+  searchesHome: localStorage.getItem('searchesHome') !== 'no',
+  /** Folders to check on the Work screen. Empty means Desktop, Documents and Downloads. */
+  chosenRoots: savedRoots(),
+  /** Null when no scan runs. */
+  scanStep: null as ScanStep | null,
+  /** The whole PC is being scanned, and Home shows it. */
+  isScanningSystem: false,
+  scannedAt: null as number | null,
+  cleanable: null as Cleanable | null,
+  /** What the user wants to keep. Everything else on the Clean screen is in the plan. */
+  kept: new Set<string>(),
+  /** Tasks the user picked although nothing says they may go. Nothing is ticked for them. */
+  picked: new Set<string>(),
+  /** Memory over the last five minutes, from when Prune was opened. */
+  memoryHistory: [] as { at: number; used: number }[],
+  /** How busy the processor was over the same time, from 0 to 1. */
+  cpuHistory: [] as { at: number; share: number }[],
+  /** Biggest first; null until the first reading. */
+  apps: null as OpenApp[] | null,
+  appsFailed: false,
+  /** Runs of apps the user wants to close. Nothing is ticked for them. */
+  ticked: new Set<string>(),
+  /** Null until the first scan reached them. */
+  installed: null as InstalledApp[] | null,
+  isScanningInstalled: false,
+  installedFailed: false,
+  /** Apps the user wants to uninstall. Nothing is ticked for them. */
+  uninstall: new Set<string>(),
+  isRunningPlan: false,
+  planFailed: false,
+  results: null as PlanResult[] | null,
+})
+
+/** Worktrees made for a task, without each repo's own folder. */
+export const openWork = computed(() => state.work?.items.filter((item) => !item.worktree.isMain) ?? [])
+
+/** Plain folders on the Work screen, wherever they come from. One folder can sit in two chosen ones. */
+export const allFolders = computed(() => {
+  if (!state.chosenRoots.length) return state.work?.folders ?? []
+  const found = state.chosenRoots.flatMap((root) => chosenIn(root)?.folders ?? [])
+  return found.filter((folder, index) => found.findIndex(({ path }) => path === folder.path) === index)
+})
+export const activeFolders = computed(() => allFolders.value.filter((folder) => progress(folder) === 'active'))
+/** What was found in a chosen folder. Undefined until it is read. */
+export const chosenIn = (root: string) => state.work?.chosen.find((found) => found.path === root)
+/** The projects in a chosen folder themselves; their worktrees are tasks. */
+export const projectsIn = (root: string) => (state.work?.items ?? []).filter((item) => item.worktree.isMain && chosenIn(root)?.repos.includes(item.repo))
+
+export const cleanItems = computed<PlanItem[]>(() => {
+  if (!state.cleanable) return []
+  const worktrees = state.cleanable.worktrees.flatMap(({ path, bytes }): PlanItem[] => {
+    const work = openWork.value.find((item) => item.worktree.path === path)
+    return work?.category === 'done' ? [{ id: path, name: displayName(work), bytes, path, work }] : []
+  })
+  const caches = state.cleanable.caches.map((cache): PlanItem => ({ ...cache, name: cache.id === 'temp' ? tr('Old temporary files', 'File sementara lama') : cache.name, work: null }))
+  return [...worktrees, ...caches].sort((a, b) => b.bytes - a.bytes)
+})
+/** Tasks that are not finished. What a program uses or git locked cannot be picked. */
+export const openTaskItems = computed<PlanItem[]>(() => (state.cleanable?.worktrees ?? []).flatMap(({ path, bytes }): PlanItem[] => {
+  const work = openWork.value.find((item) => item.worktree.path === path)
+  return work && work.category !== 'done' && !removalBlocker(work) ? [{ id: `task:${path}`, name: displayName(work), bytes, path, work, isOpenTask: true }] : []
+}))
+/** Folders without git. Only the user knows whether one is finished, so none starts ticked. */
+export const folderItems = computed(() => allFolders.value.map((folder): PlanItem => ({ id: `folder:${folder.path}`, name: nameOf(folder), bytes: folder.bytes, path: folder.path, work: null, isOpenTask: true, folder })))
+/** What the plan would do with a task. Null when it cannot go, or before its size is known. */
+export const planItemOf = (work: WorkItem) => [...cleanItems.value, ...openTaskItems.value].find((item) => item.work?.worktree.path === work.worktree.path) ?? null
+/** A folder that is gone may be in the Recycle Bin, and needs git's record when it is put back. */
+const startsTicked = (item: PlanItem) => !item.isOpenTask && item.work?.state.kind !== 'missing'
+export const isPlanned = (item: PlanItem) => startsTicked(item) ? !state.kept.has(item.id) : state.picked.has(item.id)
+export const appItems = computed(() => (state.apps ?? []).filter((app) => !app.program && state.ticked.has(runOf(app)))
+  .map((app): PlanItem => ({ id: `app:${app.pid}`, name: app.name, bytes: app.memory, path: '', work: null, app })))
+export const uninstallItems = computed(() => (state.installed ?? []).filter((app) => !app.blocker && state.uninstall.has(app.id)).map(uninstallItem))
+export const uninstallItem = (app: InstalledApp): PlanItem => ({ id: `uninstall:${app.id}`, name: app.name, bytes: app.appBytes, path: '', work: null, uninstall: app })
+export const isDisk = (item: PlanItem) => !item.app && !item.uninstall
+export const planItems = computed(() => [...[...cleanItems.value, ...openTaskItems.value, ...folderItems.value].filter(isPlanned), ...appItems.value, ...uninstallItems.value])
+export const total = (items: PlanItem[]) => items.reduce((sum, item) => sum + item.bytes, 0)
+
+/** Windows gives pids out again, so the start belongs to it. */
+export const runOf = (app: OpenApp) => `${app.pid} ${app.startedAt}`
+const IDLE_AFTER = 30 * 60
+export const isIdle = (app: OpenApp) => !app.program && app.idleSeconds >= IDLE_AFTER
+
+export function toggleApp(app: OpenApp) {
+  if (!state.ticked.delete(runOf(app))) state.ticked.add(runOf(app))
+}
+
+export function toggleUninstall(app: InstalledApp) {
+  if (!state.uninstall.delete(app.id)) state.uninstall.add(app.id)
+}
+
+export async function refreshInstalled() {
+  if (state.isScanningInstalled || state.isRunningPlan) return
+  state.isScanningInstalled = true
+  state.installedFailed = false
+  try { state.installed = await scanInstalled() } catch { state.installedFailed = true }
+  state.isScanningInstalled = false
+}
+
+export function toggle(item: PlanItem) {
+  const changed = startsTicked(item) ? state.kept : state.picked
+  if (!changed.delete(item.id)) changed.add(item.id)
+}
+
+/** Deletes and closes exactly the given items: the ones the question named. */
+export async function runConfirmed(items: PlanItem[], isPermanent: boolean) {
+  if (state.isRunningPlan || state.isScanning) return
+  state.isRunningPlan = true
+  state.planFailed = false
+  state.results = null
+  try {
+    const paths = (belongs: (item: PlanItem) => boolean) => items.filter(belongs).map((item) => item.path)
+    const ran = await runPlan(paths((item) => !!item.work && !item.isOpenTask), paths((item) => !!item.work && !!item.isOpenTask), paths((item) => !!item.folder), isPermanent, items.filter((item) => !item.work && !item.folder && isDisk(item)).map((item) => item.id),
+      items.flatMap(({ app }) => app ? [{ pid: app.pid, startedAt: app.startedAt }] : []), items.flatMap(({ uninstall }) => uninstall ? [uninstall.id] : []))
+    state.results = ran.flatMap(({ id, outcome }) => {
+      const item = items.find((item) => item.id === id)
+      return item ? [{ item, outcome, isInBin: !!item.isOpenTask && !isPermanent }] : []
+    })
+    // Off the lists at once; the next scan takes a while.
+    const gone = new Set(ran.filter(({ outcome }) => outcome.kind === 'done').map(({ id }) => id))
+    if (state.cleanable) {
+      state.cleanable.worktrees = state.cleanable.worktrees.filter((item) => !gone.has(item.path) && !gone.has(`task:${item.path}`))
+      state.cleanable.caches = state.cleanable.caches.filter((item) => !gone.has(item.id))
+    }
+    if (state.work) {
+      state.work.items = state.work.items.filter((item) => !gone.has(item.worktree.path) && !gone.has(`task:${item.worktree.path}`))
+      const isLeft = (folder: FolderWork) => !gone.has(`folder:${folder.path}`)
+      state.work.folders = state.work.folders.filter(isLeft)
+      for (const found of state.work.chosen) found.folders = found.folders.filter(isLeft)
+    }
+    if (state.installed) state.installed = state.installed.filter((app) => !gone.has(`uninstall:${app.id}`))
+    if (state.apps) state.apps = state.apps.filter((app) => !gone.has(`app:${app.pid}`))
+  } catch { state.planFailed = true }
+  // Only what the question named comes off; the rest of the plan stays ticked.
+  for (const item of items) {
+    if (item.app) state.ticked.delete(runOf(item.app))
+    if (item.isOpenTask) state.picked.delete(item.id)
+    if (item.uninstall) state.uninstall.delete(item.uninstall.id)
+  }
+  // Sizes on the map are old now.
+  if (disk.folders) void measure()
+  state.isRunningPlan = false
+}
+
+export async function rescan() {
+  if (state.scanStep || state.isRunningPlan) return
+  state.isScanning = true
+  state.scanFailed = false
+  state.scanStep = 'projects'
+  try {
+    state.work = await scanWork(state.searchesHome, [...state.chosenRoots])
+    // The scan does not wait for GitHub.
+    void loadPulls()
+    state.scanStep = 'sizes'
+    state.cleanable = await scanClean()
+    state.scannedAt = Date.now()
+  } catch { state.scanFailed = true }
+  state.isScanning = false
+  state.scanStep = 'apps'
+  await refreshInstalled()
+  state.scanStep = null
+}
+
+/** Everything again, the folders on the disk map included. Only reads. */
+export async function scanSystem() {
+  if (state.scanStep || state.isScanningSystem || state.isRunningPlan) return
+  state.isScanningSystem = true
+  await rescan()
+  state.scanStep = 'folders'
+  await measure()
+  state.scanStep = null
+  // Long enough to read the results before the score comes back.
+  await new Promise((done) => setTimeout(done, 2000))
+  state.isScanningSystem = false
+}
+
+/** Opens a screen and reads what it needs. */
+export function go(section: Section) {
+  if (section === 'optimize' || section === 'overview') void refreshApps()
+  if (section === 'uninstall' && !state.installed) void refreshInstalled()
+  state.openedWork = null
+  state.section = section
+}
+
+export function openWorkPage(path: string) {
+  state.section = 'work'
+  state.openedWork = path
+}
+
+function saveScope() {
+  localStorage.setItem('searchesHome', state.searchesHome ? 'yes' : 'no')
+  localStorage.setItem('workFolders', JSON.stringify(state.chosenRoots))
+}
+/** Waits for a running scan, which still used the old folders. */
+async function rescanScope() {
+  saveScope()
+  while (state.scanStep || state.isScanningSystem || state.isRunningPlan) await new Promise((done) => setTimeout(done, 300))
+  await rescan()
+}
+/** Empty when the user cancels. */
+const askFolders = () => chooseFolders(tr('Nothing is deleted unless you tick it and confirm', 'Tidak ada yang dihapus kecuali kamu centang dan konfirmasi'), tr('Check this folder', 'Cek folder ini'))
+
+export async function chooseMore() {
+  const more = (await askFolders()).filter((path) => !state.chosenRoots.some((root) => sameFolder(root, path)))
+  if (!more.length) return
+  state.chosenRoots.push(...more)
+  await rescanScope()
+}
+/** Prune stops checking it. The folder itself stays where it is. */
+export function stopChecking(root: string) {
+  state.chosenRoots = state.chosenRoots.filter((path) => path !== root)
+  // Its tasks came from this folder alone.
+  if (state.searchesHome) saveScope()
+  else void rescanScope()
+}
+export function setSearchesHome(searches: boolean) {
+  state.searchesHome = searches
+  void rescanScope()
+}
+export async function startWithFolders() {
+  const folders = await askFolders()
+  if (!folders.length) return
+  state.chosenRoots = folders
+  state.searchesHome = false
+  start()
+}
+
+export function start() {
+  saveScope()
+  localStorage.setItem('hasStarted', 'yes')
+  state.hasStarted = true
+  void scanSystem()
+}
+
+/** Only while someone looks at the list, or ticked something on it. */
+export async function watchApps() {
+  if (state.hasStarted && !state.isRunningPlan && (state.section === 'optimize' || state.section === 'overview' || state.ticked.size)) await refreshApps()
+  setTimeout(watchApps, 3000)
+}
+
+export async function refreshApps() {
+  const apps = await openApps().catch(() => null)
+  // A list from before the plan would bring back what it closed.
+  if (state.isRunningPlan) return
+  state.appsFailed = !apps
+  if (apps) state.apps = apps
+}
+
+export const HISTORY = 5 * 60_000
+
+export async function watchUsage() {
+  const before = state.reading?.cpu
+  state.reading = await readUsage().catch(() => null)
+  if (state.reading) {
+    const at = Date.now()
+    state.memoryHistory = [...state.memoryHistory.filter((sample) => at - sample.at <= HISTORY), { at, used: state.reading.usage.memoryUsed }]
+    const cpu = state.reading.cpu
+    if (before && cpu && cpu.total > before.total) {
+      const share = Math.min(Math.max((cpu.busy - before.busy) / (cpu.total - before.total), 0), 1)
+      state.cpuHistory = [...state.cpuHistory.filter((sample) => at - sample.at <= HISTORY), { at, share }]
+    }
+  }
+  setTimeout(watchUsage, 2000)
+}
