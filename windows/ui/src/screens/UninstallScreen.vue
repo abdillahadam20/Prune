@@ -92,7 +92,7 @@ function openSettings() {
         <div v-for="app in list.apps" :key="app.id" class="flex h-[62px] items-center gap-3.5 border-b border-line">
           <label class="flex min-w-0 flex-1 items-center gap-3.5" :class="app.blocker ? 'cursor-default' : 'cursor-pointer'" :title="app.leftovers.join('\n')">
             <input type="checkbox" class="size-[18px] shrink-0 accent-brand" :disabled="app.blocker !== null" :checked="!app.blocker && state.uninstall.has(app.id)" @change="toggleUninstall(app)" />
-            <AppBadge :name="app.name" :size="36" />
+            <AppBadge :app="app" :size="36" />
             <span class="min-w-0"><span class="block truncate text-[15px] font-medium">{{ app.name }}</span><span class="block truncate text-[12.5px] text-dim">{{ sign(app) }}</span></span>
           </label>
           <button v-if="app.blocker" type="button" class="flex w-[132px] shrink-0 items-center gap-1 text-[13px] font-semibold text-brand wide:w-[170px]" @click="openSettings">{{ tr('Open Settings', 'Buka Pengaturan') }}<ArrowUpRight :size="13" :stroke-width="2.5" /></button>

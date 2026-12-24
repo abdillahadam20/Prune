@@ -2,6 +2,7 @@
 
 use crate::disk_map::Places;
 use crate::folder_size::FolderSize;
+use crate::icons::IconSource;
 use crate::paths::{is_inside, is_link, key};
 use crate::processes::RunningProcess;
 use crate::registry::{Hive, Key};
@@ -41,6 +42,8 @@ pub struct InstalledApp {
     pub folder: Option<PathBuf>,
     #[serde(skip)]
     pub uninstall: Option<Uninstall>,
+    #[serde(skip)]
+    pub icon: Option<IconSource>,
     /// A program from its folder is open. Prune closes it before the uninstaller starts.
     pub is_running: bool,
     pub last_sign: Option<i64>,
@@ -64,7 +67,7 @@ impl InstalledApp {
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Entry {
     pub id: String, pub key: String, pub name: String, pub publisher: Option<String>, pub location: Option<String>,
-    pub command: Option<String>, pub estimated_kb: u32, pub install_date: Option<String>, pub is_msi: bool,
+    pub command: Option<String>, pub estimated_kb: u32, pub install_date: Option<String>, pub is_msi: bool, pub icon: Option<String>,
 }
 
 /// Biggest first, with sizes.
@@ -112,7 +115,7 @@ fn describe(entries: &[Entry], places: &Places, processes: &[RunningProcess], op
             app_bytes: i64::from(entry.estimated_kb) * 1024, leftover_bytes: 0,
             is_running,
             blocker: uninstalls[index].is_none().then_some(Blocker::NoUninstaller),
-            uninstall: uninstalls[index].clone(),
+            uninstall: uninstalls[index].clone(), icon: entry.icon.as_deref().and_then(IconSource::parse),
         }
     }).collect()
 }
@@ -128,7 +131,7 @@ fn entries() -> Vec<Entry> {
             let Some(title) = item.text("DisplayName").filter(|title| !is_hidden && !is_needed_by_others(title, item.text("Publisher").as_deref())) else { continue };
             found.push(Entry {
                 id: format!("{prefix}:{name}"), key: name, name: title, publisher: item.text("Publisher"), location: item.text("InstallLocation"),
-                command: item.text("UninstallString"), estimated_kb: item.number("EstimatedSize").unwrap_or(0), install_date: item.text("InstallDate"),
+                command: item.text("UninstallString"), estimated_kb: item.number("EstimatedSize").unwrap_or(0), install_date: item.text("InstallDate"), icon: item.text("DisplayIcon"),
                 is_msi: item.number("WindowsInstaller") == Some(1),
             });
         }

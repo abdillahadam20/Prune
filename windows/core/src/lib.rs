@@ -13,6 +13,7 @@ pub mod folders;
 pub mod git_writer;
 pub mod health;
 pub mod history;
+pub mod icons;
 pub mod installed;
 pub mod paths;
 pub mod processes;

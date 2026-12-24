@@ -21,7 +21,7 @@ const summary = computed(() => {
     <span class="mt-1 truncate text-[13px] text-dim">{{ summary }}</span>
     <span class="flex min-h-0 flex-1 items-center gap-2">
       <span v-for="app in shown" :key="app.id" class="flex min-w-0 flex-1 flex-col items-center">
-        <AppBadge :name="app.name" :size="48" />
+        <AppBadge :app="app" :size="48" />
         <span class="mt-1.5 max-w-full truncate text-[12.5px] font-medium">{{ app.name }}</span>
         <span class="text-xs text-dim">{{ size(app) ? gigabytes(size(app)) : '?' }}</span>
       </span>

@@ -2,12 +2,14 @@
 
 use crate::git::background;
 use prune_core::apps::{self, OpenApp};
+use prune_core::icons;
 use prune_core::shell::command;
 use prune_core::work::now;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+use tauri::ipc::Response;
 use tauri::State;
 
 /// When each app was last in front. Windows keeps no such record, so it starts with Prune itself.
@@ -72,6 +74,13 @@ impl Activity {
 pub async fn open_apps(activity: State<'_, Arc<Activity>>) -> Result<Option<Vec<AppRow>>, String> {
     let activity = activity.inner().clone();
     background(move || activity.rows()).await
+}
+
+/// The icon of an open app on the last list, as `icons::read` gives it. Empty when it has none.
+#[tauri::command]
+pub async fn open_app_icon(run: AppRun, activity: State<'_, Arc<Activity>>) -> Result<Response, String> {
+    let source = activity.find(&run).and_then(|app| app.icon);
+    background(move || Response::new(source.and_then(|source| icons::read(&source)).unwrap_or_default())).await
 }
 
 /// Windows' own page, where the user turns start-up apps off.

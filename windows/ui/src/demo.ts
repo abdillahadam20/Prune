@@ -415,6 +415,9 @@ const diskContents = ({ path }: { path: string }): DiskContents => {
 const pause = Number(new URLSearchParams(location.search).get('slow') ?? 0)
 const slowly = (answer: unknown) => () => new Promise((done) => setTimeout(() => done(answer), pause))
 
+const icon = () => (new URLSearchParams(location.search).has('icons')
+  ? Uint8ClampedArray.from({ length: 64 * 64 * 4 }, (_, at) => [38, 122, 76, Math.hypot((at >> 2) % 64 - 31.5, (at >> 8) - 31.5) < 30 ? 255 : 0][at % 4]!).buffer : new ArrayBuffer(0))
+
 export const answers: Record<string, unknown> = {
   read_usage: readUsage, scan_work: slowly(work), scan_clean: slowly(clean), run_plan: run,
   work_details: workDetails, load_pull_requests: pullsWith(true), forget_pull_requests: pullsWith(false), open_pull_request: null, open_work: null,
@@ -427,6 +430,8 @@ export const answers: Record<string, unknown> = {
   // `?update=0.1.2` shows what a newer version looks like.
   app_version: '0.1.1', check_update: new URLSearchParams(location.search).get('update'), open_release_page: null,
   download_update: () => new Promise((_, refuse) => setTimeout(() => refuse('damaged'), 1500)), start_update: null,
+  // `?icons=1` draws a disc, to see how a real icon sits.
+  open_app_icon: icon, installed_icon: icon,
   open_apps: apps, open_startup_list: null, scan_installed: slowly(installed), open_app_settings: null, open_feedback: null, send_feedback: ({ note }: { note: { text: string } }) => (note.text.includes('offline') ? 'offline' : 'sent'),
   git_working_copy: gitWorkingCopy, git_file_diff: gitFileDiff, git_branches: ({ repo }: { repo: string }) => branchLists[repo] ?? [],
 }

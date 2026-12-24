@@ -1,6 +1,7 @@
 //! Apps with a window, what each of them takes in memory, and how to close one the normal way.
 
 use crate::cleaner::{Outcome, Reason};
+use crate::icons::IconSource;
 use crate::paths::{is_inside, real};
 use crate::processes::is_shell;
 use serde::Serialize;
@@ -20,6 +21,8 @@ pub struct OpenApp {
     pub memory: i64,
     /// A program that runs in it, such as a server in a terminal. Closing the app would end that too.
     pub program: Option<String>,
+    #[serde(skip)]
+    pub icon: Option<IconSource>,
 }
 
 /// One process, as far as this file needs it.
@@ -38,7 +41,7 @@ pub fn open_apps() -> Option<Vec<OpenApp>> {
     let loads = loads(&apps, &nodes);
     let mut open: Vec<OpenApp> = nodes.iter().filter(|node| apps.contains(&node.pid)).map(|node| {
         let (memory, program) = loads.get(&node.pid).cloned().unwrap_or_default();
-        OpenApp { pid: node.pid, name: title(node), started_at: node.started_at, memory, program }
+        OpenApp { pid: node.pid, name: title(node), started_at: node.started_at, memory, program, icon: node.program.as_deref().and_then(IconSource::of_program) }
     }).collect();
     open.sort_by(|a, b| b.memory.cmp(&a.memory).then(a.pid.cmp(&b.pid)));
     Some(open)

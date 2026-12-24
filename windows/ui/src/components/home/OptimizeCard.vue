@@ -21,7 +21,7 @@ const summary = computed(() => {
     <span class="mt-1 truncate text-[13px] text-dim">{{ summary }}</span>
     <span class="mt-2.5 block space-y-1">
       <span v-for="app in top" :key="runOf(app)" class="flex h-[26px] items-center gap-2.5">
-        <AppBadge :name="app.name" :size="22" />
+        <AppBadge :app="app" :size="22" />
         <span class="min-w-0 flex-1 truncate text-[13.5px] font-medium">{{ app.name }}</span>
         <span class="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-amber/20"><i class="block h-full min-w-1.5 rounded-full bg-amber" :style="{ width: `${app.memory / (top[0]?.memory || 1) * 100}%` }" /></span>
         <span class="w-[58px] text-right text-[13px] text-dim tabular-nums">{{ appMemory(app.memory) }}</span>

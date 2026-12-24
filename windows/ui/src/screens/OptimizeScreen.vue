@@ -106,7 +106,7 @@ function openList() {
       <p v-if="!list.apps.length" class="border-b border-line py-4 text-sm text-dim">{{ list.empty }}</p>
       <label v-for="app in list.apps" :key="runOf(app)" class="flex h-[47px] items-center gap-3.5 border-b border-line" :class="app.program ? 'cursor-default' : 'cursor-pointer'">
         <input type="checkbox" class="size-[18px] shrink-0 accent-brand" :disabled="app.program !== null" :checked="!app.program && state.ticked.has(runOf(app))" @change="toggleApp(app)" />
-        <AppBadge :name="app.name" :size="30" />
+        <AppBadge :app="app" :size="30" />
         <span class="min-w-0 flex-1 truncate text-[15px] font-medium">{{ app.name }}</span>
         <span class="w-[176px] shrink-0 truncate text-[13px] text-dim">{{ use(app) }}</span>
         <span class="hidden h-1.5 w-[110px] shrink-0 overflow-hidden rounded-full bg-track wide:block"><i class="block h-full min-w-0.5 rounded-full bg-ink" :style="{ width: `${app.memory / largest * 100}%` }" /></span>
