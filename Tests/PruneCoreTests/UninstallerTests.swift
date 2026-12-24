@@ -70,7 +70,7 @@ private func uninstall(_ app: InstalledApp, _ box: Sandbox) -> ActionOutcome {
     #expect(apps.allSatisfy { $0.leftovers.isEmpty })
 }
 
-@Test func leavesAnOpenAppAlone() throws {
+@Test func leavesAnOpenAppAlone() async throws {
     let box = try Sandbox()
     defer { box.remove() }
     try addApp(box, "Sleeper", id: "dev.sample.sleeper")
@@ -85,6 +85,9 @@ private func uninstall(_ app: InstalledApp, _ box: Sandbox) -> ActionOutcome {
     try program.run()
     defer { program.terminate() }
     #expect(uninstall(app, box) == .skipped(.stillRunning))
+    // Not an app that can be asked to quit, so it is left running.
+    #expect(find(box).first?.isRunning == true)
+    #expect(await AppQuitter.quitAll(of: app.url, patience: .milliseconds(300)) == .stillRunning && program.isRunning)
     #expect(exists(box, "Applications/Sleeper.app"))
 }
 
@@ -194,6 +197,6 @@ private func uninstall(_ app: InstalledApp, _ box: Sandbox) -> ActionOutcome {
     #expect(!app.isRare())
     app.lastSign = Date(timeIntervalSinceNow: -100 * day)
     #expect(app.isRare())
-    app.blocker = .running
+    app.isRunning = true
     #expect(!app.isRare())
 }

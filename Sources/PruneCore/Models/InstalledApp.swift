@@ -9,7 +9,6 @@ public struct InstalledApp: Equatable, Sendable {
 
     /// Why Prune will not uninstall it.
     public enum Blocker: Equatable, Sendable {
-        case running
         /// Homebrew needs a password for its own parts, or would remove more than this app.
         case homebrew(HomebrewCask)
         /// macOS asks for "App Management" before one app may change another.
@@ -29,6 +28,8 @@ public struct InstalledApp: Equatable, Sendable {
     public var blocker: Blocker?
     /// Set when Homebrew installed it.
     public var cask: HomebrewCask?
+    /// It has to quit first.
+    public var isRunning = false
     /// Finder has to move it, and macOS asks for the Mac's password.
     public var asksPassword = false
 
@@ -39,7 +40,7 @@ public struct InstalledApp: Equatable, Sendable {
 
     /// No sign of use for three months. Without any date nothing is claimed.
     public func isRare(now: Date = Date()) -> Bool {
-        guard blocker != .running, let lastSign else { return false }
+        guard !isRunning, let lastSign else { return false }
         return now.timeIntervalSince(lastSign) > Self.rareAfter
     }
 }

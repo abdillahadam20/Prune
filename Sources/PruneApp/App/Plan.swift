@@ -24,6 +24,7 @@ struct PlanItem: Identifiable, Equatable {
     var isUninstall: Bool { if case .uninstall = target { true } else { false } }
     /// Gone for good, unlike other apps, which go to the Trash.
     var isDeletedByHomebrew: Bool { if case .uninstall(let app) = target { app.isDeletedByHomebrew } else { false } }
+    var quitsFirst: Bool { if case .uninstall(let app) = target { app.isRunning } else { false } }
     var asksPassword: Bool { if case .uninstall(let app) = target { app.asksPassword } else { false } }
     var isCleanup: Bool { isWorktree || isCache }
     var isOwnWork: Bool {
@@ -124,7 +125,7 @@ private extension ActionOutcome.Reason {
         case .offLimits: tr("Prune cannot do this", "tidak bisa dilakukan Prune")
         case .programRunning: tr("a program is running in it", "ada program berjalan di dalamnya")
         case .stillOpen: tr("still open, it may be waiting for your answer", "masih terbuka, mungkin menunggu jawaban kamu")
-        case .stillRunning: tr("still running", "masih berjalan")
+        case .stillRunning: tr("another program still uses a part of it", "masih ada bagiannya yang dipakai program lain")
         case .gitRefused: tr("git refused to delete it", "git menolak menghapusnya")
         case .notPermitted: tr("macOS did not allow it, nothing changed", "macOS tidak mengizinkan, tidak ada yang diubah")
         case .homebrewRefused(let command): tr("Homebrew could not do it. In the Terminal: ", "Homebrew tidak bisa melakukannya. Di Terminal: ") + command

@@ -2,6 +2,12 @@ import Foundation
 
 /// Call it only from the Plan, after the user confirmed.
 public enum Uninstaller {
+    /// Quits the app first when it was open in the list, which the question then named.
+    public static func quitAndUninstall(_ app: InstalledApp) async -> ActionOutcome {
+        if app.isRunning, let obstacle = await AppQuitter.quitAll(of: app.url) { return .skipped(obstacle) }
+        return uninstall(app)
+    }
+
     /// Moves the app and its files to the Trash. An app from Homebrew is deleted by Homebrew, and only its files go to the Trash.
     /// Where it takes a password, Finder does the moving.
     public static func uninstall(_ app: InstalledApp, home: URL = FileManager.default.homeDirectoryForCurrentUser,
@@ -13,7 +19,8 @@ public enum Uninstaller {
         guard let current = now.first(where: { $0.url == app.url && $0.bundleID == app.bundleID }) else {
             return .skipped(.alreadyGone)
         }
-        guard current.blocker == nil else { return .skipped(current.blocker == .running ? .stillRunning : .offLimits) }
+        guard !current.isRunning else { return .skipped(.stillRunning) }
+        guard current.blocker == nil else { return .skipped(.offLimits) }
         // The question said whether the app can be put back.
         guard current.cask == app.cask, current.asksPassword == app.asksPassword else { return .skipped(.changedSinceScan) }
 

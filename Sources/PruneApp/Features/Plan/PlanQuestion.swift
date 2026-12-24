@@ -60,7 +60,7 @@ struct PlanQuestion: View {
                     group(tr("Uninstall with Homebrew", "Uninstall lewat Homebrew"), uninstalls.filter(\.isDeletedByHomebrew),
                           tr("Homebrew deletes these apps for good; you can install them again. Their settings and saved data move to the Trash.",
                              "Homebrew menghapus app ini permanen, tapi bisa dipasang lagi. Pengaturan dan data tersimpannya dipindah ke Trash."))
-                    if uninstalls.contains(where: \.asksPassword) { passwordNote }
+                    uninstallNotes
                     group(tr("Apps to quit", "App yang ditutup"), apps,
                           tr("They quit the normal way. An app may ask you to save first.",
                              "Ditutup dengan cara biasa. App bisa meminta kamu menyimpan dulu."))
@@ -76,13 +76,24 @@ struct PlanQuestion: View {
         }
     }
 
-    private var passwordNote: some View {
-        let names = uninstalls.filter(\.asksPassword).map(\.name).joined(separator: ", ")
-        return HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Image(systemName: "lock").foregroundStyle(Theme.ink)
-            Text(tr("macOS will ask for your Mac's password for \(names). You type it in macOS's own window, so Prune never sees it. The first time, macOS also asks whether Prune may use Finder.",
-                    "macOS akan minta password Mac kamu untuk \(names). Kamu mengetiknya di jendela macOS, jadi Prune tidak pernah melihatnya. Pertama kali, macOS juga bertanya apakah Prune boleh memakai Finder."))
-                .fixedSize(horizontal: false, vertical: true)
+    /// What will happen on screen while the uninstall runs.
+    @ViewBuilder private var uninstallNotes: some View {
+        let names = { (belongs: (PlanItem) -> Bool) in uninstalls.filter(belongs).map(\.name).joined(separator: ", ") }
+        let open = names(\.quitsFirst), locked = names(\.asksPassword)
+        if !open.isEmpty {
+            note("power", tr("Prune first closes \(open), the normal way. Save your work there. If it does not close, it is not uninstalled.",
+                             "Prune menutup \(open) dulu dengan cara biasa. Simpan dulu pekerjaanmu di sana. Kalau tidak mau tertutup, uninstall-nya dilewati."))
+        }
+        if !locked.isEmpty {
+            note("lock", tr("macOS will ask for your Mac's password for \(locked). You type it in macOS's own window, so Prune never sees it. The first time, macOS also asks whether Prune may use Finder.",
+                            "macOS akan minta password Mac kamu untuk \(locked). Kamu mengetiknya di jendela macOS, jadi Prune tidak pernah melihatnya. Pertama kali, macOS juga bertanya apakah Prune boleh memakai Finder."))
+        }
+    }
+
+    private func note(_ symbol: String, _ text: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: symbol).foregroundStyle(Theme.ink).frame(width: 14)
+            Text(text).fixedSize(horizontal: false, vertical: true)
         }
         .font(.system(size: 12.5))
         .padding(12).frame(maxWidth: .infinity, alignment: .leading)

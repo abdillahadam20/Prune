@@ -34,7 +34,8 @@ public enum InstalledAppScanner {
             let sign = lastSign(of: app.url, leftovers: leftovers)
             return InstalledApp(url: app.url, bundleID: app.id, name: app.name, lastSign: sign?.date, evidence: sign?.evidence,
                                 leftovers: leftovers, appBytes: 0, leftoverBytes: 0,
-                                blocker: blocker(of: app.url, access: access, programs: programs, cask: cask), cask: cask, asksPassword: access == .password)
+                                blocker: blocker(access: access, cask: cask), cask: cask,
+                                isRunning: programs.contains { isRunning($0, of: app.url) }, asksPassword: access == .password)
         }
     }
 
@@ -112,8 +113,7 @@ public enum InstalledAppScanner {
 
     // MARK: Blockers
 
-    private static func blocker(of app: URL, access: Access, programs: [String], cask: HomebrewCask?) -> InstalledApp.Blocker? {
-        if programs.contains(where: { isRunning($0, of: app) }) { return .running }
+    private static func blocker(access: Access, cask: HomebrewCask?) -> InstalledApp.Blocker? {
         if let cask, !cask.isSimple { return .homebrew(cask) }
         return access == .permission ? .needsPermission : nil
     }

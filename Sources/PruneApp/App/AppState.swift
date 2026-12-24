@@ -405,7 +405,7 @@ final class AppState {
                 case .task(let work): Remover.remove(work, way)
                 case .folder(let folder): Remover.remove(folder, way)
                 case .cache(let kind): Cleaner.clean(kind, openApps: openApps)
-                case .uninstall(let app): Uninstaller.uninstall(app)
+                case .uninstall(let app): await Uninstaller.quitAndUninstall(app)
                 case .app: .skipped(.offLimits)
                 }
             }.value

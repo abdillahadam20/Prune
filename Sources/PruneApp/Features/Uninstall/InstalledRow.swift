@@ -19,7 +19,7 @@ struct InstalledRow: View {
                         Image(nsImage: NSWorkspace.shared.icon(forFile: app.url.path)).resizable().frame(width: 36, height: 36)
                         VStack(alignment: .leading, spacing: 3) {
                             Text(app.name).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.ink)
-                            Text(app.signOfUse + (app.cask == nil ? "" : tr(", from Homebrew", ", dari Homebrew")) + (app.asksPassword ? tr(", asks for your password", ", minta password") : "")).font(.system(size: 12.5)).foregroundStyle(Theme.dim)
+                            Text(remark).font(.system(size: 12.5)).foregroundStyle(Theme.dim)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
@@ -41,6 +41,14 @@ struct InstalledRow: View {
             .frame(width: box.size.width, height: 62, alignment: .leading)
         }
         .frame(height: 62)
+    }
+
+    private var remark: String {
+        var parts = [app.signOfUse]
+        if app.isRunning { parts.append(tr("still open", "masih terbuka")) }
+        if app.cask != nil { parts.append(tr("from Homebrew", "dari Homebrew")) }
+        if app.asksPassword { parts.append(tr("asks for your password", "minta password")) }
+        return parts.joined(separator: ", ")
     }
 
     private var sizes: some View {
@@ -65,7 +73,6 @@ private struct BlockerHint: View {
 
     var body: some View {
         switch blocker {
-        case .running: Text(tr("still running", "masih berjalan")).font(.system(size: 13)).foregroundStyle(Theme.dim)
         case .needsPermission: Text(tr("needs permission", "butuh izin macOS")).font(.system(size: 13)).foregroundStyle(Theme.dim)
         case .homebrew(let cask):
             let command = cask.command
