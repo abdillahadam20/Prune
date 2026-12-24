@@ -74,7 +74,7 @@ export const isPlanned = (item: PlanItem) => startsTicked(item) ? !state.kept.ha
 export const appItems = computed(() => (state.apps ?? []).filter((app) => !app.program && state.ticked.has(runOf(app)))
   .map((app): PlanItem => ({ id: `app:${app.pid}`, name: app.name, bytes: app.memory, path: '', work: null, app })))
 export const uninstallItems = computed(() => (state.installed ?? []).filter((app) => !app.blocker && state.uninstall.has(app.id)).map(uninstallItem))
-const uninstallItem = (app: InstalledApp): PlanItem => ({ id: `uninstall:${app.id}`, name: app.name, bytes: app.appBytes, path: '', work: null, uninstall: app })
+export const uninstallItem = (app: InstalledApp): PlanItem => ({ id: `uninstall:${app.id}`, name: app.name, bytes: app.appBytes, path: '', work: null, uninstall: app })
 export const isDisk = (item: PlanItem) => !item.app && !item.uninstall
 export const planItems = computed(() => [...[...cleanItems.value, ...openTaskItems.value].filter(isPlanned), ...appItems.value, ...uninstallItems.value])
 export const total = (items: PlanItem[]) => items.reduce((sum, item) => sum + item.bytes, 0)
@@ -110,6 +110,7 @@ export async function runConfirmed(items: PlanItem[], isPermanent: boolean) {
   if (state.isRunningPlan || state.isScanning) return
   state.isRunningPlan = true
   state.planFailed = false
+  state.results = null
   try {
     const ran = await runPlan(items.filter((item) => item.work && !item.isOpenTask).map((item) => item.path), items.filter((item) => item.isOpenTask).map((item) => item.path), isPermanent, items.filter((item) => !item.work && isDisk(item)).map((item) => item.id),
       items.flatMap(({ app }) => app ? [{ pid: app.pid, startedAt: app.startedAt }] : []), items.flatMap(({ uninstall }) => uninstall ? [uninstall.id] : []))
@@ -127,9 +128,12 @@ export async function runConfirmed(items: PlanItem[], isPermanent: boolean) {
     if (state.installed) state.installed = state.installed.filter((app) => !gone.has(`uninstall:${app.id}`))
     if (state.apps) state.apps = state.apps.filter((app) => !gone.has(`app:${app.pid}`))
   } catch { state.planFailed = true }
-  state.ticked.clear()
-  state.picked.clear()
-  state.uninstall.clear()
+  // Only what the question named comes off; the rest of the plan stays ticked.
+  for (const item of items) {
+    if (item.app) state.ticked.delete(runOf(item.app))
+    if (item.isOpenTask) state.picked.delete(item.id)
+    if (item.uninstall) state.uninstall.delete(item.uninstall.id)
+  }
   // Sizes on the map are old now.
   if (disk.folders) void measure()
   state.isRunningPlan = false

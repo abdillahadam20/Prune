@@ -19,26 +19,32 @@ const ways = computed(() => [
 
 const groups = computed(() => [
   {
-    title: tr('Finished tasks', 'Pekerjaan selesai'), items: props.items.filter((item) => item.work && !item.isOpenTask),
+    title: tr('Finished tasks', 'Pekerjaan selesai'), items: props.items.filter((item) => item.work && !item.isOpenTask), isUninstall: false,
     note: tr('The copy and its branch are deleted for good. They do not go to the Recycle Bin.', 'Salinan dan branch-nya dihapus permanen, tidak masuk ke Recycle Bin.'),
   },
   {
-    title: tr('Temporary files', 'File sementara'), items: props.items.filter((item) => !item.work && isDisk(item)),
+    title: tr('Temporary files', 'File sementara'), items: props.items.filter((item) => !item.work && isDisk(item)), isUninstall: false,
     note: tr('Deleted for good, not to the Recycle Bin. Apps make them again when they need them.', 'Dihapus permanen, tidak masuk ke Recycle Bin. App membuatnya lagi saat butuh.'),
   },
   {
-    title: 'Uninstall', items: props.items.filter((item) => item.uninstall),
+    title: 'Uninstall', items: props.items.filter((item) => item.uninstall), isUninstall: true,
     note: tr("Each app's own uninstaller opens and asks its questions. Windows may ask for permission. This cannot be undone: to have the app back you install it again. Folders in AppData with exactly its name go to the Recycle Bin.",
       'Uninstaller bawaan tiap app akan terbuka dan bertanya sendiri. Windows bisa meminta izin. Ini tidak bisa dibatalkan: kalau mau app-nya lagi, kamu harus memasangnya ulang. Folder di AppData yang namanya persis sama dipindah ke Recycle Bin.'),
   },
   {
-    title: tr('Apps to close', 'App yang ditutup'), items: props.items.filter((item) => item.app),
+    title: tr('Apps to close', 'App yang ditutup'), items: props.items.filter((item) => item.app), isUninstall: false,
     note: tr('They close the normal way. An app may ask you to save first.', 'Ditutup dengan cara biasa. App bisa meminta kamu menyimpan dulu.'),
   },
 ].filter((group) => group.items.length))
 const deleted = computed(() => props.items.filter((item) => isDisk(item) && (!item.isOpenTask || isPermanent.value)))
 const binned = computed(() => isPermanent.value ? [] : openTasks.value)
 const uninstalls = computed(() => props.items.filter((item) => item.uninstall))
+const openUninstalls = computed(() => uninstalls.value.filter((item) => item.uninstall!.isRunning))
+const openNote = computed(() => {
+  const names = openUninstalls.value.map((item) => item.name).join(', ')
+  return tr(`Prune first closes ${names}, the normal way. Save your work there. If it does not close, it is not uninstalled.`,
+    `Prune menutup ${names} dulu dengan cara biasa. Simpan dulu pekerjaanmu di sana. Kalau tidak mau tertutup, uninstall-nya dilewati.`)
+})
 const isDestructive = computed(() => deleted.value.length + binned.value.length + uninstalls.value.length > 0)
 const title = computed(() => {
   const close = props.items.filter((item) => item.app).length
@@ -71,6 +77,9 @@ const action = computed(() => deleted.value.length ? tr('Delete now', 'Hapus sek
         <h3 class="border-b border-line pb-2 text-[13px] font-semibold text-ink">{{ group.title }}</h3>
         <div v-for="item in group.items" :key="item.id" class="mt-2 flex justify-between gap-3"><span class="truncate text-ink">{{ item.name }}</span><span class="shrink-0 tabular-nums">{{ item.app ? appMemory(item.bytes) : item.bytes || !item.uninstall ? gigabytes(item.bytes) : '?' }}</span></div>
         <p class="mt-2 text-[12.5px]">{{ group.note }}</p>
+        <div v-if="group.isUninstall && openUninstalls.length" class="mt-2 flex items-start gap-2.5 rounded-[10px] bg-paper p-3 text-[12.5px]">
+          <Power :size="14" class="mt-px shrink-0" /><span>{{ openNote }}</span>
+        </div>
       </section>
     </div>
   </AskDialog>

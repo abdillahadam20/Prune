@@ -5,13 +5,14 @@ import { openAppSettings, type InstalledApp } from '../api'
 import { color } from '../colors'
 import AppBadge from '../components/AppBadge.vue'
 import GroupHeader from '../components/GroupHeader.vue'
+import PlanQuestion from '../components/PlanQuestion.vue'
 import ScanButton from '../components/ScanButton.vue'
 import ScreenHeader from '../components/ScreenHeader.vue'
 import SidePanel from '../components/SidePanel.vue'
 import SplitView from '../components/SplitView.vue'
 import ToolCards from '../components/ToolCards.vue'
 import { ago, counted, gigabytes, tr } from '../language'
-import { refreshInstalled, state, toggleUninstall, total, uninstallItems } from '../state'
+import { refreshInstalled, runConfirmed, state, toggleUninstall, total, uninstallItem, uninstallItems, type PlanItem } from '../state'
 
 const isSettingsFailed = ref(false)
 const apps = computed(() => state.installed ?? [])
@@ -53,9 +54,19 @@ const panel = computed(() => {
 
 /** Says what the date stands for, because Windows notes openings for only some apps. */
 function sign(app: InstalledApp) {
-  if (!app.lastSign || !app.evidence) return tr('no record of use', 'tidak ada catatan pemakaian')
+  const open = app.isRunning ? tr(', still open', ', masih terbuka') : ''
+  if (!app.lastSign || !app.evidence) return tr('no record of use', 'tidak ada catatan pemakaian') + open
   const when = new Date(app.lastSign * 1000).toDateString() === new Date().toDateString() ? tr('today', 'hari ini') : ago(app.lastSign)
-  return { opened: tr(`opened ${when}`, `dibuka ${when}`), dataChanged: tr(`data changed ${when}`, `datanya berubah ${when}`), installed: tr(`installed ${when}`, `dipasang ${when}`) }[app.evidence]
+  return { opened: tr(`opened ${when}`, `dibuka ${when}`), dataChanged: tr(`data changed ${when}`, `datanya berubah ${when}`), installed: tr(`installed ${when}`, `dipasang ${when}`) }[app.evidence] + open
+}
+
+/** The one app whose own button was pressed; the rest of the plan stays out of it. */
+const asked = ref<PlanItem | null>(null)
+function ask(app: InstalledApp) { asked.value = uninstallItem(app) }
+function confirm(isPermanent: boolean) {
+  const item = asked.value
+  asked.value = null
+  if (item) void runConfirmed([item], isPermanent)
 }
 
 function openSettings() {
@@ -84,13 +95,13 @@ function openSettings() {
             <AppBadge :name="app.name" :size="36" />
             <span class="min-w-0"><span class="block truncate text-[15px] font-medium">{{ app.name }}</span><span class="block truncate text-[12.5px] text-dim">{{ sign(app) }}</span></span>
           </label>
-          <span v-if="app.blocker === 'running'" class="w-[132px] shrink-0 text-[13px] text-dim wide:w-[170px]">{{ tr('still running', 'masih berjalan') }}</span>
-          <button v-else-if="app.blocker" type="button" class="flex w-[132px] shrink-0 items-center gap-1 text-[13px] font-semibold text-brand wide:w-[170px]" @click="openSettings">{{ tr('Open Settings', 'Buka Pengaturan') }}<ArrowUpRight :size="13" :stroke-width="2.5" /></button>
+          <button v-if="app.blocker" type="button" class="flex w-[132px] shrink-0 items-center gap-1 text-[13px] font-semibold text-brand wide:w-[170px]" @click="openSettings">{{ tr('Open Settings', 'Buka Pengaturan') }}<ArrowUpRight :size="13" :stroke-width="2.5" /></button>
           <span v-else-if="size(app)" class="hidden w-[170px] shrink-0 wide:block">
             <span class="flex h-1.5 gap-0.5 overflow-hidden rounded-full bg-track"><i class="rounded-full bg-violet" :style="{ width: `${app.appBytes / largest * 100}%` }" /><i class="rounded-full bg-violet/40" :style="{ width: `${app.leftoverBytes / largest * 100}%` }" /></span>
             <span class="mt-1.5 block truncate text-xs text-dim">{{ tr(`app ${gigabytes(app.appBytes)}, files ${gigabytes(app.leftoverBytes)}`, `app ${gigabytes(app.appBytes)}, sisa file ${gigabytes(app.leftoverBytes)}`) }}</span>
           </span>
           <span class="w-[72px] shrink-0 text-right text-[15px] font-medium tabular-nums" :title="size(app) ? undefined : tr('Its installer did not write down the size', 'Ukurannya tidak dicatat installer-nya')">{{ size(app) ? gigabytes(size(app)) : '?' }}</span>
+          <button type="button" :disabled="app.blocker !== null || state.isRunningPlan || state.isScanning" class="h-8 shrink-0 whitespace-nowrap rounded-lg border border-line bg-white px-3 text-[13px] font-medium hover:bg-rail disabled:opacity-45" @click="ask(app)">Uninstall</button>
         </div>
       </fieldset>
       <div class="flex gap-3 rounded-lg bg-rail p-4 text-[13px] text-dim">
@@ -106,4 +117,5 @@ function openSettings() {
       </template>
     </SplitView>
   </template>
+  <PlanQuestion v-if="asked" :items="[asked]" @cancel="asked = null" @confirm="confirm" />
 </template>

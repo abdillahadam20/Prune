@@ -22,7 +22,6 @@ pub enum Evidence { Opened, DataChanged, Installed }
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Blocker {
-    Running,
     /// Its uninstaller is not a program Prune can name and start.
     NoUninstaller,
 }
@@ -42,6 +41,8 @@ pub struct InstalledApp {
     pub folder: Option<PathBuf>,
     #[serde(skip)]
     pub uninstall: Option<Uninstall>,
+    /// A program from its folder is open. Prune closes it before the uninstaller starts.
+    pub is_running: bool,
     pub last_sign: Option<i64>,
     pub evidence: Option<Evidence>,
     /// Folders in AppData that carry exactly its name.
@@ -55,7 +56,7 @@ pub struct InstalledApp {
 impl InstalledApp {
     /// No sign of use for three months. Without its folder an opening cannot be recognised, so then nothing is claimed.
     pub fn is_rare(&self, now: i64) -> bool {
-        self.blocker != Some(Blocker::Running) && self.folder.is_some() && self.last_sign.is_some_and(|last| now - last > RARE_AFTER)
+        !self.is_running && self.folder.is_some() && self.last_sign.is_some_and(|last| now - last > RARE_AFTER)
     }
 }
 
@@ -109,7 +110,8 @@ fn describe(entries: &[Entry], places: &Places, processes: &[RunningProcess], op
             id: entry.id.clone(), name: entry.name.clone(), publisher: entry.publisher.clone(), folder, leftovers,
             last_sign: sign.map(|(at, _)| at), evidence: sign.map(|(_, evidence)| evidence),
             app_bytes: i64::from(entry.estimated_kb) * 1024, leftover_bytes: 0,
-            blocker: if is_running { Some(Blocker::Running) } else if uninstalls[index].is_none() { Some(Blocker::NoUninstaller) } else { None },
+            is_running,
+            blocker: uninstalls[index].is_none().then_some(Blocker::NoUninstaller),
             uninstall: uninstalls[index].clone(),
         }
     }).collect()
@@ -328,7 +330,8 @@ mod tests {
         assert!(!used.is_rare(now) && used.evidence == Some(Evidence::Opened));
         assert!(!InstalledApp { folder: None, ..old }.is_rare(now));
         let running = [RunningProcess { name: "old".into(), program: Some(places.program_files.join("Old").join("old.exe")), folder: None }];
-        assert_eq!(describe(&[entry], &places, &running, &HashMap::new())[0].blocker, Some(Blocker::Running));
+        let open = describe(&[entry], &places, &running, &HashMap::new()).remove(0);
+        assert!(open.is_running && open.blocker.is_none() && !open.is_rare(now));
         std::fs::remove_dir_all(root).unwrap();
     }
 

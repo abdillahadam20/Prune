@@ -1,10 +1,11 @@
 //! Starts an app's own uninstaller, and moves what it leaves behind to the Recycle Bin.
 //! Call it only from the plan, after the user confirmed. The uninstaller asks its own questions; it is never run silently.
 
+use crate::apps;
 use crate::cleaner::{Note, Outcome, Reason};
 use crate::disk_map::Places;
 use crate::folder_size::FolderSize;
-use crate::installed::{self, Blocker, InstalledApp, Uninstall};
+use crate::installed::{self, InstalledApp, Uninstall};
 use crate::processes;
 use std::collections::HashSet;
 use std::path::Path;
@@ -16,11 +17,23 @@ const LONGEST: Duration = Duration::from_secs(20 * 60);
 /// Some uninstallers go on in a copy of themselves and take a moment to clear the list.
 const GRACE: Duration = Duration::from_secs(5);
 
+/// Closes the app the normal way first when the list says it is open, then runs its uninstaller.
+pub fn close_and_uninstall(app: &InstalledApp, places: &Places) -> Outcome {
+    if app.is_running {
+        if let Some(folder) = &app.folder {
+            if let Some(reason) = apps::close_all(folder, Duration::from_secs(30)) {
+                return Outcome::Skipped { reason };
+            }
+        }
+    }
+    uninstall(app, places)
+}
+
 pub fn uninstall(app: &InstalledApp, places: &Places) -> Outcome {
     // Look again: the app may have been opened, updated or removed since the scan.
     let Some(open) = processes::all() else { return Outcome::Skipped { reason: Reason::ProgramsUnknown } };
     let Some(current) = installed::find(places, &open).into_iter().find(|now| now.id == app.id) else { return Outcome::Skipped { reason: Reason::AlreadyGone } };
-    if current.blocker == Some(Blocker::Running) { return Outcome::Skipped { reason: Reason::StillRunning } }
+    if current.is_running { return Outcome::Skipped { reason: Reason::StillRunning } }
     if current.name != app.name || current.uninstall != app.uninstall || current.folder != app.folder { return Outcome::Skipped { reason: Reason::ChangedSinceScan } }
     let Some(command) = &current.uninstall else { return Outcome::Skipped { reason: Reason::OffLimits } };
 

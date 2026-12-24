@@ -1,6 +1,7 @@
 //! Apps with a window, what each of them takes in memory, and how to close one the normal way.
 
 use crate::cleaner::{Outcome, Reason};
+use crate::paths::{is_inside, real};
 use crate::processes::is_shell;
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
@@ -64,6 +65,50 @@ pub fn close(app: &OpenApp, patience: Duration) -> Outcome {
 }
 
 fn is_off_limits(node: &Node) -> bool { node.pid == std::process::id() || OFF_LIMITS.contains(&node.name.as_str()) }
+
+/// Asks every window of the apps in the folder to close, the normal way, and waits until nothing
+/// from the folder runs any more. Returns why it is still there, or None. Never forces a process.
+/// Call it only from the plan, after the user confirmed.
+pub fn close_all(folder: &Path, patience: Duration) -> Option<Reason> {
+    let Some(now) = nodes() else { return Some(Reason::ProgramsUnknown) };
+    let asking = match closable(&now, folder, &windows_of_apps()) {
+        Ok(Some(asking)) => asking,
+        Ok(None) => return None,
+        Err(reason) => return Some(reason),
+    };
+    let owners: HashSet<u32> = asking.iter().map(|(_, pid)| *pid).collect();
+    for (window, _) in &asking { let _ = ask_to_close(*window); }
+    let deadline = Instant::now() + patience;
+    loop {
+        // An unread list counts as running: unknown is not "closed".
+        let is_running = nodes().is_none_or(|current| !from_folder(&current, folder).is_empty());
+        if !is_running { return None }
+        if Instant::now() >= deadline { break }
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    let owner_runs = nodes().is_some_and(|current| current.iter().any(|node| owners.contains(&node.pid)));
+    Some(if owner_runs { Reason::StillOpen } else { Reason::StillRunning })
+}
+
+/// The windows to ask, each with the process that owns it, or why nothing can be closed.
+/// `Ok(None)` when nothing from the folder runs at all. Closes nothing.
+fn closable(nodes: &[Node], folder: &Path, windows: &[(isize, u32)]) -> Result<Option<Vec<(isize, u32)>>, Reason> {
+    let mine = from_folder(nodes, folder);
+    if mine.is_empty() { return Ok(None) }
+    if mine.iter().copied().any(is_off_limits) { return Err(Reason::OffLimits) }
+    let pids: HashSet<u32> = mine.iter().map(|node| node.pid).collect();
+    let asking: Vec<(isize, u32)> = windows.iter().filter(|(_, pid)| pids.contains(pid)).copied().collect();
+    if asking.is_empty() { return Err(Reason::StillRunning) }
+    let owners: HashSet<u32> = asking.iter().map(|(_, pid)| *pid).collect();
+    if loads(&owners, nodes).values().any(|(_, program)| program.is_some()) { return Err(Reason::ProgramRunning) }
+    Ok(Some(asking))
+}
+
+/// The processes whose own program lies in the folder.
+fn from_folder<'a>(nodes: &'a [Node], folder: &Path) -> Vec<&'a Node> {
+    let folder = real(folder);
+    nodes.iter().filter(|node| node.program.as_ref().is_some_and(|program| is_inside(&real(program), &folder))).collect()
+}
 
 /// Gives every process to the nearest app above it: its memory, and the most telling program in it.
 fn loads(apps: &HashSet<u32>, nodes: &[Node]) -> HashMap<u32, (i64, Option<String>)> {
@@ -229,6 +274,48 @@ mod tests {
         assert_eq!(loads(&HashSet::from([1]), &nodes)[&1].1, None);
         nodes.push(node(5, 1, 3, "wsl"));
         assert_eq!(loads(&HashSet::from([1]), &nodes)[&1].1, Some("wsl".into()));
+    }
+
+    fn made(name: &str) -> PathBuf {
+        let path = std::env::temp_dir().join(format!("prune-apps-{}-{name}", std::process::id()));
+        std::fs::create_dir_all(&path).unwrap();
+        path
+    }
+
+    fn own(pid: u32, folder: &Path) -> Node {
+        let program = folder.join(format!("{pid}.exe"));
+        std::fs::write(&program, "x").unwrap();
+        Node { pid, parent: None, started_at: 1, name: "app".into(), program: Some(program), memory: 1 }
+    }
+
+    #[test]
+    fn nothing_from_the_folder_is_already_closed() {
+        let closed = made("closed");
+        let elsewhere = made("elsewhere");
+        assert_eq!(closable(&[], &closed, &[]), Ok(None));
+        assert_eq!(closable(&[own(100, &elsewhere)], &closed, &[]), Ok(None));
+        std::fs::remove_dir_all(closed).unwrap();
+        std::fs::remove_dir_all(elsewhere).unwrap();
+    }
+
+    #[test]
+    fn nothing_is_asked_to_close_when_it_must_not_or_cannot_be() {
+        let refused = made("refused");
+        assert_eq!(closable(&[Node { name: "explorer".into(), ..own(100, &refused) }], &refused, &[(42, 100)]), Err(Reason::OffLimits));
+        assert_eq!(closable(&[own(std::process::id(), &refused)], &refused, &[(42, std::process::id())]), Err(Reason::OffLimits));
+        assert_eq!(closable(&[own(100, &refused)], &refused, &[]), Err(Reason::StillRunning));
+        let shell = Node { pid: 200, parent: Some(100), started_at: 2, name: "powershell".into(), program: None, memory: 1 };
+        let program = Node { pid: 201, parent: Some(200), started_at: 3, name: "node".into(), program: None, memory: 1 };
+        assert_eq!(closable(&[own(100, &refused), shell, program], &refused, &[(42, 100)]), Err(Reason::ProgramRunning));
+        std::fs::remove_dir_all(refused).unwrap();
+    }
+
+    #[test]
+    fn every_window_of_the_folder_is_asked_to_close() {
+        let open = made("windows");
+        let nodes = [own(100, &open), own(101, &open), Node { pid: 300, parent: None, started_at: 1, name: "other".into(), program: None, memory: 1 }];
+        assert_eq!(closable(&nodes, &open, &[(42, 100), (43, 101), (44, 300)]), Ok(Some(vec![(42, 100), (43, 101)])));
+        std::fs::remove_dir_all(open).unwrap();
     }
 
     #[cfg(windows)]

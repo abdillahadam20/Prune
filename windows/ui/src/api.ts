@@ -60,7 +60,9 @@ export interface InstalledApp {
   /** Zero when neither Windows nor its installer tells. */
   appBytes: number
   leftoverBytes: number
-  blocker: 'running' | 'noUninstaller' | null
+  /** A program from its own folder is open. Prune closes it before the uninstaller starts. */
+  isRunning: boolean
+  blocker: 'noUninstaller' | null
   isRare: boolean
 }
 

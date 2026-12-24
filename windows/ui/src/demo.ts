@@ -60,13 +60,13 @@ const apps = [
   open(14, 'Windows Terminal', 0.8, 12, { program: 'node' }), open(15, 'Slack', 0.62, 41), open(16, 'Spotify', 0.38, 185, { wasUsed: false }), open(17, 'Microsoft Word', 0.29, 8),
 ]
 
-const program = (name: string, appBytes: number, leftoverBytes: number, days: number, evidence: InstalledApp['evidence'], blocker: InstalledApp['blocker'] = null): InstalledApp => ({
+const program = (name: string, appBytes: number, leftoverBytes: number, days: number, evidence: InstalledApp['evidence'], isRunning = false, blocker: InstalledApp['blocker'] = null): InstalledApp => ({
   id: `pc64:${name}`, name, publisher: null, lastSign: evidence && Date.now() / 1000 - days * day, evidence, leftovers: leftoverBytes ? [`C:\\Users\\dina\\AppData\\Roaming\\${name}`] : [],
-  appBytes: appBytes * GB, leftoverBytes: leftoverBytes * GB, blocker, isRare: days > 90 && !!evidence && blocker !== 'running',
+  appBytes: appBytes * GB, leftoverBytes: leftoverBytes * GB, isRunning, blocker, isRare: days > 90 && !!evidence && !isRunning,
 })
 const installed = [
-  program('Android Studio', 3.4, 1.1, 212, 'opened'), program('Blender', 1.3, 0.2, 154, 'opened'), program('OBS Studio', 0.5, 0.1, 131, 'dataChanged'), program('Google Chrome', 0.8, 0, 0, 'opened', 'running'),
-  program('Visual Studio Code', 0.5, 0.6, 1, 'opened'), program('VLC media player', 0.2, 0, 20, 'installed'), program('Printer tools', 0.09, 0, 0, null, 'noUninstaller'), program('Small tool', 0, 0, 40, 'installed'),
+  program('Android Studio', 3.4, 1.1, 212, 'opened'), program('Blender', 1.3, 0.2, 154, 'opened'), program('OBS Studio', 0.5, 0.1, 131, 'dataChanged'), program('Google Chrome', 0.8, 0, 0, 'opened', true),
+  program('Visual Studio Code', 0.5, 0.6, 1, 'opened'), program('VLC media player', 0.2, 0, 20, 'installed'), program('Printer tools', 0.09, 0, 0, null, false, 'noUninstaller'), program('Small tool', 0, 0, 40, 'installed'),
 ]
 
 /** Deletes nothing: it only answers what the core would say. */

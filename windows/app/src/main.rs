@@ -125,7 +125,7 @@ async fn run_plan(
             closing.into_iter().filter_map(|(app, outcome)| Some(Ran { id: format!("app:{}", app.pid), outcome: outcome.join().ok()? })).collect()
         });
         // One at a time, because each shows a window with questions.
-        for app in uninstall { results.push(Ran { id: format!("uninstall:{}", app.id), outcome: uninstaller::uninstall(&app, &app_places) }) }
+        for app in uninstall { results.push(Ran { id: format!("uninstall:{}", app.id), outcome: uninstaller::close_and_uninstall(&app, &app_places) }) }
         for path in worktrees {
             let Some(item) = items.iter().find(|item| paths::key(&item.worktree.path) == paths::key(&path)) else { continue };
             results.push(Ran { id: path.to_string_lossy().into_owned(), outcome: cleaner::remove_worktree(item) });
