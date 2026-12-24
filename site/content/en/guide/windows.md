@@ -23,7 +23,6 @@ The Work and Git screens use git. Without it, the rest of Prune works as usual.
 | Microsoft Store apps | Not listed. Remove them in the Windows settings. |
 | Caches | The caches of a browser or app are only cleaned while it is closed. |
 | Tasks that are not finished, and folders without git | You choose between the Recycle Bin and deleting for good. |
-| Work | You cannot choose other folders or open a task in your editor yet. |
 
 Everything else in this guide also applies to Windows. Where it says Trash, read Recycle Bin.
 

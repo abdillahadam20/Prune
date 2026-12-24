@@ -23,7 +23,6 @@ Layar Pekerjaan dan Git memakai git. Kalau git belum terpasang, layar lainnya te
 | App dari Microsoft Store | Tidak ditampilkan. Hapus lewat Pengaturan Windows. |
 | Cache | Cache browser atau app hanya dibersihkan saat app itu tertutup. |
 | Pekerjaan yang belum selesai dan folder tanpa git | Kamu pilih: ke Recycle Bin atau hapus permanen. |
-| Pekerjaan | Belum bisa memilih folder lain atau membuka pekerjaan di editor. |
 
 Isi panduan lainnya juga berlaku di Windows. Kalau tertulis Trash, di Windows itu Recycle Bin.
 
