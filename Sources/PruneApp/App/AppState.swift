@@ -507,6 +507,15 @@ final class AppState {
         }
     }
 
+    // MARK: Startup
+
+    /// What starts with the Mac; nil until it is read.
+    private(set) var startupItems: [StartupItem]?
+
+    func readStartupItems() async {
+        startupItems = await Task.detached(priority: .userInitiated) { StartupScanner.scan() }.value
+    }
+
     // MARK: Memory
 
     private(set) var usage: SystemUsage?

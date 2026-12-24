@@ -1,6 +1,5 @@
 import AppKit
 import PruneCore
-import ServiceManagement
 import SwiftUI
 
 struct OptimizeView: View {
@@ -27,6 +26,7 @@ struct OptimizeView: View {
         .disabled(state.isRunningPlan)
         // Nothing counts as unused in the first half hour, and an empty list is a poor start.
         .onAppear { if !state.idleApps.isEmpty { card = .notInUse } }
+        .task { await state.readStartupItems() }
     }
 
     private var cards: [ToolCard<Card>] {
@@ -44,7 +44,7 @@ struct OptimizeView: View {
             ToolCard(id: Card.memory, symbol: "waveform.path.ecg", title: tr("Memory graph", "Grafik memori"),
                      note: chartNote, value: percent),
             ToolCard(id: Card.login, symbol: "power", title: tr("At login", "Saat login"),
-                     note: tr("opens with your Mac", "ikut menyala")),
+                     note: tr("starts with your Mac", "ikut menyala"), value: state.startupItems.map { "\($0.count)" }),
         ]
     }
 
@@ -83,7 +83,7 @@ struct OptimizeView: View {
                 }
             }
         case .login:
-            LoginItems()
+            StartupList()
         }
     }
 
@@ -256,32 +256,6 @@ private struct AppRow: View {
             Image(nsImage: image).resizable()
         } else {
             Image(systemName: "app").font(.system(size: 20)).foregroundStyle(Theme.faint)
-        }
-    }
-}
-
-/// macOS does not let one app read or change what another starts at login, so this only leads there.
-private struct LoginItems: View {
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            GroupHeader(title: tr("Opens when your Mac starts", "Ikut menyala saat Mac dinyalakan"))
-            HStack(spacing: 20) {
-                Text(tr("macOS does not let other apps read this list. You can see it and turn items off in System Settings.", "macOS tidak mengizinkan app lain membaca daftar ini. Kamu bisa melihat dan mematikannya di Pengaturan Sistem."))
-                    .font(.system(size: 14)).foregroundStyle(Theme.dim)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Button { SMAppService.openSystemSettingsLoginItems() } label: {
-                    HStack(spacing: 6) {
-                        Text(tr("Open the list", "Buka daftarnya"))
-                        Image(systemName: "arrow.up.right").font(.system(size: 11, weight: .semibold))
-                    }
-                    .font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.accent)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(RowStyle())
-            }
-            .padding(.vertical, 14)
-            Rectangle().fill(Theme.line).frame(height: 1)
         }
     }
 }
