@@ -18,6 +18,7 @@ It goes online for these things only:
 | When you update Prune | GitHub | Your IP address |
 | When you push or get updates on the Git screen | The server your project already uses | What git always sends |
 | When you turn on pull requests | GitHub, through the `gh` tool you signed in to | Your GitHub account and the projects you open |
+| When you look up a program from the At startup list | Google, in your browser | The name of that program and its maker, and your IP address |
 | When you send feedback from the app | Google Forms | What you wrote, your system, the Prune version, your IP address, and your rating and email if you filled them in |
 
 Prune never sees your GitHub password and does not store your sign-in. That stays with `gh` and git.

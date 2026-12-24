@@ -20,3 +20,7 @@ Kalau ada yang berbeda, barisnya memberi tahu:
 | minta password | macOS menampilkan jendela password-nya sendiri. Prune tidak pernah melihat yang kamu ketik. |
 | butuh izin macOS | Nyalakan Prune di Manajemen App pada Privasi & Keamanan, lalu buka Prune lagi. |
 | Salin perintah brew | Yang ini tidak bisa dilakukan Prune. Tempel perintahnya di terminal. |
+
+Daftarnya bisa diurutkan menurut ukuran, nama, atau tanggal pasang.
+
+Sebelum uninstall dijalankan, Prune menampilkan sisa file tiap app beserta ukurannya. Lepas centang untuk yang mau disimpan, misalnya kalau app itu nanti mau dipasang lagi.

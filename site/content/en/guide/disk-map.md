@@ -12,3 +12,5 @@ Finder hides folders such as `.cache` and `Library`. Click **Measure hidden fold
 | Green, can be cleaned | The same caches as on the Clean screen. Tick one to add it to the plan. |
 | Brown, clean in its tool | Downloads of a developer tool, such as Android emulators or Node versions. Remove old ones from within that tool. |
 | Blue, view only | Settings and data. Prune only shows them. |
+
+With more than one disk, pick the disk at the top. Each disk has a map of its own.

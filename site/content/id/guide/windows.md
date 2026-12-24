@@ -5,7 +5,7 @@ order: 1.5
 section: Start
 ---
 
-Kamu butuh Windows 10 atau 11 yang 64-bit. Tidak perlu jadi administrator, karena Prune dipasang untuk akunmu saja.
+Kamu butuh Windows 10 atau 11 yang 64-bit, dengan prosesor Intel atau AMD. Windows 11 ARM juga bisa menjalankan app seperti ini, tapi Prune belum pernah kami coba di sana. Tidak perlu jadi administrator, karena Prune dipasang untuk akunmu saja.
 
 ## Memasang
 
@@ -19,7 +19,7 @@ Layar Pekerjaan dan Git memakai git. Kalau git belum terpasang, layar lainnya te
 
 | Di Windows | Yang terjadi |
 | --- | --- |
-| Uninstall | Prune membuka uninstaller bawaan app. Ini tidak bisa dibatalkan. Hanya folder yang ditinggalkan app di AppData yang masuk Recycle Bin. |
+| Uninstall | Prune membuka uninstaller bawaan app. Ini tidak bisa dibatalkan. Sisa file app ditampilkan dulu, dan yang kamu biarkan tercentang masuk Recycle Bin. |
 | App dari Microsoft Store | Tidak ditampilkan. Hapus lewat Pengaturan Windows. |
 | Cache | Cache browser atau app hanya dibersihkan saat app itu tertutup. |
 | Pekerjaan yang belum selesai dan folder tanpa git | Kamu pilih: ke Recycle Bin atau hapus permanen. |

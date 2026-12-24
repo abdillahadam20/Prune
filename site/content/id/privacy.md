@@ -18,6 +18,7 @@ Prune memakai internet hanya untuk ini:
 | Waktu kamu memperbarui Prune | GitHub | Alamat IP kamu |
 | Waktu kamu push atau mengambil pembaruan di layar Git | Server yang memang dipakai proyekmu | Yang selalu dikirim git |
 | Waktu kamu menyalakan pull request | GitHub, lewat alat `gh` yang sudah kamu login | Akun GitHub kamu dan proyek yang kamu buka |
+| Waktu kamu mencari tahu sebuah program dari daftar Saat dinyalakan | Google, lewat browser kamu | Nama program itu dan pembuatnya, dan alamat IP kamu |
 | Waktu kamu mengirim masukan dari app | Google Forms | Tulisanmu, sistem yang kamu pakai, versi Prune, alamat IP, serta rating dan email kalau kamu isi |
 
 Prune tidak pernah melihat password GitHub kamu dan tidak menyimpan login kamu. Itu tetap diurus `gh` dan git.
