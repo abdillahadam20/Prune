@@ -2,6 +2,7 @@
 
 use crate::paths;
 use crate::processes::{self, RunningProcess};
+use crate::pull_requests::PullRequest;
 use crate::shell::{git, git_succeeds};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
@@ -55,6 +56,8 @@ pub struct WorkItem {
     pub local_only_files: Option<Vec<String>>,
     /// A program working inside the folder right now.
     pub running_program: Option<String>,
+    /// Only when the user turned on GitHub.
+    pub pull_request: Option<PullRequest>,
 }
 
 const STALE_AFTER: i64 = 30 * 24 * 3600;
@@ -66,6 +69,12 @@ pub fn now() -> i64 {
 impl WorkItem {
     pub fn is_stale(&self, now: i64) -> bool { self.last_commit.is_some_and(|date| now - date > STALE_AFTER) }
 
+    /// Merged on GitHub in a way git cannot see, such as a squash. The last commit here must be the one GitHub merged.
+    pub fn is_merged_on_github(&self) -> bool {
+        matches!(self.state, WorkState::Unmerged { .. })
+            && self.pull_request.as_ref().is_some_and(|pull| pull.is_in_main && !pull.head.is_empty() && pull.head == self.worktree.head)
+    }
+
     /// Whether the user may still remove it by hand when it is not finished. Never pre-ticked, always asked.
     pub fn can_be_removed(&self) -> bool {
         !self.worktree.is_main && self.state != WorkState::Missing && !self.worktree.is_locked && self.running_program.is_none()
@@ -74,11 +83,11 @@ impl WorkItem {
     /// "Done" means safe to remove: merged with nothing that exists only there, or a folder that is gone.
     pub fn category(&self, now: i64) -> WorkCategory {
         if self.running_program.is_some() { return WorkCategory::Active }
+        if matches!(self.state, WorkState::Merged { .. }) || self.is_merged_on_github() {
+            let nothing_to_lose = self.uncommitted_files == Some(0) && self.local_only_files.as_ref().is_some_and(Vec::is_empty);
+            return if nothing_to_lose && !self.worktree.is_locked { WorkCategory::Done } else { WorkCategory::NeedsCheck };
+        }
         match self.state {
-            WorkState::Merged { .. } => {
-                let nothing_to_lose = self.uncommitted_files == Some(0) && self.local_only_files.as_ref().is_some_and(Vec::is_empty);
-                if nothing_to_lose && !self.worktree.is_locked { WorkCategory::Done } else { WorkCategory::NeedsCheck }
-            }
             // The drive may only be unplugged: then its root is missing too.
             WorkState::Missing => {
                 if self.worktree.is_locked || !has_drive(&self.worktree.path) { WorkCategory::NeedsCheck } else { WorkCategory::Done }
@@ -185,6 +194,7 @@ fn inspect(tree: Worktree, repo: &Path, bases: &[String], processes: &[RunningPr
         running_program: processes::main_in(&tree.path, processes),
         worktree: tree,
         state,
+        pull_request: None,
     }
 }
 

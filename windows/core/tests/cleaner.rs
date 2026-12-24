@@ -3,9 +3,11 @@
 mod common;
 use common::Sandbox;
 use prune_core::caches::{find, Places};
-use prune_core::cleaner::{clean, remove_open_task, remove_worktree, Note, Outcome, Reason, Way};
+use prune_core::cleaner::{clean, remove_folder, remove_open_task, remove_worktree, Note, Outcome, Reason, Way};
+use prune_core::folders::{again, recent, FolderWork, Place};
 use prune_core::processes::RunningProcess;
-use prune_core::work::{inspect_repo, WorkItem};
+use prune_core::pull_requests::{PullRequest, PullState};
+use prune_core::work::{inspect_repo, now, WorkCategory, WorkItem};
 use std::fs::File;
 use std::time::{Duration, SystemTime};
 
@@ -208,4 +210,91 @@ fn refuses_a_cache_folder_that_leads_somewhere_else() {
 #[test]
 fn only_known_caches_can_be_named() {
     assert!(find("../..").is_none() && find("").is_none());
+}
+
+/// A squash merge leaves no trace in git: only GitHub knows the work is in main.
+#[test]
+fn removes_a_squash_merged_task_but_keeps_its_branch() {
+    let sandbox = Sandbox::new();
+    let repo = sandbox.repo();
+    sandbox.commit("fix", "b.txt");
+    let mut task = inspect_repo(&repo, &[]).into_iter().find(|item| !item.worktree.is_main).unwrap();
+    assert_eq!(task.category(now()), WorkCategory::Active);
+    assert_eq!(remove_worktree(&task), CHANGED);
+
+    let pull = PullRequest {
+        number: 7, url: "https://github.com/a/b/pull/7".into(), state: PullState::Merged, is_approved: true, changes_requested: false,
+        has_failed_checks: false, head: task.worktree.head.clone(), base: "main".into(), is_in_main: true,
+    };
+    // Merged into another task's branch, or one more commit here after the merge: it exists nowhere else.
+    for other in [PullRequest { is_in_main: false, ..pull.clone() }, PullRequest { head: "0000".into(), ..pull.clone() }] {
+        let task = WorkItem { pull_request: Some(other), ..task.clone() };
+        assert_eq!(task.category(now()), WorkCategory::Active);
+        assert_eq!(remove_worktree(&task), CHANGED);
+    }
+
+    task.pull_request = Some(pull);
+    assert_eq!(task.category(now()), WorkCategory::Done);
+    sandbox.write("fix/draft.txt", "x");
+    assert_eq!(remove_worktree(&task), CHANGED);
+    std::fs::remove_file(sandbox.path("fix/draft.txt")).unwrap();
+
+    assert!(matches!(remove_worktree(&task), Outcome::Done { note: Some(Note::BranchKept), .. }));
+    assert!(!sandbox.path("fix").exists());
+    assert!(prune_core::shell::git_succeeds(&["rev-parse", "--verify", "--quiet", "fix"], &repo));
+}
+
+fn plain(sandbox: &Sandbox, name: &str) -> FolderWork {
+    let places = ["Desktop", "Documents"].map(|name| Place { path: sandbox.path(name), counts_loose: true });
+    recent(&places, &[], now()).into_iter().find(|work| work.path.file_name().unwrap() == name).unwrap()
+}
+
+#[test]
+fn removes_a_folder_only_as_it_was_seen() {
+    let sandbox = Sandbox::new();
+    sandbox.write("Documents/Thesis/one.txt", "x");
+    let seen = plain(&sandbox, "Thesis");
+    sandbox.write("Documents/Thesis/two.txt", &"x".repeat(50_000));
+    assert_eq!(remove_folder(&seen, Way::Permanent), CHANGED);
+    assert!(sandbox.path("Documents/Thesis/two.txt").exists());
+
+    let now = plain(&sandbox, "Thesis");
+    assert!(matches!(remove_folder(&now, Way::Permanent), Outcome::Done { note: None, .. }));
+    assert!(!sandbox.path("Documents/Thesis").exists() && sandbox.path("Documents").exists());
+    assert_eq!(remove_folder(&now, Way::Permanent), Outcome::Skipped { reason: Reason::AlreadyGone });
+}
+
+#[test]
+fn loose_files_go_but_folders_next_to_them_stay() {
+    let sandbox = Sandbox::new();
+    for file in ["a.txt", "b.txt", ".hidden", "Photos/c.txt"] { sandbox.write(&format!("Desktop/{file}"), "x") }
+    let loose = plain(&sandbox, "Desktop");
+    assert!(loose.is_loose);
+    assert!(matches!(remove_folder(&loose, Way::Permanent), Outcome::Done { note: None, .. }));
+    assert!(!sandbox.path("Desktop/a.txt").exists() && !sandbox.path("Desktop/b.txt").exists());
+    assert!(sandbox.path("Desktop/.hidden").exists() && sandbox.path("Desktop/Photos/c.txt").exists());
+}
+
+#[test]
+fn keeps_a_folder_with_a_git_project_inside() {
+    let sandbox = Sandbox::new();
+    sandbox.write("Documents/Mix/note.txt", "x");
+    let mix = plain(&sandbox, "Mix");
+    sandbox.git("Documents", &["init", "-q", "Mix/node_modules/deep/code"]);
+    let mix = again(&mix, now()).unwrap();
+    assert_eq!(remove_folder(&mix, Way::Permanent), Outcome::Skipped { reason: Reason::OffLimits });
+    assert!(sandbox.path("Documents/Mix/note.txt").exists());
+}
+
+#[cfg(windows)]
+#[test]
+fn moves_a_folder_to_the_recycle_bin_unless_a_file_is_open() {
+    let sandbox = Sandbox::new();
+    sandbox.write("Documents/Thesis/one.txt", "x");
+    let seen = plain(&sandbox, "Thesis");
+    let open = File::open(sandbox.path("Documents/Thesis/one.txt")).unwrap();
+    assert_eq!(remove_folder(&seen, Way::RecycleBin), Outcome::Skipped { reason: Reason::FilesOpen });
+    drop(open);
+    assert!(matches!(remove_folder(&seen, Way::RecycleBin), Outcome::Done { note: None, .. }));
+    assert!(!sandbox.path("Documents/Thesis").exists());
 }

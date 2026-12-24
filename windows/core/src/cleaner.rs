@@ -2,6 +2,7 @@
 
 use crate::caches::{Cache, Places};
 use crate::folder_size::FolderSize;
+use crate::folders::{self, FolderWork};
 use crate::shell::{git, git_succeeds};
 use crate::work::{inspect_repo, now, WorkCategory, WorkItem, WorkState};
 use crate::{paths, processes, uninstaller};
@@ -35,7 +36,9 @@ pub fn remove_worktree(item: &WorkItem) -> Outcome {
     let path = &item.worktree.path;
     let Some(processes) = processes::all() else { return Outcome::Skipped { reason: Reason::ProgramsUnknown } };
     let found = inspect_repo(&item.repo, &processes).into_iter().find(|now| paths::key(&now.worktree.path) == paths::key(path));
-    let Some(current) = found else { return Outcome::Skipped { reason: Reason::AlreadyGone } };
+    let Some(mut current) = found else { return Outcome::Skipped { reason: Reason::AlreadyGone } };
+    // Counts only while the last commit is still the one GitHub merged.
+    current.pull_request = item.pull_request.clone();
     let is_same = current.state == item.state && current.worktree.head == item.worktree.head && current.worktree.branch == item.worktree.branch;
     if current.worktree.is_main || current.category(now()) != WorkCategory::Done || !is_same {
         return Outcome::Skipped { reason: Reason::ChangedSinceScan };
@@ -48,6 +51,8 @@ pub fn remove_worktree(item: &WorkItem) -> Outcome {
     if git(&["worktree", "remove", "--", &path.to_string_lossy()], &item.repo).is_none() {
         return Outcome::Failed { reason: Reason::GitRefused };
     }
+    // Git holds no proof of a squash merge, so the branch stays as a safety net.
+    if current.is_merged_on_github() { return Outcome::Done { freed, note: Some(Note::BranchKept) } }
     let (WorkState::Merged { .. }, Some(branch)) = (&current.state, &current.worktree.branch) else { return Outcome::Done { freed, note: None } };
     // -d, not -D: git keeps the branch when it is not sure everything is merged.
     let is_deleted = git_succeeds(&["branch", "-d", "--", branch], &item.repo);
@@ -72,17 +77,46 @@ pub fn remove_open_task(item: &WorkItem, way: Way) -> Outcome {
     if !is_free(path) { return Outcome::Skipped { reason: Reason::FilesOpen } }
 
     let before = FolderSize::measure(path).freeable();
-    let is_removed = match way {
-        Way::RecycleBin => uninstaller::recycle(path),
-        Way::Permanent => std::fs::remove_dir_all(path).is_ok(),
-    };
-    if !is_removed {
+    if !remove(path, way) {
         let freed = (before - FolderSize::measure(path).freeable()).max(0);
         return if freed == 0 { Outcome::Failed { reason: Reason::NotPermitted } } else { Outcome::Done { freed, note: Some(Note::LeftoversKept { count: 1 }) } };
     }
     // In the Recycle Bin git's record stays, so putting the folder back makes it work again.
     if way == Way::Permanent { git(&["worktree", "remove", "--", &path.to_string_lossy()], &item.repo); }
     Outcome::Done { freed: before, note: current.worktree.branch.is_some().then_some(Note::BranchKept) }
+}
+
+/// Removes a plain folder, or the files lying in one, because the user picked it by hand.
+pub fn remove_folder(work: &FolderWork, way: Way) -> Outcome {
+    if !work.path.exists() { return Outcome::Skipped { reason: Reason::AlreadyGone } }
+    // The question showed this size and this last change, so nothing may have been added since.
+    let is_same = folders::again(work, now()).is_some_and(|now| now.latest == work.latest && now.bytes == work.bytes);
+    if !is_same { return Outcome::Skipped { reason: Reason::ChangedSinceScan } }
+    let targets = if work.is_loose { folders::loose_files(&work.path) } else {
+        // A git project holds its whole history. It is never part of a plain folder in the list.
+        if folders::holds_git(&work.path) { return Outcome::Skipped { reason: Reason::OffLimits } }
+        let Some(open) = processes::all() else { return Outcome::Skipped { reason: Reason::ProgramsUnknown } };
+        if processes::is_busy(&work.path, &open) { return Outcome::Skipped { reason: Reason::StillRunning } }
+        if !is_free(&work.path) { return Outcome::Skipped { reason: Reason::FilesOpen } }
+        vec![work.path.clone()]
+    };
+    let (mut freed, mut kept) = (0, 0);
+    for path in targets {
+        let before = FolderSize::measure(&path).freeable();
+        if remove(&path, way) { freed += before } else {
+            kept += 1;
+            freed += (before - FolderSize::measure(&path).freeable()).max(0);
+        }
+    }
+    if freed == 0 && kept > 0 { return Outcome::Failed { reason: Reason::NotPermitted } }
+    Outcome::Done { freed, note: (kept > 0).then_some(Note::EntriesKept { count: kept }) }
+}
+
+fn remove(path: &Path, way: Way) -> bool {
+    match way {
+        Way::RecycleBin => uninstaller::recycle(path),
+        Way::Permanent => if path.is_dir() { std::fs::remove_dir_all(path) } else { std::fs::remove_file(path) }.is_ok(),
+    }
 }
 
 pub fn clean(cache: &'static Cache, places: &Places) -> Outcome {

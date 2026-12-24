@@ -34,21 +34,48 @@ const RECENT: i64 = 30 * 24 * 3600;
 const ENTRY_LIMIT: usize = 200_000;
 const SKIPPED: &[&str] = &["node_modules", "venv", "__pycache__"];
 
+/// Where people keep work, and whether files lying loose in it count: those in Downloads were downloaded, not worked on.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Place { pub path: PathBuf, pub counts_loose: bool }
+
+/// Desktop, Documents and Downloads, wherever they are: OneDrive and people move them.
+#[cfg(windows)]
+pub fn places() -> Vec<Place> {
+    use windows::Win32::System::Com::CoTaskMemFree;
+    use windows::Win32::UI::Shell::{FOLDERID_Desktop, FOLDERID_Documents, FOLDERID_Downloads, SHGetKnownFolderPath, KF_FLAG_DEFAULT};
+    [(FOLDERID_Desktop, true), (FOLDERID_Documents, true), (FOLDERID_Downloads, false)].into_iter().filter_map(|(id, counts_loose)| {
+        // SAFETY: Windows hands over a text of its own, which is copied and then given back once.
+        let path = unsafe {
+            let text = SHGetKnownFolderPath(&id, KF_FLAG_DEFAULT, None).ok()?;
+            let path = text.to_string();
+            CoTaskMemFree(Some(text.0 as *const _));
+            path.ok()?
+        };
+        Some(Place { path: path.into(), counts_loose })
+    }).collect()
+}
+
+#[cfg(not(windows))]
+pub fn places() -> Vec<Place> {
+    let Some(home) = std::env::home_dir() else { return vec![] };
+    [("Desktop", true), ("Documents", true), ("Downloads", false)].map(|(name, counts_loose)| Place { path: home.join(name), counts_loose }).into()
+}
+
 /// Looks one level into each place. Folders that hold or sit in a repo are left out:
 /// their work is already listed as tasks.
-pub fn recent(places: &[PathBuf], repos: &[PathBuf], now: i64) -> Vec<FolderWork> {
+pub fn recent(places: &[Place], repos: &[PathBuf], now: i64) -> Vec<FolderWork> {
     let taken: Vec<String> = repos.iter().map(|repo| paths::key(&paths::real(repo))).collect();
     let mut found = vec![];
     for place in places {
-        let place = paths::real(place);
-        if taken.contains(&paths::key(&place)) {
+        let counts_loose = place.counts_loose;
+        // Shown and opened as Windows names it; the full name is only for comparing.
+        let place = &place.path;
+        if taken.contains(&paths::key(&paths::real(place))) {
             continue;
         }
-        let children = children(&place);
-        // Files lying in Downloads were downloaded, not worked on.
-        let counts_loose = !place.file_name().is_some_and(|name| name.eq_ignore_ascii_case("Downloads"));
+        let children = children(place);
         if counts_loose {
-            if let Some(work) = loose(&place, &children, now) {
+            if let Some(work) = loose(place, &children, now) {
                 found.push(work);
             }
         }
@@ -56,10 +83,10 @@ pub fn recent(places: &[PathBuf], repos: &[PathBuf], now: i64) -> Vec<FolderWork
             if SKIPPED.iter().any(|name| child.file_name().is_some_and(|own| own == *name)) {
                 continue;
             }
-            let path = paths::real(child);
-            let inside = repos.iter().any(|repo| paths::is_inside(&paths::real(repo), &path));
+            let full = paths::real(child);
+            let inside = repos.iter().any(|repo| paths::is_inside(&paths::real(repo), &full));
             if !inside {
-                if let Some(work) = folder(&path, now) {
+                if let Some(work) = folder(child, now) {
                     found.push(work);
                 }
             }
@@ -68,6 +95,32 @@ pub fn recent(places: &[PathBuf], repos: &[PathBuf], now: i64) -> Vec<FolderWork
     found.retain(|work| !work.files.is_empty());
     found.sort_by_key(|work| Reverse(work.latest.changed_at));
     found
+}
+
+/// The same work as it is now; None when it is empty or gone.
+pub fn again(work: &FolderWork, now: i64) -> Option<FolderWork> {
+    if work.is_loose { loose(&work.path, &children(&work.path), now) } else { folder(&work.path, now) }
+}
+
+/// Everything lying directly in a place, without its folders, links and hidden files.
+pub fn loose_files(place: &Path) -> Vec<PathBuf> {
+    children(place).into_iter().filter(|child| std::fs::symlink_metadata(child).is_ok_and(|meta| meta.is_file() && !is_link(&meta))).collect()
+}
+
+/// A `.git` anywhere inside, however deep. A folder that cannot be read counts as holding one: unknown is not "safe".
+pub fn holds_git(folder: &Path) -> bool {
+    let mut waiting = vec![folder.to_path_buf()];
+    while let Some(folder) = waiting.pop() {
+        let Ok(entries) = std::fs::read_dir(&folder) else { return true };
+        for entry in entries {
+            let Ok(entry) = entry else { return true };
+            if entry.file_name().eq_ignore_ascii_case(".git") { return true }
+            let Ok(meta) = entry.metadata() else { return true };
+            if is_cloud(&meta) && meta.is_dir() { return true }
+            if meta.is_dir() && !is_link(&meta) { waiting.push(entry.path()) }
+        }
+    }
+    false
 }
 
 fn folder(path: &Path, now: i64) -> Option<FolderWork> {
@@ -112,10 +165,7 @@ fn loose(place: &Path, children: &[PathBuf], now: i64) -> Option<FolderWork> {
         let name = child.file_name()?.to_string_lossy().into_owned();
         change(&name, &meta, now).map(|changed_at| RecentFile { path: name, changed_at })
     }).collect();
-    let bytes = children.iter()
-        .filter(|child| !is_plain_folder(child))
-        .map(|child| FolderSize::measure(child).total())
-        .sum();
+    let bytes = loose_files(place).iter().map(|file| FolderSize::measure(file).total()).sum();
     work(place, true, files, now, bytes)
 }
 
@@ -229,7 +279,7 @@ mod tests {
         box_.write("Downloads/setup.zip", "x");
         link(&box_.path("Desktop/link"), &box_.path("Documents/Taxes"));
 
-        let places = [box_.path("Desktop"), box_.path("Documents"), box_.path("Downloads")];
+        let places = [("Desktop", true), ("Documents", true), ("Downloads", false)].map(|(name, counts_loose)| Place { path: box_.path(name), counts_loose });
         let found = recent(&places, &[box_.path("Documents/Code/app")], now());
 
         let names: Vec<String> = found.iter().map(|work| work.path.file_name().unwrap().to_string_lossy().into_owned()).collect();
@@ -246,7 +296,7 @@ mod tests {
         let box_ = Sandbox::new();
         box_.write("Documents/Code/app/main.swift", "x");
         box_.write("Documents/Code/notes.txt", "x");
-        let places = [box_.path("Documents")];
+        let places = [Place { path: box_.path("Documents"), counts_loose: true }];
         assert!(recent(&places, &[box_.path("Documents/Code/app")], now()).is_empty());
     }
 }
