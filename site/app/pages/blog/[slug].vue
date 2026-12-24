@@ -7,11 +7,13 @@ const home = useAbsolute('/')
 const { data: post } = await useAsyncData(`post-${locale.value}-${bare.value}`, () => postPage(locale.value, bare.value))
 if (!post.value) throw createError({ statusCode: 404, statusMessage: 'Not found', fatal: true })
 
+const { data: others } = await useAsyncData(`more-${locale.value}-${bare.value}`, async () => (await postList(locale.value)).filter(one => one.path !== bare.value).slice(0, 3))
+
 const url = usePageUrl()
 const picture = useAbsolute(post.value.image ?? `/og/${locale.value}.png`)
 
 usePageSeo({
-  title: `${post.value.title} | Prune blog`,
+  title: `${post.value.title} | Prune`,
   description: post.value.description,
   image: post.value.image,
   type: 'article',
@@ -27,7 +29,7 @@ useJsonLd(() => ({
   image: picture,
   inLanguage: locale.value,
   mainEntityOfPage: url.value,
-  author: { '@type': 'Organization', name: 'Prune', url: home },
+  author: { '@type': 'Person', ...MAKER },
   publisher: { '@type': 'Organization', name: 'Prune', url: home },
 }))
 </script>
@@ -37,8 +39,17 @@ useJsonLd(() => ({
     <div class="max-w-[780px]">
       <time class="block text-[15px] text-muted-foreground" :datetime="post.date">{{ formatDate(post.date, locale) }}</time>
       <h1 class="mt-2 text-[clamp(38px,5vw,62px)]">{{ post.title }}</h1>
+      <div class="mt-9 aspect-[2/1] overflow-hidden rounded-[28px] max-sm:rounded-[18px]"><BlogCover :name="bare.split('/').pop()!" /></div>
       <div class="doc mt-9"><ContentRenderer :value="post" /></div>
-      <NuxtLink class="mt-16 inline-block text-[15.5px] no-underline" :to="localePath('/blog')">{{ t('blog.all') }}</NuxtLink>
     </div>
+    <section v-if="others?.length" class="mt-24">
+      <div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
+        <h2 class="text-[32px]">{{ t('blog.more') }}</h2>
+        <NuxtLink class="no-underline" :to="localePath('/blog')">{{ t('blog.all') }}</NuxtLink>
+      </div>
+      <ul class="mt-8 grid gap-x-8 gap-y-14 sm:grid-cols-2 md:grid-cols-3">
+        <li v-for="one in others" :key="one.path"><BlogCard :post="one" /></li>
+      </ul>
+    </section>
   </article>
 </template>

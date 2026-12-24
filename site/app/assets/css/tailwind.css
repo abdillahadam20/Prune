@@ -249,6 +249,12 @@
     padding: 18px 20px;
     overflow-x: auto;
   }
+  /* A short command stays on one line where there is room. */
+  @media (width >= 37.5rem) {
+    .doc :not(pre) > code {
+      white-space: nowrap;
+    }
+  }
   .doc pre code {
     padding: 0;
     background: none;

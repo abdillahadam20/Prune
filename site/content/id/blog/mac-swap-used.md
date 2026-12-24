@@ -2,47 +2,45 @@
 title: Swap di Mac besar, apakah masalah?
 description: Apa itu swap, warna mana di Monitor Aktivitas yang perlu kamu perhatikan, dan cara menurunkannya.
 date: "2026-12-24"
+image: /og/mac-swap-used.png
 ---
 
-Di Monitor Aktivitas ada baris Pertukaran yang Digunakan, atau Swap Used kalau Mac kamu berbahasa Inggris. Di Mac yang sibuk, isinya bisa beberapa gigabyte. Angka besar saja belum tentu masalah. Yang perlu dilihat adalah warna grafik di sebelahnya.
-
-## Apa itu swap
-
-Waktu memori mulai penuh, macOS memindahkan bagian yang sedang tidak dipakai ke disk. Itulah swap. Berkat swap, kamu bisa membuka lebih banyak app daripada yang muat di memori. Tapi disk jauh lebih lambat dari memori, jadi app yang sempat dipindah ke sana kadang tersendat waktu dibuka lagi.
+::short-answer
+Biasanya tidak. Lihat warna grafik Tekanan Memori, bukan angkanya. Kalau hijau, Mac kamu baik-baik saja, meskipun swap-nya beberapa gigabyte.
+::
 
 ## Lihat warnanya
 
-Buka Monitor Aktivitas, klik **Memori**, lalu lihat grafik Tekanan Memori di bagian bawah. [Penjelasan dari Apple](https://support.apple.com/guide/activity-monitor/check-if-your-mac-needs-more-ram-actmntr34865/mac) kira-kira begini:
+Buka Monitor Aktivitas, klik **Memori**, lalu lihat grafik di bagian bawah. [Penjelasan dari Apple](https://support.apple.com/guide/activity-monitor/check-if-your-mac-needs-more-ram-actmntr34865/mac) kira-kira begini:
 
-| Warna | Artinya |
-| --- | --- |
-| Hijau | Memori dipakai dengan efisien. |
-| Kuning | Suatu saat mungkin butuh memori lebih besar. |
-| Merah | Mac kamu butuh memori lebih besar. |
+::memory-colours
+---
+colours:
+  - { name: "Hijau", text: "Memori dipakai dengan baik. Biarkan saja." }
+  - { name: "Kuning", text: "Suatu saat mungkin butuh memori lebih." }
+  - { name: "Merah", text: "Butuh memori lebih. Tutup sesuatu." }
+---
+::
 
-Kalau swap 4 GB tapi grafiknya hijau, biarkan saja. Kalau grafiknya kuning atau merah dan Mac terasa lambat, tutup beberapa app.
+## Apa itu swap
 
-Kalau cuma mau lihat angkanya, pakai Terminal:
-
-```sh
-sysctl vm.swapusage
-```
+Waktu memori penuh, macOS memindahkan bagian yang tidak dipakai ke disk. Jadi kamu bisa membuka lebih banyak app, tapi disk jauh lebih lambat. Makanya app kadang tersendat waktu dibuka lagi.
 
 ## Cara menurunkannya
 
-1. Di Monitor Aktivitas, klik kolom **Memori** supaya yang terbesar ada di atas. Browser muncul sebagai banyak baris terpisah, jadi totalnya sering tidak kelihatan.
-2. Tutup app yang tidak dipakai dengan Command-Q. Menutup jendelanya saja sering kali tidak menutup app-nya.
-3. Cari yang kelupaan, misalnya emulator Android, Docker, atau server di tab terminal.
-4. Kalau masih tinggi, restart. Swap mulai lagi dari nol.
+1. Klik kolom **Memori** supaya yang terbesar ada di atas. Browser terbagi jadi banyak baris.
+2. Tutup yang tidak dipakai dengan Command-Q. Menutup jendelanya saja sering tidak cukup.
+3. Cari yang kelupaan: emulator Android, Docker, atau server di tab terminal.
+4. Masih tinggi? Restart. Swap mulai lagi dari nol.
 
-Angkanya tidak selalu langsung turun begitu app ditutup. macOS baru mengambil kembali isi swap saat dibutuhkan.
+Setelah app ditutup, angkanya kadang tidak langsung turun. Itu normal.
 
-## Apakah swap bikin SSD cepat rusak?
+## Dua hal yang tidak perlu dikhawatirkan
 
-Setiap SSD punya batas jumlah penulisan, dan swap memang menambahnya. Untuk pemakaian biasa, ini tidak perlu dikhawatirkan. Kalau grafiknya merah seharian setiap hari, kamu akan lebih dulu terganggu karena Mac lambat, dan solusinya memang Mac dengan memori lebih besar.
+**"Swap bikin SSD cepat rusak."** Swap memang menulis ke disk, tapi untuk pemakaian biasa tidak perlu dipikirkan.
 
-Kamu juga tidak perlu app yang "membersihkan" memori terus-menerus. macOS memakai memori kosong untuk menyimpan file yang sering dibuka. Kalau dikosongkan paksa, file itu cuma harus dibaca ulang dari disk.
+**"Harus pakai app pembersih memori."** macOS memakai memori kosong untuk menyimpan file yang sering dibuka. Kalau dikosongkan paksa, file itu cuma dibaca ulang dari disk.
 
-## Pakai Prune
-
-[Prune](/id) adalah app Mac gratis dan open source buatan kami. Layar [Optimalkan](/id/guide/optimize) menjumlahkan tiap app dengan semua proses pembantunya, jadi browser cukup satu baris. App yang 30 menit tidak disentuh naik ke atas. Kamu yang memilih mana yang ditutup, dan app ditutup dengan cara biasa, jadi kalau ada yang belum disimpan tetap ditanya dulu.
+::try-prune{title="Lihat app mana yang makan memori"}
+[Optimalkan](/id/guide/optimize) menjumlahkan tiap app dengan proses pembantunya, jadi browser cukup satu baris. Kamu pilih mana yang ditutup, dan kalau ada yang belum disimpan tetap ditanya dulu.
+::

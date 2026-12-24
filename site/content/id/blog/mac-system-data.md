@@ -2,54 +2,49 @@
 title: Kenapa Data Sistem di Mac besar banget, dan apa yang boleh dihapus?
 description: Apa saja yang dihitung macOS sebagai Data Sistem, cara mencari folder penyebabnya, dan mana yang aman dihapus.
 date: "2026-12-24"
+image: /og/mac-system-data.png
+lead: true
 ---
 
-Kamu buka Pengaturan Sistem, masuk ke Umum, lalu Penyimpanan. Ternyata yang paling makan tempat bukan foto, tapi bagian abu-abu bernama Data Sistem. Tidak ada tombol hapusnya, dan penjelasannya juga cuma sedikit.
-
-Data Sistem itu sisa hitungan. Setelah macOS memisahkan yang dia kenali, seperti app, foto, dan dokumen, sisanya masuk ke sini: cache, log, snapshot Time Machine, sampai folder tersembunyi milik alat developer. Sebagian aman dihapus, sebagian lagi berisi pengaturanmu.
+::short-answer
+Data Sistem adalah semua yang tidak bisa dikelompokkan macOS sebagai app, foto, atau dokumen. Cache aman dihapus. Data tersimpan milik app jangan.
+::
 
 ## Cari folder yang besar
 
-Kebanyakan ada di folder yang disembunyikan Finder. Tempel perintah ini di Terminal untuk mengukur folder yang biasanya besar. Perintah ini cuma membaca.
+Kebanyakan disembunyikan Finder. Tempel ini di Terminal. Perintahnya cuma mengukur.
 
 ```sh
 cd ~
 du -sh Library/{Caches,Developer,Containers,pnpm} .npm .gradle 2>/dev/null
 ```
 
-Wajar kalau tidak semuanya muncul. Mac yang tidak pernah dipakai membuat app Android, misalnya, biasanya tidak punya `~/.gradle`.
+Wajar kalau ada yang tidak muncul. Mac yang tidak pernah dipakai membuat app Android, misalnya, biasanya tidak punya `.gradle`.
 
 ## Mana yang boleh dihapus
 
-| Folder | Isinya | Aman dihapus? |
-| --- | --- | --- |
-| `~/Library/Caches` | File sementara milik app | Aman, asal app-nya ditutup dulu. Nanti dibuat lagi. |
-| `~/.npm/_cacache` | Paket yang pernah diunduh npm | Aman. Cuma install berikutnya yang lebih lama. |
-| `~/.gradle/caches` | Unduhan dan hasil build Gradle | Aman. Cuma build berikutnya yang lebih lama. |
-| `~/Library/Developer/Xcode/DerivedData` | Hasil build proyek Xcode | Aman, asal Xcode ditutup dulu. Nanti dibuat lagi. |
-| `~/Library/Containers` | Data app, termasuk disk milik Docker | Jangan. Hapus isinya dari dalam app-nya. |
-| `~/Library/Application Support` | Data tersimpan dan pengaturan | Jangan, kecuali app-nya memang sudah tidak kamu pakai. |
+Tutup dulu app-nya. Semua folder ini ada di folder home kamu.
 
-Folder `/System` dan `/Library` biarkan saja. Risikonya tidak sebanding.
+::file-rows
+---
+rows:
+  - { name: "Library/Caches", note: "File sementara milik app", verdict: "Nanti dibuat lagi", tone: go }
+  - { name: ".npm/_cacache", note: "Paket yang diunduh npm", verdict: "Install berikutnya lebih lama", tone: go }
+  - { name: ".gradle/caches", note: "Unduhan dan hasil build Gradle", verdict: "Build berikutnya lebih lama", tone: go }
+  - { name: "Library/Developer/Xcode/DerivedData", note: "Hasil build Xcode", verdict: "Nanti dibuat lagi", tone: go }
+  - { name: "Library/Containers", note: "Data app, termasuk disk Docker", verdict: "Hapus dari dalam app-nya", tone: stay }
+  - { name: "Library/Application Support", note: "Data tersimpan dan pengaturan", verdict: "Kecuali app-nya sudah dihapus", tone: stay }
+---
+::
 
-## Snapshot Time Machine
+Folder `/System` dan `/Library` biarkan saja.
 
-Kalau kamu pakai Time Machine, Mac menyimpan snapshot sehari terakhir di disknya sendiri. Daftarnya bisa dilihat dengan:
+## Masih penuh?
 
-```sh
-tmutil listlocalsnapshots /
-```
+- **Cadangan iPhone lama** bisa puluhan gigabyte. Sambungkan iPhone, pilih di Finder, lalu klik **Kelola Cadangan**. Sisakan yang terbaru.
+- **Snapshot Time Machine** sehari terakhir ada di disk kamu. macOS menghapusnya sendiri kalau butuh ruang.
+- **Trash** tetap dihitung sampai kamu kosongkan. Setelah itu restart, supaya swap ikut bersih.
 
-macOS menghapusnya sendiri kalau butuh ruang, jadi biasanya tidak perlu diapa-apakan. Snapshot ini juga yang sering bikin disk tetap kelihatan penuh padahal kamu baru saja menghapus file besar.
-
-## Cadangan iPhone lama
-
-Satu cadangan iPhone bisa puluhan gigabyte. Sambungkan iPhone, pilih di Finder, lalu klik **Kelola Cadangan** untuk melihat yang tersimpan di Mac. Pastikan kamu punya cadangan yang lebih baru sebelum menghapus yang lama.
-
-## Kalau angkanya tidak turun juga
-
-Kosongkan Trash dulu, lalu restart supaya file sementara dan swap ikut bersih. Halaman Penyimpanan juga kadang butuh waktu untuk menghitung ulang.
-
-## Pakai Prune
-
-Kami membuat [Prune](/id), app Mac gratis dan open source, dan sebagian fiturnya memang untuk ini. [Jelajah disk](/id/guide/disk-map) mengukur folder tersembunyi dan menandai mana yang bisa dibersihkan. Layar [Bersihkan](/id/guide/clean) menghapus cache app, Gradle, pnpm, dan npm setelah kamu konfirmasi. DerivedData, cadangan iPhone, dan snapshot tidak disentuh Prune, jadi untuk itu pakai langkah di atas.
+::try-prune{title="Atau biar Prune yang mencari"}
+[Jelajah disk](/id/guide/disk-map) menunjukkan ukuran folder tersembunyi, dan [Bersihkan](/id/guide/clean) menghapus cache app, npm, pnpm, dan Gradle setelah kamu konfirmasi. Gratis dan open source.
+::

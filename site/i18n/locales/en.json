@@ -32,9 +32,12 @@
   },
   "blog": {
     "title": "Blog",
-    "description": "Notes on Prune, on cleaning up a Mac and on git worktrees.",
+    "description": "How to get room back on your Mac, and which files you should leave alone.",
     "empty": "No posts yet.",
-    "all": "All posts"
+    "all": "All posts",
+    "get": "Get Prune for Mac",
+    "more": "Read next",
+    "metaTitle": "Mac cleanup tips and git worktree guides | Prune blog"
   },
   "hero": {
     "line1": "Your Mac grew wild.",
@@ -236,11 +239,20 @@
     "back": "Back to the start"
   },
   "footer": {
-    "license": "Prune is released under the MIT license.",
-    "guide": "Guide",
+    "license": "MIT license",
     "source": "Source code",
     "feedback": "Send feedback",
-    "analytics": "Visitor statistics"
+    "analytics": "Visitor statistics",
+    "releases": "What's new",
+    "project": "Project",
+    "contribute": "Help out",
+    "legal": "Legal",
+    "privacy": "Privacy",
+    "terms": "Terms",
+    "madeBy": "Made by",
+    "label": "More about Prune",
+    "updated": "Last changed on",
+    "note": "Free and open source, for macOS 14 or later. Prune is not affiliated with Apple."
   },
   "analytics": {
     "title": "May we use cookies?",

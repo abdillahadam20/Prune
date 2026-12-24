@@ -2,47 +2,45 @@
 title: Swap used is high on your Mac. Is that a problem?
 description: What swap is, which colour in Activity Monitor tells you to act, and how to bring it down.
 date: "2026-12-24"
+image: /og/mac-swap-used.png
 ---
 
-Activity Monitor has a line called Swap Used, and on a busy Mac it can say several gigabytes. A high number on its own is fine. What counts is the colour of the graph beside it.
+::short-answer
+Usually not. Look at the colour of the Memory Pressure graph instead of the number. Green means your Mac is fine, even with a few gigabytes of swap.
+::
+
+## Look at the colour
+
+Open Activity Monitor, click **Memory** and look at the graph at the bottom. [Apple explains it](https://support.apple.com/guide/activity-monitor/check-if-your-mac-needs-more-ram-actmntr34865/mac) like this:
+
+::memory-colours
+---
+colours:
+  - { name: "Green", text: "Memory is used well. Leave it." }
+  - { name: "Yellow", text: "It may need more memory at some point." }
+  - { name: "Red", text: "It needs more memory. Close something." }
+---
+::
 
 ## What swap is
 
-When memory fills up, macOS moves the parts nobody is using to the disk. That is swap. It lets you keep more apps open than would fit in memory. The disk is much slower than memory, though, so going back to an app that was moved there can take a moment.
+When memory is full, macOS moves the parts nobody uses to the disk. You can keep more apps open that way, but the disk is much slower. That is why an app can stutter when you go back to it.
 
-## Look at the colour, not the number
+## Bring it down
 
-Open Activity Monitor, click **Memory**, and look at the Memory Pressure graph at the bottom. This is [how Apple explains it](https://support.apple.com/guide/activity-monitor/check-if-your-mac-needs-more-ram-actmntr34865/mac):
+1. Click the **Memory** column to put the largest first. A browser is spread over many lines.
+2. Quit what you don't use with Command-Q. Closing the window is often not enough.
+3. Look for things you forgot: an Android emulator, Docker, a server in a terminal tab.
+4. Still high? Restart. Swap starts from zero.
 
-| Colour | What it means |
-| --- | --- |
-| Green | Your Mac uses its memory efficiently. |
-| Yellow | It might need more memory eventually. |
-| Red | It needs more memory. |
+The number may take a while to drop after you quit an app. That is normal.
 
-With 4 GB of swap and a green graph, you can leave it. If the graph is yellow or red and your Mac feels slow, close something.
+## Two worries you can drop
 
-To see only the number, use Terminal:
+**"Swap wears out my SSD."** It does write to the disk, but in normal use you don't need to worry about it.
 
-```sh
-sysctl vm.swapusage
-```
+**"I need an app that frees memory."** macOS keeps files at hand in unused memory. Emptying it by force only makes your Mac read them again.
 
-## How to bring it down
-
-1. In Activity Monitor, click the **Memory** column to put the largest first. A browser shows up as many separate lines, so its total is easy to miss.
-2. Quit the apps you are not using with Command-Q. Closing the window often leaves the app running.
-3. Look for things you forgot about, such as an Android emulator, Docker or a server in a terminal tab.
-4. Restart if it stays high. Swap starts from zero again.
-
-The number does not always drop as soon as you quit an app. macOS brings things back from the disk when they are needed, not in advance.
-
-## Does swap wear out the disk?
-
-Every SSD can take a limited amount of writing, and swap adds to it. For normal use this is no reason to worry. If the graph is red all day, every day, the slowness will bother you long before the disk does, and a Mac with more memory is the real fix.
-
-You do not need an app that "frees" memory in the background. macOS uses empty memory to keep files at hand, and emptying it by force only makes your Mac read them again.
-
-## Doing this with Prune
-
-[Prune](/) is a free and open source Mac app we make. Its [Optimize screen](/guide/optimize) adds up each app with all its helpers, so a browser is one line, and puts the apps you have not touched for 30 minutes on top. You pick which ones to quit, and they quit the normal way, so unsaved work still gets its question.
+::try-prune{title="See which app takes the memory"}
+[Optimize](/guide/optimize) adds up each app with its helpers, so a browser is one line. You pick which ones to quit, and unsaved work still gets its question.
+::

@@ -32,9 +32,12 @@
   },
   "blog": {
     "title": "Blog",
-    "description": "Catatan tentang Prune, merapikan Mac, dan git worktree.",
+    "description": "Cara mengosongkan Mac yang penuh, dan file mana yang jangan disentuh.",
     "empty": "Belum ada tulisan.",
-    "all": "Semua tulisan"
+    "all": "Semua tulisan",
+    "get": "Unduh Prune untuk Mac",
+    "more": "Baca juga",
+    "metaTitle": "Tips membersihkan Mac dan git worktree | Blog Prune"
   },
   "hero": {
     "line1": "Mac kamu mulai penuh?",
@@ -236,11 +239,20 @@
     "back": "Kembali ke awal"
   },
   "footer": {
-    "license": "Prune dirilis dengan lisensi MIT.",
-    "guide": "Panduan",
+    "license": "Lisensi MIT",
     "source": "Kode sumber",
     "feedback": "Kirim masukan",
-    "analytics": "Statistik pengunjung"
+    "analytics": "Statistik pengunjung",
+    "releases": "Yang baru",
+    "project": "Proyek",
+    "contribute": "Ikut membantu",
+    "legal": "Legal",
+    "privacy": "Privasi",
+    "terms": "Ketentuan",
+    "madeBy": "Dibuat oleh",
+    "label": "Lainnya tentang Prune",
+    "updated": "Terakhir diubah",
+    "note": "Gratis dan open source, untuk macOS 14 atau lebih baru. Prune tidak berafiliasi dengan Apple."
   },
   "analytics": {
     "title": "Boleh pakai cookie?",
