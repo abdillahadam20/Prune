@@ -32,9 +32,12 @@
   },
   "blog": {
     "title": "Blog",
-    "description": "Catatan tentang Prune, merapikan Mac, dan git worktree.",
+    "description": "Cara mengosongkan Mac yang penuh, dan file mana yang jangan disentuh.",
     "empty": "Belum ada tulisan.",
-    "all": "Semua tulisan"
+    "all": "Semua tulisan",
+    "get": "Unduh Prune untuk Mac",
+    "more": "Baca juga",
+    "metaTitle": "Tips membersihkan Mac dan git worktree | Blog Prune"
   },
   "hero": {
     "line1": "Mac kamu mulai penuh?",

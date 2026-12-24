@@ -12,6 +12,7 @@ const guide = {
 }
 
 // One blog post. `image` is optional; the sharing picture is used when it is missing.
+// `lead` shows the post large at the top of the list.
 const blog = {
   type: 'page' as const,
   schema: z.object({
@@ -19,6 +20,7 @@ const blog = {
     description: z.string(),
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date such as 2026-01-31, in quotes.'),
     image: z.string().optional(),
+    lead: z.boolean().optional(),
   }),
 }
 

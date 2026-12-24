@@ -32,9 +32,12 @@
   },
   "blog": {
     "title": "Blog",
-    "description": "Notes on Prune, on cleaning up a Mac and on git worktrees.",
+    "description": "How to get room back on your Mac, and which files you should leave alone.",
     "empty": "No posts yet.",
-    "all": "All posts"
+    "all": "All posts",
+    "get": "Get Prune for Mac",
+    "more": "Read next",
+    "metaTitle": "Mac cleanup tips and git worktree guides | Prune blog"
   },
   "hero": {
     "line1": "Your Mac grew wild.",

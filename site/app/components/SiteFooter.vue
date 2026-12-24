@@ -34,7 +34,7 @@ const link = 'text-foreground no-underline hover:text-primary'
           <span class="grid size-[52px] shrink-0 place-items-center rounded-[13px] bg-secondary"><img :src="mark" class="h-8 w-auto" alt=""></span>
           <div>
             <p class="text-[19px] font-semibold">Prune</p>
-            <p class="mt-0.5 text-muted-foreground">{{ t('footer.madeBy') }} <a href="https://abdillahadam.vercel.app">Adam Abdillah</a></p>
+            <p class="mt-0.5 text-muted-foreground">{{ t('footer.madeBy') }} <a :href="MAKER.url">{{ MAKER.name }}</a></p>
           </div>
         </div>
         <nav class="grid grid-cols-2 gap-x-8 gap-y-9 sm:grid-cols-3" :aria-label="t('footer.label')">

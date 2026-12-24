@@ -2,13 +2,14 @@
 title: Cara membersihkan git worktree lama tanpa kehilangan kerjaan
 description: Worktree mana yang aman dihapus, kenapa git menghapus file .env tanpa peringatan, dan apa yang dilakukan setelah squash merge.
 date: "2026-12-24"
+image: /og/clean-up-git-worktrees.png
 ---
 
-Git worktree adalah folder kedua dari proyek yang sama, di branch lain. Jumlahnya cepat menumpuk, apalagi kalau kamu menyuruh beberapa AI agent mengerjakan tugas berbeda sekaligus. Tiap worktree yang pernah di-install punya `node_modules` sendiri, jadi sepuluh worktree yang terlupakan bisa makan bergiga-giga.
+::short-answer
+Worktree boleh dihapus kalau branch-nya sudah digabung dan `git status` bersih. Cek dulu file yang di-ignore seperti `.env`, karena git menghapusnya tanpa bilang apa-apa.
+::
 
-`git worktree remove` menjaga sebagian file kamu, tapi tidak semuanya. Semua kasus di bawah ini sudah kami coba dengan git 2.56.
-
-## Lihat dulu yang ada
+## Lihat mana yang sudah selesai
 
 ```sh
 git worktree list
@@ -16,31 +17,26 @@ git fetch
 git branch --merged origin/main
 ```
 
-Baris pertama menampilkan folder dan branch-nya. Baris terakhir menampilkan branch yang isinya sudah masuk semua ke versi utama. Ganti jadi `origin/master` kalau proyekmu memakai itu. Worktree di branch tersebut adalah calon yang bisa dihapus.
+Baris terakhir menampilkan branch yang sudah masuk semua ke main. Branch yang baru dibuat tadi pagi dan belum ada commit-nya juga ikut muncul, jadi baca namanya.
 
-Branch yang baru dibuat dan belum ada commit-nya juga ikut muncul di daftar itu. Pastikan bukan yang baru kamu mulai tadi pagi.
+## Yang dijaga git, dan yang tidak
 
-## Yang diperingatkan git
+Ini sudah kami coba dengan git 2.56. Begini `git worktree remove` memperlakukan file kamu:
 
-Kalau di worktree ada file yang berubah atau file baru yang belum dikenal git, git menolak:
+::file-rows
+---
+rows:
+  - { name: "total.ts", note: "Diubah, belum di-commit", verdict: "Git berhenti dan memberi tahu", tone: go }
+  - { name: "catatan.md", note: "File baru, belum ditambahkan", verdict: "Git berhenti dan memberi tahu", tone: go }
+  - { name: ".env", note: "Ada di .gitignore", verdict: "Dihapus tanpa pesan", tone: stay }
+---
+::
 
-```
-fatal: '../shop-fix' contains modified or untracked files, use --force to delete it
-```
-
-Jangan langsung menambahkan `--force`. Buka foldernya dan jalankan `git status` dulu.
-
-## Yang dihapus git diam-diam
-
-File yang ada di `.gitignore` tidak dihitung sebagai file baru. Kami membuat worktree berisi file `.env` yang di-ignore seperti biasa, lalu menjalankan `git worktree remove`. Foldernya langsung hilang bersama `.env`, tanpa pesan apa pun.
-
-Jadi sebelum menghapus, lihat dulu file yang di-ignore:
+Jadi lihat dulu file yang di-ignore, dan salin yang kamu butuhkan. Tandanya `!!`.
 
 ```sh
 git -C ../shop-fix status --ignored --short
 ```
-
-Baris dengan `!!` adalah file yang di-ignore. `node_modules/` dan `dist/` boleh hilang. Kalau ada `.env`, database lokal, atau catatan, bandingkan dengan yang di folder utama dan salin yang belum ada.
 
 ## Hapus
 
@@ -49,28 +45,22 @@ git worktree remove ../shop-fix
 git branch -d fix/total
 ```
 
-`-d` huruf kecil cuma menghapus branch yang sudah digabung, jadi sekalian jadi pengecekan kedua.
+Kalau git menolak, jangan tambahkan `--force`. Lihat dulu apa yang dia temukan. `-d` huruf kecil jadi pengecekan kedua, karena cuma menghapus branch yang sudah digabung.
 
 ## Setelah squash merge
 
-Kalau timmu memakai squash di pull request, git tidak tahu bahwa branch-nya sudah digabung, karena commit di main adalah commit baru. Branch-nya tidak muncul di `git branch --merged`, dan `git branch -d` menolak:
+Git bilang branch-nya belum digabung, padahal sudah:
 
 ```
 error: the branch 'fix/squash' is not fully merged
 ```
 
-Cek pull request-nya di GitHub. Kalau sudah digabung dan setelah itu kamu tidak commit apa-apa lagi, branch-nya boleh dihapus dengan `git branch -D`. Kalau ragu, simpan saja branch-nya. Ukurannya hampir tidak ada, yang besar itu foldernya.
+Squash membuat commit baru di main, jadi git tidak mengenali commit kamu. Cek pull request-nya di GitHub. Kalau sudah digabung dan kamu tidak menambah apa-apa lagi, `git branch -D` aman. Kalau ragu, simpan saja branch-nya. Ukurannya hampir tidak ada.
 
-## Foldernya sudah telanjur dihapus
+## Foldernya telanjur dihapus?
 
-Git masih menyimpan catatannya. Bersihkan dengan:
+`git worktree prune` membersihkan catatan yang disimpan git. File kamu tidak disentuh.
 
-```sh
-git worktree prune
-```
-
-Perintah ini tidak menghapus file apa pun. Tambahkan `-n -v` kalau mau lihat dulu apa yang akan dibersihkan.
-
-## Pakai Prune
-
-Kami membuat [Prune](/id), app Mac gratis dan open source, karena capek mengecek semua ini satu per satu. Layar [Pekerjaan](/id/guide/work) memeriksa worktree dari semua proyekmu sekaligus. Yang langsung tercentang cuma yang sudah digabung, tidak ada perubahan yang belum di-commit, dan tidak punya file lokal yang berbeda dari folder utama. Sisanya disertai alasan kenapa belum boleh dihapus. Prune tidak pernah memakai `--force`.
+::try-prune{title="Prune mengecek semua ini untukmu"}
+[Pekerjaan](/id/guide/work) memeriksa worktree dari semua proyekmu. Yang langsung tercentang cuma yang sudah digabung, bersih, dan tidak punya file lokal sendiri. Prune tidak pernah memakai `--force`.
+::

@@ -4,7 +4,7 @@
  */
 
 const guideFields = ['path', 'title', 'section', 'order'] as const
-const postFields = ['path', 'title', 'description', 'date', 'image'] as const
+const postFields = ['path', 'title', 'description', 'date', 'image', 'lead'] as const
 
 /** Every guide page, start page first. */
 export function guideList(lang: string) {

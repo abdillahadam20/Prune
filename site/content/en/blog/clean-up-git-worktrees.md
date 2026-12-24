@@ -2,13 +2,14 @@
 title: How to clean up old git worktrees without losing work
 description: Which worktrees are safe to remove, why git deletes your .env file without a warning, and what to do after a squash merge.
 date: "2026-12-24"
+image: /og/clean-up-git-worktrees.png
 ---
 
-A git worktree is a second folder of the same project on another branch. They pile up quickly, more so if you let AI agents work on several tasks at once. Each one that you ran an install in has its own `node_modules`, so ten forgotten worktrees can take many gigabytes.
+::short-answer
+Remove a worktree when its branch is merged and `git status` is clean. Check for ignored files such as `.env` first, because git deletes those without a word.
+::
 
-`git worktree remove` protects some of your files and not others. We tried each case below with git 2.56.
-
-## See what you have
+## See what is finished
 
 ```sh
 git worktree list
@@ -16,31 +17,26 @@ git fetch
 git branch --merged origin/main
 ```
 
-The first line lists the folders and their branches. The last one lists the branches that are completely in the main version. Use `origin/master` if that is what your project has. A worktree on one of those branches is a candidate to go.
+The last line lists the branches that are completely in main. A branch you made this morning without a commit is in there too, so read the names.
 
-A branch you just made, without any commits, is in that list too. Check that you did not start on it this morning.
+## What git protects, and what it does not
 
-## What git warns you about
+We tried this with git 2.56. `git worktree remove` looks at your files like this:
 
-If a worktree has changed files or new files that git does not know, git refuses:
+::file-rows
+---
+rows:
+  - { name: "total.ts", note: "Changed, not committed", verdict: "Git stops and warns you", tone: go }
+  - { name: "notes.md", note: "New, not added yet", verdict: "Git stops and warns you", tone: go }
+  - { name: ".env", note: "Listed in .gitignore", verdict: "Deleted without a message", tone: stay }
+---
+::
 
-```
-fatal: '../shop-fix' contains modified or untracked files, use --force to delete it
-```
-
-Do not add `--force` out of habit. Go to that folder and run `git status` first.
-
-## What git deletes without a word
-
-Files that are in `.gitignore` do not count as untracked. We made a worktree with a `.env` file in it, ignored as usual, and ran `git worktree remove`. The folder was gone, `.env` included, with no message.
-
-So list the ignored files before you remove a worktree:
+So list the ignored files first, and copy what you need. They are the lines with `!!`.
 
 ```sh
 git -C ../shop-fix status --ignored --short
 ```
-
-Lines with `!!` are ignored files. `node_modules/` and `dist/` can go. Compare a `.env`, a local database or your notes with the ones in your main folder, and copy what is missing.
 
 ## Remove it
 
@@ -49,28 +45,22 @@ git worktree remove ../shop-fix
 git branch -d fix/total
 ```
 
-The small `-d` only deletes a branch that is merged, so it is a second check.
+If git refuses, don't add `--force`. Look at what it found. The small `-d` is a second check, because it only deletes a merged branch.
 
 ## After a squash merge
 
-If your team squashes pull requests, git cannot see that the branch was merged. The commit on main is a new one. The branch is missing from `git branch --merged`, and `git branch -d` says it is not fully merged:
+Git says the branch is not merged, although it is:
 
 ```
 error: the branch 'fix/squash' is not fully merged
 ```
 
-Look at the pull request on GitHub. If it is merged and you did not commit anything after that, you can delete the branch with `git branch -D`. If you are not sure, keep the branch. It takes almost no space, and the folder is what you wanted to get rid of.
+A squash puts a new commit on main, so git does not recognise yours. Look at the pull request on GitHub. If it is merged and you added nothing after that, `git branch -D` is fine. When in doubt, keep the branch. It takes almost no space.
 
-## You already deleted the folder
+## Already deleted the folder?
 
-Then git still remembers it. Clear those records with:
+`git worktree prune` clears the record git kept. It does not touch your files.
 
-```sh
-git worktree prune
-```
-
-This does not delete any files. Add `-n -v` to see what it would do first.
-
-## Doing this with Prune
-
-We built [Prune](/), a free and open source Mac app, because we kept doing these checks by hand. Its [Work screen](/guide/work) looks at the worktrees of all your projects at once. Only those that are merged, with nothing uncommitted and no local files that differ from your main folder, start ticked. The others show the reason they stay. Prune never uses `--force`.
+::try-prune{title="Prune checks all of this for you"}
+[Work](/guide/work) looks at the worktrees of all your projects. Only the ones that are merged, clean and without local files of their own start ticked. It never uses `--force`.
+::

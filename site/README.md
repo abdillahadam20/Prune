@@ -126,7 +126,10 @@ date: "2026-01-31"
 The text, in Markdown.
 ```
 
-`image` is optional and overrides the sharing picture. Posts are listed newest
+`image` is optional and overrides the sharing picture. `lead: true` shows the post large
+at the top of the list. Its drawing is in `app/components/BlogCover.vue`, under the post's
+file name. `::short-answer`, `::file-rows`, `::memory-colours` and `::try-prune` put the
+boxes of the other posts in the text. Posts are listed newest
 first and join the sitemap by themselves. Write every post in both languages under
 the same file name, because each page names the other language as its twin.
 
