@@ -124,7 +124,7 @@ struct BranchMenu: View {
     /// The same colour the branch has in the history.
     private var tint: Color {
         guard let copy = git.copy, let branch = copy.branch else { return Theme.dim }
-        return branch == copy.mainBranch ? Theme.brand : Theme.blue
+        return branch == copy.mainBranch ? Theme.accent : Theme.blue
     }
 
     private var branch: String {

@@ -40,7 +40,7 @@ struct PickerPanel<Content: View>: View {
             .frame(height: 420)
         }
         .frame(width: 400)
-        .background(.white)
+        .background(Theme.surface)
         .onAppear { isFocused = true }
     }
 }
@@ -70,7 +70,7 @@ struct PickerRow: View {
         Button(action: action) {
             HStack(spacing: 10) {
                 Image(systemName: symbol).font(.system(size: 13))
-                    .foregroundStyle(isCurrent ? Theme.brand : Theme.dim)
+                    .foregroundStyle(isCurrent ? Theme.accent : Theme.dim)
                     .frame(width: 20)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.system(size: 14, weight: isCurrent ? .semibold : .regular))
@@ -85,7 +85,7 @@ struct PickerRow: View {
                     Text(note).font(.system(size: 12)).foregroundStyle(Theme.dim).fixedSize()
                 }
                 if isCurrent {
-                    Image(systemName: "checkmark").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.brand)
+                    Image(systemName: "checkmark").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.accent)
                 }
             }
             .padding(.horizontal, 10).padding(.vertical, 7)

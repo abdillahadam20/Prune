@@ -195,7 +195,7 @@ private struct PermissionBanner: View {
             Button {
                 NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AppBundles")!)
             } label: {
-                Text(tr("Open Settings", "Buka Pengaturan")).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.brand)
+                Text(tr("Open Settings", "Buka Pengaturan")).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.accent)
                     .contentShape(Rectangle())
             }
             .buttonStyle(RowStyle())

@@ -121,7 +121,7 @@ private struct PartList: View {
             if parts.count > shown, !showsAll {
                 Button { showsAll = true } label: {
                     Text(tr("Show \(parts.count - shown) more", "Tampilkan \(parts.count - shown) lagi"))
-                        .font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.brand).contentShape(Rectangle())
+                        .font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.accent).contentShape(Rectangle())
                 }
                 .buttonStyle(RowStyle())
                 .padding(.top, 14)

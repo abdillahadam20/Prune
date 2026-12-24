@@ -5,6 +5,7 @@ import SwiftUI
 struct TopBar: View {
     @Environment(AppState.self) private var state
     @Environment(\.layout) private var layout
+    @Environment(\.colorScheme) private var scheme
     @State private var note = FeedbackNote()
     @State private var showsSettings = false
     /// Held until the settings have closed, because macOS drops a dialog shown while a popover is closing.
@@ -20,7 +21,7 @@ struct TopBar: View {
     var body: some View {
         GeometryReader { box in
             ZStack(alignment: .top) {
-                Color.white
+                Theme.surface
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .allowsHitTesting(false)
                     .sheet(isPresented: $showsUpdate, onDismiss: { updates.isAsking = false }) { updateQuestion }
@@ -86,7 +87,7 @@ struct TopBar: View {
         .padding(.horizontal, 38)
         .frame(height: 48)
         .background {
-            NotchShape().fill(Theme.logo).allowsHitTesting(false)
+            NotchShape().fill(Theme.notch).overlay { if scheme == .dark { NotchShape().stroke(Theme.notchEdge, lineWidth: 2).clipShape(NotchShape()) } }.allowsHitTesting(false)
         }
         .background(GeometryReader { box in
             Color.clear.preference(key: NotchWidthKey.self, value: box.size.width)
@@ -157,10 +158,10 @@ struct TopBar: View {
                 if !isShort { Text(tr("Feedback", "Masukan")).lineLimit(1).fixedSize() }
             }
             .font(.system(size: 13, weight: .semibold))
-            .foregroundStyle(Theme.brand)
+            .foregroundStyle(Theme.accent)
             .padding(.horizontal, 11)
             .frame(height: 32)
-            .background(Theme.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 9))
+            .background(Theme.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 9))
             .contentShape(Rectangle())
         }
         .buttonStyle(RowStyle())
@@ -179,20 +180,7 @@ struct TopBar: View {
         .buttonStyle(RowStyle())
         .help(tr("Settings", "Pengaturan"))
         .accessibilityLabel(tr("Settings", "Pengaturan"))
-        .popover(isPresented: $showsSettings, arrowEdge: .bottom) { settings }
-    }
-
-    private var settings: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            UpdateRow()
-            Toggle(tr("Check for Updates Every Day", "Cek Pembaruan Tiap Hari"), isOn: Bindable(updates).checksDaily)
-                .font(.system(size: 13))
-            LanguageSwitch()
-        }
-        .padding(18)
-        .frame(width: 280)
-        .background(.white)
-        .preferredColorScheme(.light)
+        .popover(isPresented: $showsSettings, arrowEdge: .bottom) { SettingsPanel() }
     }
 
     @ViewBuilder private var updateQuestion: some View {
@@ -218,10 +206,10 @@ private struct NotchButton: View {
                     Text(section.title).font(.system(size: 13.5, weight: .semibold)).lineLimit(1)
                 }
             }
-            .foregroundStyle(selected || isHovered ? .white : Theme.notch)
+            .foregroundStyle(selected || isHovered ? .white : Theme.notchIcon)
             .frame(width: selected ? nil : 42, height: 32)
             .padding(.horizontal, selected ? 15 : 0)
-            .background(selected ? Theme.green : Color.clear, in: Capsule())
+            .background(selected ? Theme.notchGreen : Color.clear, in: Capsule())
             .contentShape(Capsule())
         }
         .buttonStyle(RowStyle())

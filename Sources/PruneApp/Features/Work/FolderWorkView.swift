@@ -47,7 +47,7 @@ struct SearchScope: View {
                 .foregroundStyle(Theme.dim)
             Button { Task { await state.setSearchesHome(!state.searchesHome) } } label: {
                 Text(state.searchesHome ? tr("Only check my folders", "Cek folder saya saja") : tr("Search everywhere", "Cari di semua tempat"))
-                    .fontWeight(.semibold).foregroundStyle(Theme.brand).contentShape(Rectangle())
+                    .fontWeight(.semibold).foregroundStyle(Theme.accent).contentShape(Rectangle())
             }
             .buttonStyle(RowStyle())
             .disabled(state.isScanningWork)

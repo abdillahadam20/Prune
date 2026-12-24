@@ -240,7 +240,7 @@ private struct DiskList: View {
             if folders.count > shownRows, !showsAll {
                 Button { showsAll = true } label: {
                     Text(tr("Show \(folders.count - shownRows) smaller folders", "Tampilkan \(folders.count - shownRows) folder lain yang lebih kecil"))
-                        .font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.brand).contentShape(Rectangle())
+                        .font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.accent).contentShape(Rectangle())
                 }
                 .buttonStyle(RowStyle())
                 .padding(.top, 14)

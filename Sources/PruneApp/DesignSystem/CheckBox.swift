@@ -5,7 +5,7 @@ struct CheckBox: View {
 
     var body: some View {
         RoundedRectangle(cornerRadius: 4)
-            .fill(isOn ? Theme.brand : .white)
+            .fill(isOn ? Theme.brand : Theme.surface)
             .overlay {
                 if isOn {
                     Image(systemName: "checkmark").font(.system(size: 9, weight: .bold)).foregroundStyle(.white)

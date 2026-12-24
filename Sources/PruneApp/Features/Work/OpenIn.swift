@@ -65,7 +65,7 @@ struct OpenInMenu: View {
                 }
                 .foregroundStyle(Theme.ink)
                 .padding(.horizontal, 14).frame(height: 38)
-                .background(.white, in: RoundedRectangle(cornerRadius: 9))
+                .background(Theme.surface, in: RoundedRectangle(cornerRadius: 9))
                 .overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(Theme.line) }
                 .contentShape(Rectangle())
             }

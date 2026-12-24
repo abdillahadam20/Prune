@@ -26,7 +26,7 @@ struct PlanDetails: View {
                 .overlay { ScrollView { padded }.scrollBounceBehavior(.basedOnSize) }
         }
         .frame(width: 380)
-        .background(.white)
+        .background(Theme.surface)
     }
 
     private var header: some View {

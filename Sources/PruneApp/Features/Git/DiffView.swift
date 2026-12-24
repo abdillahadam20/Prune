@@ -25,7 +25,7 @@ struct DiffView: View {
                 ForEach(Array(lines.prefix(shown).enumerated()), id: \.offset) { _, line in row(line) }
                 if lines.count > shown, shown < most {
                     Button(tr("Show the rest", "Tampilkan sisanya")) { isWhole = true }
-                        .buttonStyle(RowStyle()).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(Theme.brand).padding(12)
+                        .buttonStyle(RowStyle()).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(Theme.accent).padding(12)
                 } else if lines.count > shown {
                     note(tr("and \(lines.count - shown) more lines", "dan \(lines.count - shown) baris lagi"))
                 }
@@ -34,7 +34,7 @@ struct DiffView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.white, in: RoundedRectangle(cornerRadius: 8))
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 8))
         .clipShape(RoundedRectangle(cornerRadius: 8))
         .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.line) }
         .task {

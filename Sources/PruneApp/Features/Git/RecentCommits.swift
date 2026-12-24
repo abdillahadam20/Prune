@@ -29,7 +29,7 @@ struct RecentCommits: View {
             Button(tr("See all", "Lihat semua")) { state.git.tab = .history }
                 .buttonStyle(RowStyle())
                 .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Theme.brand)
+                .foregroundStyle(Theme.accent)
         }
         .lineLimit(1)
         .padding(.horizontal, 28)

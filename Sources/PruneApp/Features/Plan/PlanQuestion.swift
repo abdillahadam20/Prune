@@ -113,7 +113,7 @@ struct PlanQuestion: View {
         return Button { way = value } label: {
             HStack(alignment: .top, spacing: 10) {
                 Image(systemName: isChosen ? "largecircle.fill.circle" : "circle").font(.system(size: 15))
-                    .foregroundStyle(isChosen ? Theme.brand : Theme.faint)
+                    .foregroundStyle(isChosen ? Theme.accent : Theme.faint)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(name).fontWeight(.semibold).foregroundStyle(Theme.ink)
                     Text(note).font(.system(size: 12.5)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
@@ -121,7 +121,7 @@ struct PlanQuestion: View {
                 Spacer(minLength: 0)
             }
             .padding(12)
-            .background(isChosen ? Theme.brand.opacity(0.08) : Theme.paper, in: RoundedRectangle(cornerRadius: 10))
+            .background(isChosen ? Theme.accent.opacity(0.08) : Theme.paper, in: RoundedRectangle(cornerRadius: 10))
             .contentShape(Rectangle())
         }
         .buttonStyle(RowStyle())

@@ -14,12 +14,11 @@ struct RootView: View {
             // Texts are plain strings, so a new language needs new views. The tasks below keep running.
             .id(state.language)
         }
-        .background(.white)
+        .background(Theme.surface)
         .overlay(alignment: .top) {
             if !state.hasStarted { TitleBar().frame(height: TitleBar.height) }
         }
         .ignoresSafeArea()
-        .preferredColorScheme(.light)
         .task(id: state.hasStarted) { await state.scanOnLaunch() }
         .task { await state.watchUsage() }
         // Not before the welcome screen is answered.

@@ -90,7 +90,7 @@ private struct BlockerHint: View {
 
     private func link(_ title: String, help: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.brand).contentShape(Rectangle())
+            Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.accent).contentShape(Rectangle())
         }
         .buttonStyle(RowStyle())
         .help(help)

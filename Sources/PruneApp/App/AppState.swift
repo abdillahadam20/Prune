@@ -67,7 +67,15 @@ final class AppState {
         }
     }
 
+    var appearance = Appearance.light {
+        didSet {
+            appearance.apply()
+            UserDefaults.standard.set(appearance.rawValue, forKey: "appearance")
+        }
+    }
+
     init() {
+        appearance = .saved
         // didSet does not run here, so set both.
         if let saved = UserDefaults.standard.string(forKey: "language").flatMap(Language.init) {
             Language.current = saved

@@ -16,7 +16,7 @@ struct AskDialog<Content: View>: View {
     let onAction: () -> Void
     @ViewBuilder let content: Content
 
-    private var tone: Color { isDestructive ? Theme.red : Theme.brand }
+    private var tone: Color { isDestructive ? Theme.red : Theme.accent }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -38,7 +38,7 @@ struct AskDialog<Content: View>: View {
                     button(tr("Cancel", "Batal"), ink: Theme.ink, fill: Theme.selected) { dismiss() }
                         .keyboardShortcut(.cancelAction)
                 }
-                button(action, ink: .white, fill: tone) {
+                button(action, ink: .white, fill: isDestructive ? Theme.danger : Theme.brand) {
                     if !staysOpen { dismiss() }
                     onAction()
                 }
@@ -50,9 +50,8 @@ struct AskDialog<Content: View>: View {
         }
         .padding(26)
         .frame(width: 400)
-        .background(.white)
-        .presentationBackground(.white)
-        .preferredColorScheme(.light)
+        .background(Theme.surface)
+        .presentationBackground(Theme.surface)
     }
 
     private func button(_ title: String, ink: Color, fill: Color, action: @escaping () -> Void) -> some View {

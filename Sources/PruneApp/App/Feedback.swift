@@ -58,7 +58,7 @@ struct FeedbackDialog: View {
                 // A second click on the same star takes the rating back.
                 Button { note.stars = note.stars == star ? nil : star } label: {
                     Image(systemName: filled ? "star.fill" : "star").font(.system(size: 17))
-                        .foregroundStyle(filled ? Theme.brand : Theme.faint)
+                        .foregroundStyle(filled ? Theme.accent : Theme.faint)
                         .frame(width: 28, height: 28).contentShape(Rectangle())
                 }
                 .buttonStyle(RowStyle())
@@ -78,7 +78,7 @@ struct FeedbackDialog: View {
                 : tr("Not sent: the form did not accept it. Your text is still here.", "Belum terkirim: formulirnya menolak. Tulisanmu masih ada."))
                 .foregroundStyle(Theme.amber).fixedSize(horizontal: false, vertical: true)
             Button(tr("Send it on the website instead", "Kirim lewat website saja")) { openPage() }
-                .buttonStyle(RowStyle()).fontWeight(.medium).foregroundStyle(Theme.brand)
+                .buttonStyle(RowStyle()).fontWeight(.medium).foregroundStyle(Theme.accent)
         }
         .font(.system(size: 12.5))
     }
@@ -119,7 +119,7 @@ struct FeedbackDialog: View {
                 if text.wrappedValue.isEmpty { Text(prompt).font(.system(size: 13.5)).foregroundStyle(Theme.faint).allowsHitTesting(false) }
             }
             .padding(.horizontal, 11).padding(.vertical, 9)
-            .background(.white, in: RoundedRectangle(cornerRadius: 8))
+            .background(Theme.surface, in: RoundedRectangle(cornerRadius: 8))
             .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.line) }
     }
 }

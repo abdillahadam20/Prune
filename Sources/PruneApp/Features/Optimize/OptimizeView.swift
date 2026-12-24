@@ -274,7 +274,7 @@ private struct LoginItems: View {
                         Text(tr("Open the list", "Buka daftarnya"))
                         Image(systemName: "arrow.up.right").font(.system(size: 11, weight: .semibold))
                     }
-                    .font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.brand)
+                    .font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.accent)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(RowStyle())

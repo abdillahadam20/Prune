@@ -194,7 +194,7 @@ private struct CommandBox: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
-        .background(.white, in: RoundedRectangle(cornerRadius: 7))
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 7))
         .overlay { RoundedRectangle(cornerRadius: 7).strokeBorder(Theme.line, lineWidth: 1) }
     }
 
