@@ -1,6 +1,6 @@
 //! Apps with a window, what each of them takes in memory, and how to close one the normal way.
 
-use crate::cleaner::{Outcome, Reason};
+use crate::cleaner::{Note, Outcome, Reason};
 use crate::icons::IconSource;
 use crate::paths::{is_inside, real};
 use crate::processes::is_shell;
@@ -17,7 +17,7 @@ pub struct OpenApp {
     pub name: String,
     /// Seconds since 1970. With the pid it names one run of the app: Windows gives pids out again.
     pub started_at: u64,
-    /// Its own and its helpers', with the part that sits in the page file.
+    /// Its own and its helpers', only what sits in the PC's memory right now.
     pub memory: i64,
     /// A program that runs in it, such as a server in a terminal. Closing the app would end that too.
     pub program: Option<String>,
@@ -53,18 +53,45 @@ pub fn close(app: &OpenApp, patience: Duration) -> Outcome {
     let Some(nodes) = nodes() else { return Outcome::Failed { reason: Reason::NotResponding } };
     let Some(node) = nodes.iter().find(|node| node.pid == app.pid && node.started_at == app.started_at) else { return Outcome::Skipped { reason: Reason::AlreadyClosed } };
     if is_off_limits(node) { return Outcome::Skipped { reason: Reason::OffLimits } }
-    let (memory, program) = loads(&HashSet::from([app.pid]), &nodes).remove(&app.pid).unwrap_or_default();
+    let (_, program) = loads(&HashSet::from([app.pid]), &nodes).remove(&app.pid).unwrap_or_default();
     if program.is_some() { return Outcome::Skipped { reason: Reason::ProgramRunning } }
-    let windows: Vec<isize> = windows_of_apps().into_iter().filter(|(_, pid)| *pid == app.pid).map(|(window, _)| window).collect();
+    let open = windows_of_apps();
+    // An app that this one started counts for itself, and stays.
+    let apps: HashSet<u32> = open.iter().map(|(_, pid)| *pid).chain([app.pid]).collect();
+    let family: Vec<Node> = owned(&apps, &nodes).into_iter().filter(|(owner, _)| owner.pid == app.pid).map(|(_, node)| node.clone()).collect();
+    let windows: Vec<isize> = open.into_iter().filter(|(_, pid)| *pid == app.pid).map(|(window, _)| window).collect();
     if windows.is_empty() { return Outcome::Skipped { reason: Reason::AlreadyClosed } }
     // Every window, because an app such as an editor goes on until its last one is closed.
     if windows.iter().filter(|window| ask_to_close(**window)).count() == 0 { return Outcome::Failed { reason: Reason::NotResponding } }
     let deadline = Instant::now() + patience;
     while Instant::now() < deadline {
         std::thread::sleep(Duration::from_millis(200));
-        if started_at(app.pid) != Some(app.started_at) { return Outcome::Done { freed: memory, note: None } }
+        if started_at(app.pid) != Some(app.started_at) { return closed(&family, HELPERS_END) }
     }
     Outcome::Skipped { reason: Reason::StillOpen }
+}
+
+/// Helpers usually end a moment after their app.
+const HELPERS_END: Duration = Duration::from_secs(5);
+
+/// The app itself is gone. Its helpers may go on, and then their memory did not come back.
+fn closed(family: &[Node], patience: Duration) -> Outcome {
+    let deadline = Instant::now() + patience;
+    loop {
+        // An unread list counts as running: unknown is not "ended".
+        let (freed, count) = nodes().map_or((0, family.len()), |now| ended(family, &now));
+        if count == 0 || Instant::now() >= deadline {
+            return Outcome::Done { freed, note: (count > 0).then_some(Note::HelpersRunning { count }) };
+        }
+        std::thread::sleep(Duration::from_millis(200));
+    }
+}
+
+/// The memory of those that ended, and how many still run.
+fn ended(family: &[Node], now: &[Node]) -> (i64, usize) {
+    let running: HashSet<(u32, u64)> = now.iter().map(|node| (node.pid, node.started_at)).collect();
+    let (left, gone): (Vec<&Node>, Vec<&Node>) = family.iter().partition(|node| running.contains(&(node.pid, node.started_at)));
+    (gone.iter().map(|node| node.memory).sum(), left.len())
 }
 
 fn is_off_limits(node: &Node) -> bool { node.pid == std::process::id() || OFF_LIMITS.contains(&node.name.as_str()) }
@@ -113,23 +140,33 @@ fn from_folder<'a>(nodes: &'a [Node], folder: &Path) -> Vec<&'a Node> {
     nodes.iter().filter(|node| node.program.as_ref().is_some_and(|program| is_inside(&real(program), &folder))).collect()
 }
 
-/// Gives every process to the nearest app above it: its memory, and the most telling program in it.
-fn loads(apps: &HashSet<u32>, nodes: &[Node]) -> HashMap<u32, (i64, Option<String>)> {
+/// Every process with the nearest app above it. Those below no app are left out.
+fn owned<'a>(apps: &HashSet<u32>, nodes: &'a [Node]) -> Vec<(&'a Node, &'a Node)> {
     let by_pid: HashMap<u32, &Node> = nodes.iter().map(|node| (node.pid, node)).collect();
-    // A parent that started later only got the pid of the real one.
-    let parent = |node: &Node| node.parent.and_then(|pid| by_pid.get(&pid).copied()).filter(|parent| parent.started_at <= node.started_at);
-    let mut loads: HashMap<u32, (i64, Option<String>)> = HashMap::new();
-    for node in nodes {
+    nodes.iter().filter_map(|node| {
         let mut current = Some(node);
         for _ in 0..64 {
             if current.is_none_or(|node| apps.contains(&node.pid)) { break }
-            current = current.and_then(parent);
+            current = current.and_then(|node| parent(node, &by_pid));
         }
-        let Some(owner) = current.filter(|node| apps.contains(&node.pid)) else { continue };
+        Some((current.filter(|node| apps.contains(&node.pid))?, node))
+    }).collect()
+}
+
+/// A parent that started later only got the pid of the real one.
+fn parent<'a>(node: &Node, by_pid: &HashMap<u32, &'a Node>) -> Option<&'a Node> {
+    node.parent.and_then(|pid| by_pid.get(&pid).copied()).filter(|parent| parent.started_at <= node.started_at)
+}
+
+/// What each app and its helpers hold in memory, and the most telling program in it.
+fn loads(apps: &HashSet<u32>, nodes: &[Node]) -> HashMap<u32, (i64, Option<String>)> {
+    let by_pid: HashMap<u32, &Node> = nodes.iter().map(|node| (node.pid, node)).collect();
+    let mut loads: HashMap<u32, (i64, Option<String>)> = HashMap::new();
+    for (owner, node) in owned(apps, nodes) {
         let load = loads.entry(owner.pid).or_default();
         load.0 += node.memory;
         // A terminal can also start a program without a shell, such as wsl or ssh.
-        let is_program = node.name == "claude" || parent(node).is_some_and(|parent| is_shell(&parent.name) || parent.name == "windowsterminal") && !is_shell(&node.name);
+        let is_program = node.name == "claude" || parent(node, &by_pid).is_some_and(|parent| is_shell(&parent.name) || parent.name == "windowsterminal") && !is_shell(&node.name);
         if node.pid != owner.pid && is_program && load.1.as_deref() != Some("claude") { load.1 = Some(node.name.clone()) }
     }
     loads
@@ -147,11 +184,16 @@ fn nodes() -> Option<Vec<Node>> {
             started_at: process.start_time(),
             name: name.strip_suffix(".exe").unwrap_or(&name).to_string(),
             program: process.exe().map(PathBuf::from),
-            // On Windows this is what the process has asked for and holds, in memory or in the page file.
-            memory: if cfg!(windows) { process.virtual_memory() } else { process.memory() } as i64,
+            memory: in_memory(process),
         }
     }).collect();
     (!nodes.is_empty()).then_some(nodes)
+}
+
+/// On Windows, what a process holds in memory also counts files it shares with others, and what is its own also counts
+/// the part in the page file. Closing it gives back neither, so the smaller of the two comes closest.
+fn in_memory(process: &sysinfo::Process) -> i64 {
+    if cfg!(windows) { process.memory().min(process.virtual_memory()) as i64 } else { process.memory() as i64 }
 }
 
 fn started_at(pid: u32) -> Option<u64> {
@@ -299,6 +341,19 @@ mod tests {
         assert_eq!(closable(&[own(100, &elsewhere)], &closed, &[]), Ok(None));
         std::fs::remove_dir_all(closed).unwrap();
         std::fs::remove_dir_all(elsewhere).unwrap();
+    }
+
+    #[test]
+    fn helpers_that_go_on_give_no_memory_back() {
+        let family = [node(1, 0, 1, "chat"), node(2, 1, 2, "chat"), node(3, 1, 2, "chat")];
+        // The last one's pid went to another program.
+        let now = [node(2, 1, 2, "chat"), node(3, 9, 7, "other")];
+        assert_eq!(ended(&family, &now), (20, 1));
+        assert_eq!(ended(&family, &[]), (30, 0));
+        // An app started by another one is not its helper.
+        let nodes = [node(1, 0, 1, "chat"), node(2, 1, 2, "chat"), node(3, 1, 3, "chrome")];
+        let of_chat = owned(&HashSet::from([1, 3]), &nodes).into_iter().filter(|(owner, _)| owner.pid == 1).count();
+        assert_eq!(of_chat, 2);
     }
 
     #[test]

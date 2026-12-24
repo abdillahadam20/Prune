@@ -1,6 +1,6 @@
 import { AppWindow, Folder, LayoutGrid, Settings, Wrench } from 'lucide-vue-next'
 import { computed, reactive, type Component } from 'vue'
-import { diskContents, diskMap, type DiskContents, type DiskFolder } from './api'
+import { diskContents, diskMap, readDrives, type DiskContents, type DiskFolder, type Drive } from './api'
 import type { Tint } from './colors'
 import { tr } from './language'
 
@@ -8,8 +8,14 @@ import { tr } from './language'
 const key = (path: string) => path.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase()
 
 export const disk = reactive({
+  /** The one Windows is on comes first. */
+  drives: [] as Drive[],
+  /** The disk on screen, such as "D:\\"; empty for the one Windows is on. */
+  drive: '',
+  /** One map for each disk that was measured. */
+  maps: {} as Record<string, DiskFolder[]>,
   /** Null until the user asks: measuring takes a while and nothing else needs it. */
-  folders: null as DiskFolder[] | null,
+  get folders(): DiskFolder[] | null { return this.maps[this.drive] ?? null },
   isMeasuring: false,
   failed: false,
   /** From the folder on the map down to the one on screen; empty means the overview. */
@@ -41,18 +47,21 @@ export const groups: Record<DiskGroup, { title: () => string; tint: Tint; icon: 
   tools: { title: () => tr('Developer tools', 'Alat developer'), tint: 'green', icon: Wrench },
   windows: { title: () => 'Windows', tint: 'dim', icon: LayoutGrid },
 }
-export function groupOf({ path, kind }: DiskFolder): DiskGroup {
+export function groupOf({ path, kind }: DiskFolder, drive = disk.drive): DiskGroup {
   if (kind === 'tool') return 'tools'
   const place = key(path)
+  // Only the disk Windows is on has its folders.
+  if (drive) return 'files'
   return place.includes('/appdata') ? 'appData' : /\/program(data| files)/.test(place) ? 'apps' : /^[a-z]:\/windows/.test(place) ? 'windows' : 'files'
 }
 
 type DiskShares = Partial<Record<DiskGroup, number>>
 /** How much each group takes. Kept from the last measurement, so Home does not start with one grey block. No names, only sizes. */
 export const shares = computed<DiskShares | null>(() => {
-  if (!disk.folders) return savedShares
+  const folders = disk.maps['']
+  if (!folders) return savedShares
   const found: DiskShares = {}
-  for (const folder of disk.folders) found[groupOf(folder)] = (found[groupOf(folder)] ?? 0) + folderBytes(folder)
+  for (const folder of folders) found[groupOf(folder, '')] = (found[groupOf(folder, '')] ?? 0) + folderBytes(folder)
   return found
 })
 const savedShares = readShares()
@@ -78,12 +87,14 @@ async function load(path: string) {
 export async function measure() {
   if (disk.isMeasuring) return
   const mine = ++maps
+  const drive = disk.drive
+  void loadDrives()
   disk.isMeasuring = true
   disk.failed = false
   try {
-    const found = await diskMap()
+    const found = await diskMap(drive || null)
     if (mine !== maps) return
-    disk.folders = found
+    disk.maps[drive] = found
     localStorage.setItem('diskShares', JSON.stringify(shares.value))
     // The page that was open may not be on the map any more.
     if (!disk.trail.length) return
@@ -98,6 +109,34 @@ export async function measure() {
   } finally {
     if (mine === maps) disk.isMeasuring = false
   }
+}
+
+export async function loadDrives() {
+  const found = await readDrives().catch(() => null)
+  if (!found) return
+  disk.drives = found
+  // It was unplugged.
+  if (disk.drive && !found.some((drive) => drive.path === disk.drive)) { close(); disk.drive = '' }
+}
+
+export function pickDrive({ path, isSystem }: Drive) {
+  const next = isSystem ? '' : path
+  if (next === disk.drive) return
+  close()
+  disk.drive = next
+  // An answer for the disk that was on screen is not wanted any more.
+  maps++
+  disk.isMeasuring = false
+  disk.failed = false
+  if (!disk.folders) void measure()
+}
+
+/** After something was deleted: the sizes on every map are old. */
+export function measureAgain() {
+  const wasMeasured = !!disk.folders
+  disk.maps = Object.fromEntries(Object.entries(disk.maps).filter(([drive]) => drive === disk.drive || !drive))
+  if (wasMeasured) void measure()
+  else void loadDrives()
 }
 
 /** Opens one folder of the map itself. */

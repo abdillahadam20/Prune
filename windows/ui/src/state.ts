@@ -1,6 +1,6 @@
 import { computed, reactive } from 'vue'
-import { chooseFolders, openApps, readUsage, runPlan, scanClean, scanInstalled, scanWork, type Cleanable, type FolderWork, type InstalledApp, type OpenApp, type Outcome, type Reading, type Work, type WorkItem } from './api'
-import { disk, measure } from './disk'
+import { chooseFolders, openApps, readUsage, runPlan, scanClean, scanInstalled, scanWork, type Cleanable, type FolderWork, type InstalledApp, type OpenApp, type Outcome, type Reading, type Usage, type Work, type WorkItem } from './api'
+import { close, disk, measure, measureAgain } from './disk'
 import { nameOf, progress } from './folders'
 import { sameFolder, tr } from './language'
 import { loadPulls } from './pulls'
@@ -64,6 +64,8 @@ export const state = reactive({
   isRunningPlan: false,
   planFailed: false,
   results: null as PlanResult[] | null,
+  /** What the PC itself said before and after the plan ran. */
+  measured: null as { before: Usage; after: Usage } | null,
 })
 
 /** Worktrees made for a task, without each repo's own folder. */
@@ -136,12 +138,21 @@ export function toggle(item: PlanItem) {
   if (!changed.delete(item.id)) changed.add(item.id)
 }
 
+/** Windows needs a moment to take the memory of a closed app back. */
+async function readAfter(before: Usage, closedApps: boolean) {
+  if (closedApps) await new Promise((done) => setTimeout(done, 1500))
+  const after = await readUsage().catch(() => null)
+  return after && { before, after: after.usage }
+}
+
 /** Deletes and closes exactly the given items: the ones the question named. */
 export async function runConfirmed(items: PlanItem[], isPermanent: boolean) {
   if (state.isRunningPlan || state.isScanning) return
   state.isRunningPlan = true
   state.planFailed = false
   state.results = null
+  state.measured = null
+  const before = state.reading?.usage ?? null
   try {
     const paths = (belongs: (item: PlanItem) => boolean) => items.filter(belongs).map((item) => item.path)
     const ran = await runPlan(paths((item) => !!item.work && !item.isOpenTask), paths((item) => !!item.work && !!item.isOpenTask), paths((item) => !!item.folder), isPermanent, items.filter((item) => !item.work && !item.folder && isDisk(item)).map((item) => item.id),
@@ -171,8 +182,8 @@ export async function runConfirmed(items: PlanItem[], isPermanent: boolean) {
     if (item.isOpenTask) state.picked.delete(item.id)
     if (item.uninstall) state.uninstall.delete(item.uninstall.id)
   }
-  // Sizes on the map are old now.
-  if (disk.folders) void measure()
+  measureAgain()
+  state.measured = before ? await readAfter(before, items.some(({ app }) => app)) : null
   state.isRunningPlan = false
 }
 
@@ -201,6 +212,7 @@ export async function scanSystem() {
   state.isScanningSystem = true
   await rescan()
   state.scanStep = 'folders'
+  if (disk.drive) { close(); disk.drive = '' }
   await measure()
   state.scanStep = null
   // Long enough to read the results before the score comes back.

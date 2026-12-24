@@ -57,8 +57,8 @@ const panel = computed(() => {
   const biggest = [...appItems.value].sort((a, b) => b.bytes - a.bytes)
   const rest = total(biggest.slice(5))
   return {
-    headline: `${memory(memoryUsed - closing)} GB ${tr('used', 'terpakai')}`,
-    caption: closing ? now + tr('. You may get back a little less.', '. Yang kembali bisa sedikit lebih kecil.') : now,
+    headline: `${closing ? '± ' : ''}${memory(memoryUsed - closing)} GB ${tr('used', 'terpakai')}`,
+    caption: closing ? now + tr('. Windows may fill the free part again with what it had parked in the page file.', '. Windows bisa mengisi lagi bagian yang kosong dengan isi page file.') : now,
     bar: [{ share: memoryUsed - closing, color: color('ink') }, { share: closing, color: color('amber') }, { share: memoryTotal - memoryUsed, color: color('track') }],
     lines: [...biggest.slice(0, 5).map((item) => ({ name: item.name, color: color('amber'), value: appMemory(item.bytes) })), ...(rest ? [{ name: tr('Others', 'Lainnya'), color: color('amber'), value: appMemory(rest) }] : [])],
   }
@@ -118,7 +118,7 @@ function openList() {
       <div class="space-y-1.5">
         <p>{{ tr('Apps are closed normally, the same as the X in their corner. Most apps ask first when something is not saved.', 'App ditutup secara normal, sama seperti tombol X di pojoknya. Kalau ada file belum disimpan, app-nya biasanya bertanya dulu.') }}</p>
         <p>{{ tr('Servers and databases that an app runs stop with it. A terminal that is running a program cannot be ticked.', 'Server atau database yang dijalankan sebuah app ikut berhenti. Terminal yang sedang menjalankan program tidak bisa dicentang.') }}</p>
-        <p>{{ tr("App sizes include the part that sits in the page file, so together they can exceed your PC's memory.", 'Ukuran app mencakup bagiannya yang ada di page file, jadi jumlahnya bisa melebihi memori PC kamu.') }}</p>
+        <p>{{ tr('App sizes count only what sits in memory now. What Windows parked in the page file is not in them.', 'Ukuran app hanya menghitung yang ada di memori sekarang. Yang dititipkan Windows ke page file tidak termasuk.') }}</p>
       </div>
     </div>
     <template #panel>

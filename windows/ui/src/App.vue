@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, watch } from 'vue'
+import { loadDrives } from './disk'
 import PlanBar from './components/PlanBar.vue'
 import TopBar from './components/TopBar.vue'
 import CleanScreen from './screens/CleanScreen.vue'
@@ -14,6 +15,7 @@ import { rescan, state, watchApps, watchUsage } from './state'
 import { watchUpdates } from './updates'
 
 onMounted(() => {
+  void loadDrives()
   void watchUsage()
   void watchApps()
   if (state.hasStarted) void rescan()

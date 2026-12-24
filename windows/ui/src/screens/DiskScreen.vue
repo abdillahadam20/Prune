@@ -2,6 +2,7 @@
 import { ArrowRight, ChevronLeft, Folder, Grid2x2, LoaderCircle, RotateCw, Ruler, ScanSearch, SquareStack, Wrench } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import { color } from '../colors'
+import DriveStrip from '../components/disk/DriveStrip.vue'
 import DiskParts from '../components/disk/DiskParts.vue'
 import DiskRows from '../components/disk/DiskRows.vue'
 import DiskTiles from '../components/disk/DiskTiles.vue'
@@ -93,6 +94,8 @@ function openPart(child: string) {
   <template v-else>
     <ScreenHeader :title="title" :subtitle="subtitle"><ScanButton v-if="disk.folders" :is-busy="disk.isMeasuring" @scan="measure" /></ScreenHeader>
 
+    <DriveStrip />
+
     <div v-if="disk.failed" class="rounded-lg bg-rail p-4">
       <p class="text-[14px] text-amber">{{ tr('The scan did not finish. Nothing was changed.', 'Pemindaian tidak selesai. Tidak ada yang diubah.') }}</p>
       <button class="mt-2.5 flex items-center gap-1.5 text-[13px] font-semibold text-brand hover:underline" @click="measure"><RotateCw :size="14" />{{ tr('Try again', 'Coba lagi') }}</button>
@@ -120,7 +123,7 @@ function openPart(child: string) {
         </template>
       </SplitView>
       <DiskRows v-else :key="card" :folders="card === 'tools' ? tools : folders" @open="show" />
-      <p class="mt-5 text-[13px] text-dim">{{ tr('System files, other drives and folders Windows protects are not counted. So are files that exist only in the cloud.', 'File sistem, drive lain, dan folder yang dilindungi Windows tidak ikut dihitung. File yang hanya ada di cloud juga tidak.') }}</p>
+      <p class="mt-5 text-[13px] text-dim">{{ tr('System files and folders Windows protects are not counted. Neither are files that exist only in the cloud.', 'File sistem dan folder yang dilindungi Windows tidak ikut dihitung. File yang hanya ada di cloud juga tidak.') }}</p>
     </template>
   </template>
 </template>

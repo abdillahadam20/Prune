@@ -12,6 +12,51 @@ pub struct SystemUsage {
     pub disk_total: i64,
 }
 
+/// A disk with a letter that is built in or plugged in for good. Sticks and network drives are left out.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Drive {
+    /// "D:\\".
+    pub path: std::path::PathBuf,
+    /// The name the user gave it. Empty when it has none.
+    pub label: String,
+    pub free: i64,
+    pub total: i64,
+    /// Windows starts from it.
+    pub is_system: bool,
+}
+
+/// The one Windows starts from first, then by letter. Can wake a sleeping disk, so do not ask every second.
+#[cfg(windows)]
+pub fn drives() -> Vec<Drive> {
+    use windows::core::HSTRING;
+    use windows::Win32::Storage::FileSystem::{GetDiskFreeSpaceExW, GetDriveTypeW, GetLogicalDrives, GetVolumeInformationW};
+    /// DRIVE_FIXED
+    const FIXED: u32 = 3;
+
+    let system = std::env::var("SystemDrive").unwrap_or_else(|_| "C:".into()).to_uppercase();
+    // SAFETY: takes nothing; every bit is a letter.
+    let letters = unsafe { GetLogicalDrives() };
+    let mut found: Vec<Drive> = (0..26u8).filter(|bit| letters & (1 << bit) != 0).filter_map(|bit| {
+        let letter = format!("{}:", char::from(b'A' + bit));
+        let root = HSTRING::from(format!("{letter}\\"));
+        let (mut free, mut total, mut name) = (0u64, 0u64, [0u16; 261]);
+        // SAFETY: every buffer outlives its call, and a drive that is gone or locked gives an error.
+        unsafe {
+            if GetDriveTypeW(&root) != FIXED { return None }
+            GetDiskFreeSpaceExW(&root, Some(&mut free), Some(&mut total), None).ok()?;
+            let _ = GetVolumeInformationW(&root, Some(&mut name), None, None, None, None);
+        }
+        let end = name.iter().position(|letter| *letter == 0).unwrap_or(name.len());
+        Some(Drive { path: format!("{letter}\\").into(), label: String::from_utf16_lossy(&name[..end]), free: free as i64, total: total as i64, is_system: letter == system })
+    }).filter(|drive| drive.total > 0).collect();
+    found.sort_by_key(|drive| !drive.is_system);
+    found
+}
+
+#[cfg(not(windows))]
+pub fn drives() -> Vec<Drive> { vec![] }
+
 /// Processor time since the PC started, all cores together. Two readings tell how busy it was in between.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 pub struct CpuTicks { pub busy: u64, pub total: u64 }
@@ -86,6 +131,14 @@ mod tests {
         assert!(usage.memory_used > 0 && usage.memory_used < usage.memory_total);
         assert!(usage.disk_free > 0 && usage.disk_free < usage.disk_total);
         assert!(usage.swap_used <= usage.swap_total);
+    }
+
+    #[test]
+    fn lists_the_disks_of_this_computer() {
+        let drives = super::drives();
+        assert!(drives[0].is_system && drives.iter().filter(|drive| drive.is_system).count() == 1, "{drives:?}");
+        assert!(drives.iter().all(|drive| drive.path.is_absolute() && drive.free >= 0 && drive.free <= drive.total), "{drives:?}");
+        assert_eq!(drives[0].total, super::read().unwrap().disk_total);
     }
 
     #[test]

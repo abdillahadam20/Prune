@@ -93,10 +93,27 @@ pub struct Contents {
 }
 
 /// The places Windows fills, each measured through its children so one huge folder cannot hold the rest.
-pub fn scan(places: &Places) -> Vec<DiskFolder> {
-    let mut folders: Vec<DiskFolder> = vec![];
+pub fn scan(places: &Places) -> Vec<DiskFolder> { fill(roots(places), vec![]) }
+
+/// Every folder on another disk, and the files that lie beside them together under the disk itself.
+pub fn scan_drive(drive: &Path) -> Vec<DiskFolder> {
+    let (own, loose): (Vec<PathBuf>, Vec<PathBuf>) = children(drive).unwrap_or_default().into_iter()
+        .filter(|path| !OF_WINDOWS.contains(&file_name(path).to_lowercase().as_str())).partition(|path| path.is_dir());
+    let files: Vec<(usize, PathBuf)> = loose.into_iter().map(|path| (0, path)).collect();
+    let parts = measure(&files).into_iter().map(|(_, part)| part).filter(|part| part.bytes > 0).collect();
+    let beside = DiskFolder { path: drive.to_path_buf(), kind: Kind::Data, parts, is_readable: true };
+    let kind = |path: &Path| if TOOLS.contains(&file_name(path).to_lowercase().as_str()) { Kind::Tool } else { Kind::Data };
+    fill(own.into_iter().map(|path| { let kind = kind(&path); (path, kind) }).collect(), vec![beside])
+}
+
+/// On every disk, closed to the user and not theirs to clean here.
+const OF_WINDOWS: &[&str] = &["system volume information", "$recycle.bin"];
+
+fn file_name(path: &Path) -> String { path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default() }
+
+fn fill(roots: Vec<(PathBuf, Kind)>, mut folders: Vec<DiskFolder>) -> Vec<DiskFolder> {
     let mut jobs: Vec<(usize, PathBuf)> = vec![];
-    for (path, kind) in roots(places) {
+    for (path, kind) in roots {
         let Some(children) = children(&path) else {
             folders.push(DiskFolder { path, kind, parts: vec![], is_readable: false });
             continue;

@@ -81,7 +81,7 @@ export interface DiskContents { parts: DiskPart[]; isReadable: boolean }
 export type Reason = 'alreadyGone' | 'programsUnknown' | 'changedSinceScan' | 'inUseOrEmpty' | 'filesOpen' | 'gitRefused' | 'notPermitted'
   | 'alreadyClosed' | 'offLimits' | 'programRunning' | 'notResponding' | 'stillOpen' | 'stillRunning' | 'notRemoved' | 'notStarted'
 export type Outcome =
-  | { kind: 'done'; freed: number; note: { kind: 'branchKept' } | { kind: 'entriesKept' | 'leftoversMoved' | 'leftoversKept'; count: number } | null }
+  | { kind: 'done'; freed: number; note: { kind: 'branchKept' } | { kind: 'entriesKept' | 'leftoversMoved' | 'leftoversKept' | 'helpersRunning'; count: number } | null }
   | { kind: 'skipped' | 'failed'; reason: Reason }
 export interface Ran { id: string; outcome: Outcome }
 
@@ -171,8 +171,11 @@ export const openPullRequest = (url: string) => ask<null>('open_pull_request', {
 /** `newestFile` shows the file in its folder and does not start it. Only for a `FolderWork`. */
 export const openWorkIn = (path: string, target: 'folder' | 'terminal' | 'newestFile') => ask<null>('open_work', { path, with: target })
 export const scanClean = () => ask<Cleanable>('scan_clean')
-/** Reads only. The map names its folders; only those may be opened afterwards. */
-export const diskMap = () => ask<DiskFolder[]>('read_disk_map')
+/** A disk with a letter. `path` is "D:\\"; `label` is empty when it has no name. */
+export interface Drive { path: string; label: string; free: number; total: number; isSystem: boolean }
+export const readDrives = () => ask<Drive[]>('read_drives')
+/** Reads only. The map names its folders; only those may be opened afterwards. Null means the disk Windows is on. */
+export const diskMap = (drive: string | null) => ask<DiskFolder[]>('read_disk_map', { drive })
 export const diskContents = (path: string) => ask<DiskContents>('read_disk_contents', { path })
 /** Null when Windows does not tell. */
 export const openApps = () => ask<OpenApp[] | null>('open_apps')

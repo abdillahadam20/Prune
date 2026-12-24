@@ -2,7 +2,7 @@
 import { AppWindow, Clock, HardDrive } from 'lucide-vue-next'
 import { computed, useTemplateRef, type Component } from 'vue'
 import { color, type Tint } from '../../colors'
-import { groups, shares, type DiskGroup } from '../../disk'
+import { disk, groups, shares, type DiskGroup } from '../../disk'
 import { gigabytes, tr } from '../../language'
 import { useSize } from '../../size'
 import { state } from '../../state'
@@ -14,6 +14,8 @@ const box = useTemplateRef<HTMLElement>('box')
 const room = useSize(box)
 const usage = computed(() => state.reading?.usage)
 const used = computed(() => usage.value ? Math.max(usage.value.diskTotal - usage.value.diskFree, 0) : 0)
+
+const others = computed(() => disk.drives.filter((drive) => !drive.isSystem).slice(0, 2))
 
 /** Rough groups until the disk map was measured once, then what its folders really hold. */
 const parts = computed(() => {
@@ -36,7 +38,8 @@ const parts = computed(() => {
 
 <template>
   <HomeCard section="disk" title="Disk" icon-class="" class="bg-rail">
-    <span v-if="usage" class="mt-1 truncate text-[13px] text-dim">{{ tr(`${gigabytes(used)} used, ${gigabytes(usage.diskFree)} free`, `${gigabytes(used)} terpakai, ${gigabytes(usage.diskFree)} kosong`) }}</span>
+    <span v-if="usage" class="mt-1 truncate text-[13px] text-dim">{{ tr(`${gigabytes(usage.diskFree)} free of ${gigabytes(usage.diskTotal)}`, `${gigabytes(usage.diskFree)} kosong dari ${gigabytes(usage.diskTotal)}`) }}</span>
+    <span v-for="drive in others" :key="drive.path" class="truncate text-[13px] text-dim">{{ drive.path.slice(0, 2) }} {{ tr(`${gigabytes(drive.free)} free of ${gigabytes(drive.total)}`, `${gigabytes(drive.free)} kosong dari ${gigabytes(drive.total)}`) }}</span>
     <span ref="box" class="relative mt-2.5 block min-h-0 flex-1">
       <span v-for="part in parts" :key="part.name" class="absolute rounded-lg" :style="{ left: `${part.x}px`, top: `${part.y}px`, width: `${part.width}px`, height: `${part.height}px`, background: color(part.tint, 0.45) }"><BlockLabel v-bind="part" /></span>
     </span>

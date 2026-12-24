@@ -27,14 +27,14 @@ const number = (value: number, digits = 1) =>
 export const sameFolder = (a: string | null | undefined, b: string | null | undefined) =>
   !!a && !!b && a.replaceAll('\\', '/').toLowerCase() === b.replaceAll('\\', '/').toLowerCase()
 
+/** Counted like Windows does, 1024 to the next step, so the numbers match File Explorer. */
 export function gigabytes(bytes: number) {
   if (bytes === 0) return '0 GB'
   // Below 0.1 GB the decimal would round to a misleading "0.0 GB".
-  if (bytes < 100_000_000) return `${number(Math.max(bytes / 1_000_000, 1), 0)} MB`
-  return `${number(bytes / 1_000_000_000)} GB`
+  if (bytes < 107_374_182) return `${number(Math.max(bytes / 1_048_576, 1), 0)} MB`
+  return `${number(bytes / 1_073_741_824)} GB`
 }
 
-/** Memory is sold and shown in binary gigabytes, unlike disks. */
 export const memory = (bytes: number, digits = 1) => number(bytes / 1_073_741_824, digits)
 
 /** "640 MB", "1.2 GB": what one app takes. */

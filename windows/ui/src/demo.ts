@@ -1,9 +1,9 @@
 import type {
-  Category, ChosenFolder, Cleanable, CommitDetails, CommitFile, DiffLine, DiskContents, DiskFolder, DiskPart, BranchLine, GitBranch, GitCommit, GitCopy,
+  Category, ChosenFolder, Cleanable, CommitDetails, CommitFile, DiffLine, DiskContents, DiskFolder, DiskPart, Drive, BranchLine, GitBranch, GitCommit, GitCopy,
   FolderWork, GitHistory, GitOutcome, GitRef, GraphRow, InstalledApp, OpenApp, OwnPullRequest, PullProblem, PullRequest, Pulls, Ran, Reading, State, Work, WorkDetails, WorkItem,
 } from './api'
 
-const GB = 1_000_000_000
+const GB = 1_073_741_824
 const GiB = 1_073_741_824
 const day = 86_400
 
@@ -18,11 +18,12 @@ function task(repo: string, branch: string, hours: number, category: Category, s
 /** Different at every reading, so the small graphs have something to draw. */
 let readings = 0
 let busy = 0
+let closed = 0
 const readUsage = (): Reading => {
   const wave = 0.28 + 0.16 * Math.sin(readings / 5) + 0.08 * Math.sin(readings * 1.7)
   busy += wave
   readings++
-  return { ...usage, usage: { ...usage.usage, memoryUsed: (11.2 + Math.sin(readings / 9)) * GiB }, cpu: { busy, total: readings } }
+  return { ...usage, usage: { ...usage.usage, memoryUsed: (11.2 + Math.sin(readings / 9)) * GiB - closed }, cpu: { busy, total: readings } }
 }
 const usage: Reading = {
   cpu: null,
@@ -120,7 +121,7 @@ const run = ({ chosen: { worktrees, tasks, folders, caches, close, uninstall } }
     ? { kind: 'skipped', reason: 'notRemoved' } : { kind: 'done', freed: app.appBytes, note: app.leftovers.length ? { kind: 'leftoversMoved', count: 1 } : null } })),
   ...apps.filter((app) => close.some(({ pid }) => pid === app.pid)).map((app): Ran => app.name === 'Microsoft Word'
     ? { id: `app:${app.pid}`, outcome: { kind: 'skipped', reason: 'stillOpen' } }
-    : { id: `app:${app.pid}`, outcome: { kind: 'done', freed: app.memory, note: null } }),
+    : (closed += app.name === 'Slack' ? 0 : app.memory, { id: `app:${app.pid}`, outcome: { kind: 'done', freed: app.name === 'Slack' ? app.memory * 0.3 : app.memory, note: app.name === 'Slack' ? { kind: 'helpersRunning', count: 2 } : null } })),
   ...clean.worktrees.filter((item) => worktrees.includes(item.path)).map((item, index): Ran => index === 1
     ? { id: item.path, outcome: { kind: 'skipped', reason: 'filesOpen' } }
     : { id: item.path, outcome: { kind: 'done', freed: item.bytes, note: null } }),
@@ -401,6 +402,16 @@ const map: DiskFolder[] = [
   place(`${user}\\.cargo`, 'tool', [piece('registry', 2.1 * GB), piece('bin', 0.6 * GB), piece('git', 0.2 * GB)]),
 ]
 
+/** `?drives=1` stands for a PC with one disk. */
+const drives: Drive[] = [
+  { path: 'C:\\', label: 'Windows', free: 26 * GB, total: 238 * GB, isSystem: true }, { path: 'D:\\', label: 'Data', free: 118.8 * GB, total: 931 * GB, isSystem: false },
+].slice(0, Number(new URLSearchParams(location.search).get('drives') ?? 2))
+const dataMap: DiskFolder[] = [
+  place('D:\\Videos', 'data', [piece('Holiday', 212 * GB), piece('Raw', 164 * GB), piece('Exports', 48 * GB)]),
+  place('D:\\Games', 'data', [piece('SteamLibrary', 231 * GB), piece('Saves', 1.2 * GB)]),
+  place('D:\\Clients', 'data', [piece('Old photos', 3.4 * GB), piece('Proposal', 0.12 * GB)]),
+  place('D:\\', 'data', [piece('backup.zip', 41 * GB, false), piece('notes.txt', 0.001 * GB, false)]),
+]
 const inside: Record<string, DiskPart[]> = {
   ...Object.fromEntries(map.map((folder) => [folder.path, folder.parts])),
   [`${user}\\Code\\web-shop`]: [piece('node_modules', 3.4 * GB), piece('dist', 1.8 * GB), piece('src', 0.9 * GB), piece('public', 0.1 * GB)],
@@ -444,7 +455,7 @@ export const answers: Record<string, unknown> = {
   tools: [{ id: 'fork', name: 'Fork' }, { id: 'vscode', name: 'VS Code' }], open_with: null,
   scan_clean: slowly(clean), run_plan: run,
   work_details: workDetails, load_pull_requests: pullsWith(true), forget_pull_requests: pullsWith(false), open_pull_request: null, open_work: null,
-  read_disk_map: slowly(map), read_disk_contents: diskContents,
+  read_drives: drives, read_disk_map: ({ drive }: { drive: string | null }) => slowly(drive ? dataMap : map)(), read_disk_contents: diskContents,
   git_lines: gitLines, git_history: gitHistory, git_open_commit: null, git_commit: gitCommit, git_commit_diff: gitCommitDiff,
   git_commit_files: gitDone((copy, { files }) => { copy.files = copy.files.filter((file) => !files.includes(file.path)); copy.ahead++ }),
   git_push: gitDone((copy) => { copy.ahead = 0; copy.isPublished = true }), git_update: gitDone((copy) => { copy.behind = 0 }),
