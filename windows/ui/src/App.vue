@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, watch } from 'vue'
 import PlanBar from './components/PlanBar.vue'
 import TopBar from './components/TopBar.vue'
 import CleanScreen from './screens/CleanScreen.vue'
@@ -11,12 +11,16 @@ import UninstallScreen from './screens/UninstallScreen.vue'
 import WelcomeScreen from './screens/WelcomeScreen.vue'
 import WorkScreen from './screens/WorkScreen.vue'
 import { rescan, state, watchApps, watchUsage } from './state'
+import { watchUpdates } from './updates'
 
 onMounted(() => {
   void watchUsage()
   void watchApps()
   if (state.hasStarted) void rescan()
 })
+
+// Nothing goes online before the user has said yes on the first screen.
+watch(() => state.hasStarted, (hasStarted) => { if (hasStarted) void watchUpdates() }, { immediate: true })
 
 /** Git has its own buttons and needs the room. Home only shows a plan that runs or just ran. */
 const showsPlan = computed(() => state.section === 'overview' ? state.isRunningPlan || state.results !== null : state.section !== 'git')

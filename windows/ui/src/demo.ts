@@ -381,6 +381,9 @@ export const answers: Record<string, unknown> = {
   git_push: gitDone((copy) => { copy.ahead = 0; copy.isPublished = true }), git_update: gitDone((copy) => { copy.behind = 0 }),
   git_switch: gitDone((copy, { branch }) => { copy.branch = branch }), git_create_branch: gitDone((copy, { text }) => { copy.branch = text.trim().toLowerCase().replaceAll(' ', '-').replace(/[^a-z0-9/-]/g, '') }),
   git_open_request: null,
+  // `?update=0.1.2` shows what a newer version looks like.
+  app_version: '0.1.1', check_update: new URLSearchParams(location.search).get('update'), open_release_page: null,
+  download_update: () => new Promise((_, refuse) => setTimeout(() => refuse('damaged'), 1500)), start_update: null,
   open_apps: apps, open_startup_list: null, scan_installed: slowly(installed), open_app_settings: null, open_feedback: null, send_feedback: ({ note }: { note: { text: string } }) => (note.text.includes('offline') ? 'offline' : 'sent'),
   git_working_copy: gitWorkingCopy, git_file_diff: gitFileDiff, git_branches: ({ repo }: { repo: string }) => branchLists[repo] ?? [],
 }

@@ -148,3 +148,13 @@ export const gitUpdate = (folder: string, copy: GitCopy) => ask<GitOutcome>('git
 export const gitSwitch = (folder: string, copy: GitCopy, branch: string) => ask<GitOutcome>('git_switch', { folder, seen: seen(copy), branch })
 export const gitCreateBranch = (folder: string, copy: GitCopy, text: string) => ask<GitOutcome>('git_create_branch', { folder, seen: seen(copy), text })
 export const gitOpenRequest = (folder: string) => ask<null>('git_open_request', { folder })
+
+export type UpdateProblem = 'offline' | 'noAnswer' | 'damaged' | 'notPermitted'
+export const appVersion = () => ask<string>('app_version')
+/** The newer version, or null when this is the newest. Fails with an `UpdateProblem`. */
+export const checkUpdate = () => ask<string | null>('check_update')
+/** Only after the question whether to update. */
+export const downloadUpdate = () => ask<null>('download_update')
+/** Starts the downloaded installer, which closes this Prune. */
+export const startUpdate = () => ask<null>('start_update')
+export const openReleasePage = () => ask<null>('open_release_page')

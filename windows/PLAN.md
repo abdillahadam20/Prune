@@ -34,7 +34,7 @@ Goal: everything the Mac app does, on Windows 10 (22H2) and 11, with the same lo
 
 ## Releases
 
-The Mac app updates from the release marked Latest and needs `Prune.dmg` in it. So a Windows build always goes into the same release, next to the dmg, under the same version. A Windows-only release must never be marked Latest.
+The Mac app updates from the release marked Latest and needs `Prune.dmg` in it. So a Windows build always goes into the same release, next to the dmg, under the same version, renamed to exactly `Prune-Setup.exe`: the app looks for that name when it updates. A Windows-only release must never be marked Latest.
 
 The installer is per user, so no admin prompt. It is not signed, so SmartScreen warns the first time; the guide will show the way around it.
 

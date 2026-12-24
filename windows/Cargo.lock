@@ -2158,6 +2158,7 @@ name = "prune-core"
 version = "0.1.0"
 dependencies = [
  "serde",
+ "serde_json",
  "sysinfo",
  "windows 0.101.0",
 ]

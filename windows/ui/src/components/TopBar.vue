@@ -1,28 +1,37 @@
 <script setup lang="ts">
-import { MessageSquare, Settings } from 'lucide-vue-next'
-import { computed, ref } from 'vue'
+import { ArrowDown, CircleArrowDown, LoaderCircle, MessageSquare, Settings } from 'lucide-vue-next'
+import { computed, ref, watch } from 'vue'
 import { isGivingFeedback } from '../feedback'
 import { git, gitRepos, openGit } from '../git'
 import { gigabytes, memory, tr } from '../language'
 import { go, state, type Section } from '../state'
+import { check, install, updates } from '../updates'
 import { sections } from '../wording'
+import AskDialog from './AskDialog.vue'
 import FeedbackDialog from './FeedbackDialog.vue'
 import LanguageSwitch from './LanguageSwitch.vue'
 import PruneMark from './PruneMark.vue'
+import UpdateRow from './UpdateRow.vue'
 
 /** The window's top bar: the logo, the section notch, the meters and the two controls at the right. */
 const showsSettings = ref(false)
 /** People without git projects never see Git. */
 const shown = computed(() => (Object.keys(sections) as Section[]).filter((id) => id !== 'git' || state.section === 'git' || gitRepos.value.length > 0))
 
+/** Only there when a newer Prune is, so nobody has to look for it in the settings. */
+const update = computed(() => updates.step.kind === 'found' || updates.step.kind === 'installing' ? { version: updates.step.version, isBusy: updates.step.kind === 'installing' } : null)
 const meters = computed(() => {
   const usage = state.reading?.usage
-  if (!usage || state.section === 'overview') return []
+  // With the update button there is no room left beside the notch.
+  if (!usage || update.value || state.section === 'overview') return []
   return [
     { name: tr('Memory', 'Memori'), value: `${memory(usage.memoryUsed)} GB`, share: usage.memoryUsed / usage.memoryTotal },
     { name: 'Disk', value: gigabytes(usage.diskFree), share: 1 - usage.diskFree / usage.diskTotal },
   ]
 })
+
+// Why it failed is written in the settings.
+watch(() => updates.step.kind, (now, before) => { if (before === 'installing' && now === 'failed') showsSettings.value = true })
 
 function open(section: Section) {
   const first = gitRepos.value[0]
@@ -48,19 +57,27 @@ function open(section: Section) {
         <div class="mb-[5px] flex justify-between"><span class="text-dim">{{ meter.name }}</span><span class="font-semibold tabular-nums">{{ meter.value }}</span></div>
         <div class="h-1 overflow-hidden rounded-full bg-track"><i class="block h-full rounded-full" :class="meter.share > 0.85 ? 'bg-red' : 'bg-ink'" :style="{ width: `${meter.share * 100}%` }" /></div>
       </div>
-      <button type="button" :title="tr('Send feedback to the people who make Prune.', 'Kirim masukan ke pembuat Prune.')" class="flex h-8 items-center gap-1.5 rounded-[9px] bg-brand/12 px-[11px] text-[13px] font-semibold text-brand hover:bg-brand/20" @click="isGivingFeedback = true">
-        <MessageSquare :size="14" fill="currentColor" />{{ tr('Feedback', 'Masukan') }}
+      <div class="flex gap-2">
+      <button v-if="update" type="button" :disabled="update.isBusy" class="flex h-8 items-center gap-1.5 rounded-[9px] bg-brand px-[11px] text-[13px] font-semibold whitespace-nowrap text-white hover:bg-brand/90" @click="check">
+        <component :is="update.isBusy ? LoaderCircle : CircleArrowDown" :size="15" :class="{ 'animate-spin': update.isBusy }" />{{ update.isBusy ? tr('Updating…', 'Memperbarui…') : tr(`Update to ${update.version}`, `Perbarui ke ${update.version}`) }}
       </button>
+      <button type="button" :aria-label="tr('Feedback', 'Masukan')" :title="tr('Send feedback to the people who make Prune.', 'Kirim masukan ke pembuat Prune.')" class="flex h-8 items-center gap-1.5 rounded-[9px] bg-brand/12 px-[11px] text-[13px] font-semibold text-brand hover:bg-brand/20" @click="isGivingFeedback = true">
+        <MessageSquare :size="14" fill="currentColor" /><span :class="{ 'hidden wide:inline': update }">{{ tr('Feedback', 'Masukan') }}</span>
+      </button>
+      </div>
       <div class="relative" @keydown.escape="showsSettings = false">
         <button type="button" :title="tr('Settings', 'Pengaturan')" :aria-label="tr('Settings', 'Pengaturan')" :aria-expanded="showsSettings" class="relative grid size-8 place-items-center rounded-lg hover:bg-rail" @click="showsSettings = !showsSettings"><Settings :size="18" :stroke-width="1.75" /></button>
         <template v-if="showsSettings">
           <div class="fixed inset-0" @click="showsSettings = false" />
-          <div class="absolute top-full right-0 mt-2 w-[280px] space-y-2.5 rounded-xl border border-line bg-white p-[18px] text-[13px] shadow-xl">
-            <p class="font-semibold">{{ tr('Language', 'Bahasa') }}</p><LanguageSwitch />
+          <div class="absolute top-full right-0 mt-2 w-[280px] space-y-3.5 rounded-xl border border-line bg-white p-[18px] text-[13px] shadow-xl">
+            <UpdateRow /><LanguageSwitch />
           </div>
         </template>
       </div>
     </div>
+    <AskDialog v-if="updates.isAsking && update" :icon="ArrowDown" :title="tr(`Prune ${update.version} is out`, `Prune ${update.version} sudah ada`)" :action="tr('Update', 'Perbarui')" @cancel="updates.isAsking = false" @confirm="install">
+      {{ tr(`You have ${updates.version}. Prune downloads the new version, closes and opens again. Your settings stay.`, `Kamu memakai ${updates.version}. Prune mengunduh versi baru, menutup, lalu terbuka lagi. Pengaturanmu tetap ada.`) }}
+    </AskDialog>
     <FeedbackDialog v-if="isGivingFeedback" @close="isGivingFeedback = false" />
   </header>
 </template>
