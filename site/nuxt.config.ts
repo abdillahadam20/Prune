@@ -35,13 +35,6 @@ export default defineNuxtConfig({
 
   site: { url: siteUrl },
 
-  sitemap: {
-    // Both languages are in the sitemap. The blog has no posts yet, so its list
-    // page stays out. Delete this line with the first post: the articles, and the
-    // list page after that, join by themselves.
-    exclude: ['/blog'],
-  },
-
   app: {
     // '/' on our own domain, '/Prune/' on a github.io address. Override with NUXT_APP_BASE_URL.
     baseURL,

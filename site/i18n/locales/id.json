@@ -166,7 +166,7 @@
     },
     "local": {
       "title": "Tidak pernah keluar dari Mac kamu",
-      "text": "App-nya tidak punya akun, server, atau pelacakan. Sekali sehari Prune bertanya ke GitHub apakah ada versi baru, dan itu bisa kamu matikan. Selain itu, Prune online hanya saat kamu minta: untuk push atau mengambil update di layar Git, memperbarui dirinya, atau untuk menampilkan pull request, yang tetap mati sampai kamu nyalakan. Kodenya terbuka, jadi kamu bisa cek sendiri.",
+      "text": "App-nya tidak punya akun, server, atau pelacakan. Sekali sehari Prune bertanya ke GitHub apakah ada versi baru, dan itu bisa kamu matikan. Selain itu, Prune online hanya saat kamu minta: untuk push atau mengambil update di layar Git, memperbarui dirinya, mengirim masukan, atau untuk menampilkan pull request, yang tetap mati sampai kamu nyalakan. Kodenya terbuka, jadi kamu bisa cek sendiri.",
       "picture": "Semua terjadi di sini"
     }
   },
@@ -239,7 +239,7 @@
     "license": "Prune dirilis dengan lisensi MIT.",
     "guide": "Panduan",
     "source": "Kode sumber",
-    "report": "Laporkan masalah",
+    "feedback": "Kirim masukan",
     "analytics": "Statistik pengunjung"
   },
   "analytics": {
@@ -247,5 +247,30 @@
     "text": "Google Analytics memakainya untuk menghitung kunjungan ke website ini. App Prune sendiri tidak pernah melacak kamu.",
     "yes": "Boleh",
     "no": "Tidak usah"
+  },
+  "feedback": {
+    "title": "Apa yang perlu diperbaiki?",
+    "description": "Ceritakan apa yang rusak, membingungkan, atau kurang di Prune. Singkat juga boleh.",
+    "kind": "Tentang apa?",
+    "broken": "Ada yang rusak",
+    "idea": "Ide atau saran",
+    "other": "Lainnya",
+    "text": "Ceritakan",
+    "system": "Komputer kamu",
+    "rating": "Berapa bintang untuk Prune? (boleh kosong)",
+    "stars": "{n} bintang",
+    "email": "Email, kalau mau dibalas",
+    "send": "Kirim",
+    "sending": "Mengirim…",
+    "where": "Tidak perlu akun. Masukanmu masuk ke Google Form yang hanya bisa dibaca pembuat Prune. Jangan tulis kata sandi atau nama file pribadi.",
+    "along": "Versi Prune {version} ikut terkirim.",
+    "failed": "Belum terkirim. Cek koneksimu, lalu coba lagi. Tulisanmu masih ada.",
+    "direct": "Buka Google Form saja",
+    "thanks": "Terima kasih",
+    "thanksText": "Masukanmu sedang menuju pembuat Prune.",
+    "another": "Tulis lagi",
+    "github": "Lebih suka GitHub?",
+    "githubText": "Perlu akun, dan semua orang bisa membacanya.",
+    "issue": "Lapor di GitHub"
   }
 }

@@ -9,7 +9,7 @@ const { isEnabled, isAsking } = useAnalytics()
     <span class="mr-auto">{{ t('footer.license') }}</span>
     <NuxtLink class="text-muted-foreground no-underline hover:text-primary" :to="localePath('/guide')">{{ t('footer.guide') }}</NuxtLink>
     <a class="text-muted-foreground no-underline hover:text-primary" href="https://github.com/abdillahadam20/Prune">{{ t('footer.source') }}</a>
-    <a class="text-muted-foreground no-underline hover:text-primary" href="https://github.com/abdillahadam20/Prune/issues">{{ t('footer.report') }}</a>
+    <NuxtLink class="text-muted-foreground no-underline hover:text-primary" :to="localePath('/feedback')">{{ t('footer.feedback') }}</NuxtLink>
     <button v-if="isEnabled" type="button" class="cursor-pointer text-muted-foreground hover:text-primary" @click="isAsking = true">{{ t('footer.analytics') }}</button>
   </footer>
 </template>
