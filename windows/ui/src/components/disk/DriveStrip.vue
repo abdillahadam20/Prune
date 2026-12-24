@@ -10,7 +10,7 @@ const letter = (path: string) => path.replace(/\\$/, '')
 <template>
   <div v-if="disk.drives.length" class="mb-6 grid grid-cols-[repeat(auto-fit,minmax(230px,1fr))] gap-3" role="group" :aria-label="tr('Disks', 'Disk')">
     <button v-for="drive in disk.drives" :key="drive.path" type="button" :aria-pressed="disk.drive === (drive.isSystem ? '' : drive.path)"
-      class="min-w-0 rounded-xl border p-4 text-left" :class="disk.drive === (drive.isSystem ? '' : drive.path) ? 'border-brand bg-brand/8' : 'border-line hover:bg-rail'" @click="pickDrive(drive)">
+      class="min-w-0 rounded-xl border p-4 text-left" :class="disk.drive === (drive.isSystem ? '' : drive.path) ? 'border-brand bg-accent/8' : 'border-line hover:bg-rail'" @click="pickDrive(drive)">
       <span class="flex items-center gap-2 text-[15px] font-semibold"><HardDrive :size="15" class="shrink-0" />{{ letter(drive.path) }}<span class="truncate font-normal text-dim">{{ drive.label || (drive.isSystem ? 'Windows' : '') }}</span></span>
       <span class="mt-2.5 block h-1.5 overflow-hidden rounded-full bg-track"><i class="block h-full rounded-full" :class="drive.free / drive.total < 0.1 ? 'bg-red' : 'bg-ink'" :style="{ width: `${(1 - drive.free / drive.total) * 100}%` }" /></span>
       <span class="mt-2 block text-[13px] text-dim tabular-nums">{{ tr(`${gigabytes(drive.free)} free of ${gigabytes(drive.total)}`, `${gigabytes(drive.free)} kosong dari ${gigabytes(drive.total)}`) }}</span>

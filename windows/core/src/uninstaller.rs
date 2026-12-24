@@ -6,9 +6,9 @@ use crate::cleaner::{Note, Outcome, Reason};
 use crate::disk_map::Places;
 use crate::folder_size::FolderSize;
 use crate::installed::{self, InstalledApp, Uninstall};
-use crate::processes;
+use crate::{paths, processes};
 use std::collections::HashSet;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System};
 
@@ -18,7 +18,7 @@ const LONGEST: Duration = Duration::from_secs(20 * 60);
 const GRACE: Duration = Duration::from_secs(5);
 
 /// Closes the app the normal way first when the list says it is open, then runs its uninstaller.
-pub fn close_and_uninstall(app: &InstalledApp, places: &Places) -> Outcome {
+pub fn close_and_uninstall(app: &InstalledApp, picked: &[PathBuf], places: &Places) -> Outcome {
     if app.is_running {
         if let Some(folder) = &app.folder {
             if let Some(reason) = apps::close_all(folder, Duration::from_secs(30)) {
@@ -26,10 +26,11 @@ pub fn close_and_uninstall(app: &InstalledApp, places: &Places) -> Outcome {
             }
         }
     }
-    uninstall(app, places)
+    uninstall(app, picked, places)
 }
 
-pub fn uninstall(app: &InstalledApp, places: &Places) -> Outcome {
+/// `picked` are the leftover folders the user left ticked in the question.
+pub fn uninstall(app: &InstalledApp, picked: &[PathBuf], places: &Places) -> Outcome {
     // Look again: the app may have been opened, updated or removed since the scan.
     let Some(open) = processes::all() else { return Outcome::Skipped { reason: Reason::ProgramsUnknown } };
     let Some(current) = installed::find(places, &open).into_iter().find(|now| now.id == app.id) else { return Outcome::Skipped { reason: Reason::AlreadyGone } };
@@ -48,7 +49,8 @@ pub fn uninstall(app: &InstalledApp, places: &Places) -> Outcome {
         _ => app.app_bytes,
     };
     // Only what the user saw in the list, and only if it still belongs to this app alone and nothing works in it.
-    let theirs: Vec<_> = current.leftovers.iter().filter(|folder| app.leftovers.contains(folder) && folder.exists()).collect();
+    let is_picked = |folder: &Path| picked.iter().any(|path| paths::key(path) == paths::key(folder));
+    let theirs: Vec<_> = current.leftovers.iter().filter(|folder| app.leftovers.contains(folder)).filter(|folder| is_picked(folder) && folder.exists()).collect();
     let open = processes::all();
     let moved = theirs.iter().filter(|folder| open.as_ref().is_some_and(|open| !processes::is_busy(folder, open)) && recycle(folder)).count();
     let note = if theirs.len() > moved { Some(Note::LeftoversKept { count: theirs.len() - moved }) } else if moved > 0 { Some(Note::LeftoversMoved { count: moved }) } else { None };

@@ -42,7 +42,7 @@ async function copy(command: string) {
     <p class="text-sm font-semibold">{{ title ?? (signIn.need === 'trustServer' ? tr(`This PC does not know ${signIn.host} yet`, `PC ini belum mengenal ${signIn.host}`) : tr(`You are not signed in to ${name}`, `Kamu belum login ke ${name}`)) }}</p>
     <ol class="list-decimal space-y-3 pl-4 marker:text-dim">
       <li v-for="step in steps" :key="step.text">{{ step.text }}
-        <span v-if="step.command" class="mt-1.5 flex items-center gap-2 rounded-[7px] border border-line bg-white px-2.5 py-1.5">
+        <span v-if="step.command" class="mt-1.5 flex items-center gap-2 rounded-[7px] border border-line bg-surface px-2.5 py-1.5">
           <code class="min-w-0 flex-1 font-mono text-xs break-all select-text">{{ step.command }}</code>
           <button type="button" :aria-label="tr('Copy command', 'Salin perintah')" :title="tr('Copy command', 'Salin perintah')" @click="copy(step.command)"><component :is="copied === step.command ? Check : Copy" :size="13" :class="copied === step.command ? 'text-green' : 'text-dim'" /></button>
         </span>

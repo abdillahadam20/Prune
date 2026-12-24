@@ -17,7 +17,7 @@ const label = computed(() => {
   const files = counted(ticked.value.length, 'file', 'file')
   return tr(`Commit ${files} to ${git.copy?.branch}`, `Commit ${files} ke ${git.copy?.branch}`)
 })
-const field = 'w-full rounded-lg border border-line bg-white px-[11px] py-2 text-[13.5px] placeholder:font-normal placeholder:text-faint'
+const field = 'w-full rounded-lg border border-line bg-surface px-[11px] py-2 text-[13.5px] placeholder:font-normal placeholder:text-faint'
 </script>
 
 <template>

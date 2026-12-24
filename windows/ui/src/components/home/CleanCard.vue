@@ -17,7 +17,7 @@ const parts = computed(() => {
   const found = [...(tasks ? [{ name: tr('Finished tasks', 'Pekerjaan selesai'), bytes: tasks, icon: CircleCheck }] : []), ...caches]
   const list = found.length <= 4 ? found : [...found.slice(0, 3), { name: tr('Others', 'Lainnya'), bytes: total(cleanItems.value) - found.slice(0, 3).reduce((sum, { bytes }) => sum + bytes, 0), icon: Ellipsis }]
   const all = list.reduce((sum, { bytes }) => sum + bytes, 0) || 1
-  return list.map((part, index) => ({ ...part, width: Math.max((room.width - (list.length - 1) * 3) * part.bytes / all, 0), look: ['bg-white text-brand', 'bg-white/70 text-brand', 'bg-white/45 text-white', 'bg-white/30 text-white'][index] }))
+  return list.map((part, index) => ({ ...part, width: Math.max((room.width - (list.length - 1) * 3) * part.bytes / all, 0), look: ['bg-white text-leaf', 'bg-white/70 text-leaf', 'bg-white/45 text-white', 'bg-white/30 text-white'][index] }))
 })
 </script>
 
@@ -29,7 +29,7 @@ const parts = computed(() => {
     </span>
     <span v-else-if="!cleanItems.length" class="mt-1.5 text-[60px] leading-tight font-bold">{{ tr('All clean', 'Sudah bersih') }}</span>
     <template v-else>
-      <span class="absolute top-4 right-[22px] flex h-9 items-center rounded-full bg-white px-[18px] text-sm font-semibold text-brand">{{ tr('See and clean', 'Lihat dan bersihkan') }}</span>
+      <span class="absolute top-4 right-[22px] flex h-9 items-center rounded-full bg-white px-[18px] text-sm font-semibold text-leaf">{{ tr('See and clean', 'Lihat dan bersihkan') }}</span>
       <span class="mt-0.5 flex items-center gap-5">
         <span class="text-[60px] leading-[76px] font-bold tracking-tight whitespace-nowrap">{{ gigabytes(total(cleanItems)) }}</span>
         <span class="max-w-[270px] text-sm text-white/85">{{ tr('safe to delete now. You see the list before anything goes.', 'aman dihapus sekarang. Kamu lihat dulu daftarnya sebelum ada yang hilang.') }}</span>

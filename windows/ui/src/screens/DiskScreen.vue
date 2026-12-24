@@ -66,7 +66,7 @@ function openPart(child: string) {
 
 <template>
   <div v-if="current">
-    <button class="mb-5 flex items-center gap-1.5 text-[13px] font-medium text-brand hover:underline" @click="disk.trail.length === 1 ? close() : up()">
+    <button class="mb-5 flex items-center gap-1.5 text-[13px] font-medium text-accent hover:underline" @click="disk.trail.length === 1 ? close() : up()">
       <ChevronLeft :size="15" />{{ disk.trail.length === 1 ? tr('Disk map', 'Jelajah disk') : name(disk.trail.at(-2) ?? '') }}
     </button>
     <header class="mb-6">
@@ -98,7 +98,7 @@ function openPart(child: string) {
 
     <div v-if="disk.failed" class="rounded-lg bg-rail p-4">
       <p class="text-[14px] text-amber">{{ tr('The scan did not finish. Nothing was changed.', 'Pemindaian tidak selesai. Tidak ada yang diubah.') }}</p>
-      <button class="mt-2.5 flex items-center gap-1.5 text-[13px] font-semibold text-brand hover:underline" @click="measure"><RotateCw :size="14" />{{ tr('Try again', 'Coba lagi') }}</button>
+      <button class="mt-2.5 flex items-center gap-1.5 text-[13px] font-semibold text-accent hover:underline" @click="measure"><RotateCw :size="14" />{{ tr('Try again', 'Coba lagi') }}</button>
     </div>
 
     <div v-else-if="!disk.folders" class="max-w-[560px]">

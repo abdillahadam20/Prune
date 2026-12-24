@@ -38,7 +38,7 @@ const points = computed(() => [
             <span class="mt-1 block text-[13.5px] leading-relaxed text-white/90">{{ tr('Looks for projects in your user folder, and for recent work in Desktop, Documents and Downloads.', 'Mencari proyek di folder pengguna kamu, dan pekerjaan terbaru di Desktop, Documents, dan Downloads.') }}</span></span>
           <ChevronRight :size="16" class="mt-1 shrink-0" />
         </button>
-        <button class="mt-3.5 flex w-full gap-4 rounded-xl border border-line bg-white p-5 text-left hover:bg-rail" @click="choose">
+        <button class="mt-3.5 flex w-full gap-4 rounded-xl border border-line bg-surface p-5 text-left hover:bg-rail" @click="choose">
           <FolderPlus :size="22" class="mt-0.5 shrink-0" />
           <span class="flex-1"><span class="block text-base font-semibold">{{ tr('I choose the folders', 'Saya pilih foldernya') }}</span>
             <span class="mt-1 block text-[13.5px] leading-relaxed text-dim">{{ tr('Looks for work only in the folders you pick, on an external disk too.', 'Hanya mencari pekerjaan di folder yang kamu pilih, termasuk di disk eksternal.') }}</span></span>

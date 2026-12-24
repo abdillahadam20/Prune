@@ -205,7 +205,7 @@ fn started_at(pid: u32) -> Option<u64> {
 
 /// "Google Chrome", from the program file itself, or else the name of the file.
 fn title(node: &Node) -> String {
-    let described = node.program.as_deref().and_then(description).map(|text| text.trim().to_string()).filter(|text| !text.is_empty());
+    let described = node.program.as_deref().and_then(|program| described(program, FileText::Description));
     described.unwrap_or_else(|| {
         let mut letters = node.name.chars();
         letters.next().map_or_else(|| "?".into(), |first| first.to_uppercase().chain(letters).collect())
@@ -261,8 +261,17 @@ fn ask_to_close(window: isize) -> bool {
     unsafe { PostMessageW(Some(HWND(window as *mut _)), WM_CLOSE, WPARAM(0), LPARAM(0)) }.is_ok()
 }
 
+/// What a program file says about itself.
+#[derive(Clone, Copy)]
+pub(crate) enum FileText { Description, Company }
+
+pub(crate) fn described(program: &Path, which: FileText) -> Option<String> {
+    let name = match which { FileText::Description => "FileDescription", FileText::Company => "CompanyName" };
+    file_text(program, name).map(|text| text.trim().to_string()).filter(|text| !text.is_empty())
+}
+
 #[cfg(windows)]
-fn description(program: &Path) -> Option<String> {
+fn file_text(program: &Path, which: &str) -> Option<String> {
     use windows::core::{w, HSTRING};
     use windows::Win32::Storage::FileSystem::{GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW};
     let file = HSTRING::from(program);
@@ -276,7 +285,7 @@ fn description(program: &Path) -> Option<String> {
         // The first language and code page the file was made with: two 16-bit numbers.
         if !VerQueryValueW(info.as_ptr().cast(), w!("\\VarFileInfo\\Translation"), &mut found, &mut length).as_bool() || length < 4 { return None }
         let (language, page) = (found.cast::<u16>().read_unaligned(), found.cast::<u16>().add(1).read_unaligned());
-        let name = HSTRING::from(format!("\\StringFileInfo\\{language:04x}{page:04x}\\FileDescription"));
+        let name = HSTRING::from(format!("\\StringFileInfo\\{language:04x}{page:04x}\\{which}"));
         if !VerQueryValueW(info.as_ptr().cast(), &name, &mut found, &mut length).as_bool() || length == 0 { return None }
         let text = std::slice::from_raw_parts(found.cast::<u16>(), length as usize);
         Some(String::from_utf16_lossy(text).trim_end_matches('\0').to_string())
@@ -291,7 +300,7 @@ fn windows_of_apps() -> Vec<(isize, u32)> { vec![] }
 #[cfg(not(windows))]
 fn ask_to_close(_: isize) -> bool { false }
 #[cfg(not(windows))]
-fn description(_: &Path) -> Option<String> { None }
+fn file_text(_: &Path, _: &str) -> Option<String> { None }
 
 #[cfg(test)]
 mod tests {

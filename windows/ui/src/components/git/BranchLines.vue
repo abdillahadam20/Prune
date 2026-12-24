@@ -41,7 +41,7 @@ const groups = computed(() => (['working', 'main', 'joined'] as LineGroup[]).map
         </span>
         <span v-if="line.ahead && !line.isMain" class="text-[12.5px] font-semibold tabular-nums" :style="{ color: color(tintOf(line)) }">{{ line.ahead }}</span>
       </button>
-      <button v-if="group.more" type="button" class="h-[30px] px-3 text-[12.5px] font-semibold text-brand" @click="opened.add(group.id)">{{ tr(`${group.more} more`, `${group.more} lagi`) }}</button>
+      <button v-if="group.more" type="button" class="h-[30px] px-3 text-[12.5px] font-semibold text-accent" @click="opened.add(group.id)">{{ tr(`${group.more} more`, `${group.more} lagi`) }}</button>
     </template>
   </nav>
 </template>

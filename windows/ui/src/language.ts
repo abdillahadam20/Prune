@@ -45,6 +45,9 @@ export const today = () => new Date().toLocaleDateString(locale(), { weekday: 'l
 /** "12 March 2024 at 09:15", the way the Mac writes a commit's date. */
 export const stamp = (seconds: number) => new Date(seconds * 1000).toLocaleString(locale(), { dateStyle: 'long', timeStyle: 'short' })
 
+/** "12 March 2024". */
+export const date = (seconds: number) => new Date(seconds * 1000).toLocaleDateString(locale(), { dateStyle: 'long' })
+
 /** "3 days ago", "3 hari lalu". */
 export function ago(seconds: number) {
   const passed = Math.max(Date.now() / 1000 - seconds, 0)

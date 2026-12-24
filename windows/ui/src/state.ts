@@ -1,5 +1,5 @@
 import { computed, reactive } from 'vue'
-import { chooseFolders, openApps, readUsage, runPlan, scanClean, scanInstalled, scanWork, type Cleanable, type FolderWork, type InstalledApp, type OpenApp, type Outcome, type Reading, type Usage, type Work, type WorkItem } from './api'
+import { chooseFolders, openApps, readDevice, readDiskStates, readUsage, runPlan, scanClean, scanInstalled, scanStartup, scanWork, type Cleanable, type Device, type DiskState, type FolderWork, type InstalledApp, type OpenApp, type Outcome, type Reading, type StartupItem, type Usage, type Work, type WorkItem } from './api'
 import { close, disk, measure, measureAgain } from './disk'
 import { nameOf, progress } from './folders'
 import { sameFolder, tr } from './language'
@@ -61,6 +61,13 @@ export const state = reactive({
   installedFailed: false,
   /** Apps the user wants to uninstall. Nothing is ticked for them. */
   uninstall: new Set<string>(),
+  /** Leftover folders the user took the tick off in the question. */
+  keptLeftovers: new Set<string>(),
+  /** What opens together with Windows; null until someone looks. */
+  startup: null as StartupItem[] | null,
+  startupFailed: false,
+  device: null as Device | null,
+  diskStates: [] as DiskState[],
   isRunningPlan: false,
   planFailed: false,
   results: null as PlanResult[] | null,
@@ -133,6 +140,17 @@ export async function refreshInstalled() {
   state.isScanningInstalled = false
 }
 
+export async function refreshStartup() {
+  const items = await scanStartup().catch(() => null)
+  state.startupFailed = !items
+  if (items) state.startup = items
+}
+
+export async function loadDevice() {
+  state.device = await readDevice().catch(() => null)
+  state.diskStates = await readDiskStates().catch(() => [])
+}
+
 export function toggle(item: PlanItem) {
   const changed = startsTicked(item) ? state.kept : state.picked
   if (!changed.delete(item.id)) changed.add(item.id)
@@ -156,7 +174,7 @@ export async function runConfirmed(items: PlanItem[], isPermanent: boolean) {
   try {
     const paths = (belongs: (item: PlanItem) => boolean) => items.filter(belongs).map((item) => item.path)
     const ran = await runPlan(paths((item) => !!item.work && !item.isOpenTask), paths((item) => !!item.work && !!item.isOpenTask), paths((item) => !!item.folder), isPermanent, items.filter((item) => !item.work && !item.folder && isDisk(item)).map((item) => item.id),
-      items.flatMap(({ app }) => app ? [{ pid: app.pid, startedAt: app.startedAt }] : []), items.flatMap(({ uninstall }) => uninstall ? [uninstall.id] : []))
+      items.flatMap(({ app }) => app ? [{ pid: app.pid, startedAt: app.startedAt }] : []), items.flatMap(({ uninstall }) => uninstall ? [{ id: uninstall.id, leftovers: uninstall.leftovers.filter((path) => !state.keptLeftovers.has(path)) }] : []))
     state.results = ran.flatMap(({ id, outcome }) => {
       const item = items.find((item) => item.id === id)
       return item ? [{ item, outcome, isInBin: !!item.isOpenTask && !isPermanent }] : []
@@ -182,6 +200,7 @@ export async function runConfirmed(items: PlanItem[], isPermanent: boolean) {
     if (item.isOpenTask) state.picked.delete(item.id)
     if (item.uninstall) state.uninstall.delete(item.uninstall.id)
   }
+  state.keptLeftovers.clear()
   measureAgain()
   state.measured = before ? await readAfter(before, items.some(({ app }) => app)) : null
   state.isRunningPlan = false
@@ -223,6 +242,7 @@ export async function scanSystem() {
 /** Opens a screen and reads what it needs. */
 export function go(section: Section) {
   if (section === 'optimize' || section === 'overview') void refreshApps()
+  if (section === 'optimize') void refreshStartup()
   if (section === 'uninstall' && !state.installed) void refreshInstalled()
   state.openedWork = null
   state.section = section

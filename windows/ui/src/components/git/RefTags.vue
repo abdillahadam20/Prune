@@ -17,7 +17,7 @@ const first = computed(() => sorted.value[0])
 const rest = computed(() => sorted.value.slice(1))
 const look = (ref: GitRef) => {
   const own = ref.kind === 'tag' ? 'amber' : ref.kind === 'remote' ? 'dim' : props.tint
-  return isHere(ref) ? { color: 'white', background: color(own) } : { color: color(own), background: color(own, 0.12) }
+  return isHere(ref) ? { color: 'var(--color-surface)', background: color(own) } : { color: color(own), background: color(own, 0.12) }
 }
 /** Both ends of a long name. */
 const shortened = (name: string) => (name.length > 22 ? name.slice(0, 10) + '…' + name.slice(-11) : name)

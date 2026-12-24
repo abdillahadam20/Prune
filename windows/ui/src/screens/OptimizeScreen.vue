@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { Activity, AppWindow, ArrowUpRight, HardDrive, Lock, MemoryStick, Moon, Power } from 'lucide-vue-next'
+import { Activity, AppWindow, HardDrive, Lock, MemoryStick, Moon, Power } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
-import { openStartupList, type OpenApp } from '../api'
+import type { OpenApp } from '../api'
 import { color } from '../colors'
 import AppBadge from '../components/AppBadge.vue'
 import GroupHeader from '../components/GroupHeader.vue'
@@ -9,11 +9,11 @@ import MemoryChart from '../components/MemoryChart.vue'
 import ScreenHeader from '../components/ScreenHeader.vue'
 import SidePanel from '../components/SidePanel.vue'
 import SplitView from '../components/SplitView.vue'
+import StartupList from '../components/StartupList.vue'
 import ToolCards from '../components/ToolCards.vue'
 import { appMemory, memory, tr } from '../language'
 import { appItems, isIdle, runOf, state, toggleApp, total } from '../state'
 
-const isListFailed = ref(false)
 const usage = computed(() => state.reading?.usage)
 const problems = computed(() => state.reading?.health.problems ?? [])
 const title = computed(() => {
@@ -42,7 +42,7 @@ const cards = computed(() => [
   { id: 'idle' as Card, icon: Moon, title: tr('Not in use', 'Lama diam'), note: tr('for 30 minutes or more', '30 menit atau lebih'), value: state.apps ? String(idle.value.length) : undefined },
   { id: 'open' as Card, icon: AppWindow, title: tr('Open apps', 'App terbuka'), note: tr('everything that runs', 'semua yang jalan'), value: state.apps ? String(state.apps.length) : undefined },
   { id: 'memory' as Card, icon: Activity, title: tr('Memory graph', 'Grafik memori'), note: tr('last 5 minutes', '5 menit terakhir'), value: usage.value ? `${Math.round(usage.value.memoryUsed / usage.value.memoryTotal * 100)}%` : undefined },
-  { id: 'startup' as Card, icon: Power, title: tr('At startup', 'Saat dinyalakan'), note: tr('opens with your PC', 'ikut menyala') },
+  { id: 'startup' as Card, icon: Power, title: tr('At startup', 'Saat dinyalakan'), note: tr('opens with your PC', 'ikut menyala'), value: state.startup ? String(state.startup.filter((item) => item.isOn && !item.isMissing).length) : undefined },
 ])
 const list = computed(() => card.value === 'idle'
   ? { title: tr('Open but not in use', 'Terbuka tapi sedang tidak dipakai'), apps: idle.value, empty: tr('None yet. Apps you have not used for 30 minutes show up here, counted from when Prune was opened.', 'Belum ada. App yang 30 menit tidak kamu pakai akan muncul di sini, dihitung sejak Prune dibuka.') }
@@ -73,11 +73,6 @@ function use(app: OpenApp) {
   if (minutes < 1) return app.wasUsed ? tr('used just now', 'baru saja dipakai') : tr('just started tracking', 'baru mulai dicatat')
   return app.wasUsed ? tr(`not used for ${length}`, `tidak dipakai ${length}`) : tr(`not used for ${length}`, `belum dipakai ${length} ini`)
 }
-
-function openList() {
-  isListFailed.value = false
-  openStartupList().catch(() => { isListFailed.value = true })
-}
 </script>
 
 <template>
@@ -92,13 +87,7 @@ function openList() {
     </dl>
     <MemoryChart v-if="usage" />
   </template>
-  <section v-else-if="card === 'startup'">
-    <GroupHeader :title="tr('Opens when your PC starts', 'Ikut menyala saat PC dinyalakan')" />
-    <div class="flex items-center gap-5 border-b border-line py-3.5 text-sm">
-      <p class="flex-1 text-dim">{{ isListFailed ? tr('The page did not open. You find it in Settings, under Apps, Startup.', 'Halamannya tidak terbuka. Kamu bisa menemukannya di Pengaturan, Aplikasi, Startup.') : tr('Windows keeps this list. You can see it and turn apps off in Settings.', 'Daftar ini disimpan Windows. Kamu bisa melihat dan mematikannya di Pengaturan.') }}</p>
-      <button type="button" class="flex shrink-0 items-center gap-1.5 text-[13px] font-semibold text-brand" @click="openList">{{ tr('Open the list', 'Buka daftarnya') }}<ArrowUpRight :size="13" :stroke-width="2.5" /></button>
-    </div>
-  </section>
+  <StartupList v-else-if="card === 'startup'" />
   <SplitView v-else>
     <p v-if="state.appsFailed" class="mb-6 text-amber">{{ tr('Windows did not tell which apps are open. Prune tries again by itself.', 'Windows tidak memberi tahu app apa saja yang terbuka. Prune akan mencoba lagi sendiri.') }}</p>
     <fieldset v-if="state.apps" :disabled="state.isRunningPlan" class="mb-8">

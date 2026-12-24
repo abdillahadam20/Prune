@@ -102,7 +102,7 @@ const showsFolders = computed(() => filter.value === 'all' || filter.value === '
     <ScreenHeader :title="title" :subtitle="about">
       <button type="button" class="flex h-8 items-center gap-1.5 rounded-lg border border-line px-3 text-[13px] font-medium hover:bg-rail disabled:opacity-45" :disabled="state.isRunningPlan" @click="choose"><FolderPlus :size="14" />{{ tr('Choose folder', 'Pilih folder') }}</button>
       <button v-if="state.work?.hasGithub || pulls.isOn" type="button" :aria-pressed="pulls.isOn" :disabled="pulls.isLoading || state.isRunningPlan" class="flex h-8 items-center gap-1.5 rounded-lg border px-3 text-[13px] font-medium disabled:opacity-45"
-        :class="pulls.isOn ? 'border-transparent bg-brand/12 text-brand' : 'border-line hover:bg-rail'"
+        :class="pulls.isOn ? 'border-transparent bg-accent/12 text-accent' : 'border-line hover:bg-rail'"
         :title="pulls.isOn ? tr('Pull requests are shown. Click to turn off.', 'Status pull request ditampilkan. Klik untuk mematikan.') : tr('Show pull requests from GitHub. This uses the internet.', 'Tampilkan status pull request dari GitHub. Ini memakai internet.')" @click="setPulls(!pulls.isOn)">
         <component :is="pulls.isLoading ? LoaderCircle : GitPullRequest" :size="14" :class="{ 'animate-spin': pulls.isLoading }" />{{ tr('Pull requests', 'Pull request') }}
       </button>

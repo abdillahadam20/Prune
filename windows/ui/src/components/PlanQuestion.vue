@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { PackageX, Power, Trash2 } from 'lucide-vue-next'
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { appMemory, counted, gigabytes, tr } from '../language'
-import { isDisk, total, type PlanItem } from '../state'
+import { isDisk, state, total, type PlanItem } from '../state'
 import { folderName, reason } from '../wording'
 import AskDialog from './AskDialog.vue'
 
@@ -35,8 +35,8 @@ const groups = computed(() => [
   },
   {
     title: 'Uninstall', items: props.items.filter((item) => item.uninstall), isUninstall: true,
-    note: tr("Each app's own uninstaller opens and asks its questions. Windows may ask for permission. This cannot be undone: to have the app back you install it again. Folders in AppData with exactly its name go to the Recycle Bin.",
-      'Uninstaller bawaan tiap app akan terbuka dan bertanya sendiri. Windows bisa meminta izin. Ini tidak bisa dibatalkan: kalau mau app-nya lagi, kamu harus memasangnya ulang. Folder di AppData yang namanya persis sama dipindah ke Recycle Bin.'),
+    note: tr("Each app's own uninstaller opens and asks its questions. Windows may ask for permission. This cannot be undone: to have the app back you install it again.",
+      'Uninstaller bawaan tiap app akan terbuka dan bertanya sendiri. Windows bisa meminta izin. Ini tidak bisa dibatalkan: kalau mau app-nya lagi, kamu harus memasangnya ulang.'),
   },
   {
     title: tr('Apps to close', 'App yang ditutup'), items: props.items.filter((item) => item.app), isUninstall: false,
@@ -46,6 +46,10 @@ const groups = computed(() => [
 const deleted = computed(() => props.items.filter((item) => isDisk(item) && (!item.isOpenTask || isPermanent.value)))
 const binned = computed(() => isPermanent.value ? [] : openTasks.value)
 const uninstalls = computed(() => props.items.filter((item) => item.uninstall))
+/** The folders the apps would leave behind, biggest first. */
+const leftovers = computed(() => uninstalls.value.flatMap(({ uninstall }) => uninstall!.leftovers.map((path, index) => ({ path, bytes: uninstall!.leftoverSizes[index] ?? 0 }))).sort((a, b) => b.bytes - a.bytes))
+onMounted(() => state.keptLeftovers.clear())
+function toggleLeftover(path: string) { if (!state.keptLeftovers.delete(path)) state.keptLeftovers.add(path) }
 const openUninstalls = computed(() => uninstalls.value.filter((item) => item.uninstall!.isRunning))
 const openNote = computed(() => {
   const names = openUninstalls.value.map((item) => item.name).join(', ')
@@ -75,7 +79,7 @@ const action = computed(() => deleted.value.length ? tr('Delete now', 'Hapus sek
           <p class="text-[12.5px] text-amber">{{ item.work ? reason(item.work) : item.path }}</p>
         </div>
         <p v-for="caution in cautions" :key="caution" class="mt-2 text-[12.5px]">{{ caution }}</p>
-        <label v-for="way in ways" :key="String(way.value)" class="mt-2 flex gap-2.5 rounded-[10px] p-3" :class="isPermanent === way.value ? 'bg-brand/8' : 'bg-paper'">
+        <label v-for="way in ways" :key="String(way.value)" class="mt-2 flex gap-2.5 rounded-[10px] p-3" :class="isPermanent === way.value ? 'bg-accent/8' : 'bg-paper'">
           <input v-model="isPermanent" type="radio" name="way" :value="way.value" class="mt-0.5 size-4 shrink-0 accent-brand" />
           <span><span class="block font-semibold text-ink">{{ way.name }}</span><span class="block text-[12.5px]">{{ way.note }}</span></span>
         </label>
@@ -87,6 +91,14 @@ const action = computed(() => deleted.value.length ? tr('Delete now', 'Hapus sek
         <div v-if="group.isUninstall && openUninstalls.length" class="mt-2 flex items-start gap-2.5 rounded-[10px] bg-paper p-3 text-[12.5px]">
           <Power :size="14" class="mt-px shrink-0" /><span>{{ openNote }}</span>
         </div>
+        <template v-if="group.isUninstall && leftovers.length">
+          <h3 class="mt-[18px] border-b border-line pb-2 text-[13px] font-semibold text-ink">{{ tr('Files they leave behind', 'File yang ditinggalkan') }}</h3>
+          <label v-for="folder in leftovers" :key="folder.path" class="mt-2.5 flex cursor-pointer items-start gap-2.5">
+            <input type="checkbox" class="mt-0.5 size-4 shrink-0 accent-brand" :checked="!state.keptLeftovers.has(folder.path)" @change="toggleLeftover(folder.path)" />
+            <span class="min-w-0 flex-1 text-[12.5px] break-all text-ink">{{ folder.path }}</span><span class="shrink-0 tabular-nums">{{ gigabytes(folder.bytes) }}</span>
+          </label>
+          <p class="mt-2 text-[12.5px]">{{ tr('Settings and data of the app. What is ticked goes to the Recycle Bin once the app is gone. Take the tick off if you want to install it again later.', 'Isinya pengaturan dan data app. Yang dicentang dipindah ke Recycle Bin setelah app-nya hilang. Lepas centangnya kalau nanti mau memasangnya lagi.') }}</p>
+        </template>
       </section>
     </div>
   </AskDialog>

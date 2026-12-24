@@ -12,9 +12,21 @@
   --color-paper: #fafaf8;
   --color-selected: #e6e5e0;
   --color-track: #e0e0db;
+  /* The window, dialogs, and boxes that lie on a tinted card. */
+  --color-surface: #ffffff;
+  /* The chosen part of a switch, which lies on `selected`. */
+  --color-raised: #ffffff;
   --color-logo: #17181c;
-  --color-notch: #b4b6bb;
+  /* Black in both, so the menu looks like a notch. The edge only shows on a dark window. */
+  --color-notch: #17181c;
+  --color-notch-edge: #17181c;
+  --color-notch-icon: #b4b6bb;
+  --color-notch-green: #2e8b57;
+  /* Under white text, so these stay the same in both. As a text or an icon it is `accent`, or `red`. */
   --color-brand: #267a4c;
+  --color-danger: #c4432b;
+  --color-leaf: #267a4c;
+  --color-accent: #267a4c;
   --color-green: #2e8b57;
   --color-amber: #b9770e;
   --color-red: #c4432b;
@@ -23,11 +35,36 @@
   --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
 }
 
+/* The dark colours of the Mac app. */
+:root { color-scheme: light; }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-ink: #ecece8;
+  --color-dim: #a3a5ab;
+  --color-faint: #74767c;
+  --color-line: #34363b;
+  --color-surface: #1b1c1f;
+  --color-raised: #53565e;
+  --color-rail: #25272b;
+  --color-paper: #212326;
+  --color-selected: #36383e;
+  --color-track: #3d3f45;
+  --color-logo: #ecece8;
+  --color-notch: #0b0c0e;
+  --color-notch-edge: #3f4147;
+  --color-accent: #62c48c;
+  --color-green: #4fb57e;
+  --color-amber: #dfa144;
+  --color-red: #ee7a62;
+  --color-blue: #6fa0f5;
+  --color-violet: #a68cf0;
+}
+
 html, body, #app { height: 100%; }
-body { color: var(--color-ink); background: white; overflow: hidden; cursor: default; }
+body { color: var(--color-ink); background: var(--color-surface); overflow: hidden; cursor: default; }
 button { cursor: pointer; }
 button:active { opacity: 0.6; }
-:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 
 /* A light that glides over the green, so a slow step does not look stuck. */
 @keyframes shine { from { left: -70px; } to { left: 100%; } }

@@ -46,17 +46,25 @@ fn runs_the_uninstaller_and_recycles_only_what_carries_the_name() {
     let listed = Listed::new("Goes", |key| format!("\"{}\" delete {key} /f", system("reg.exe")));
     let app = listed.app();
     assert_eq!(app.leftovers, [listed.sandbox.path("Roaming").join(&listed.name)]);
-    assert_eq!(uninstall(&app, &listed.places()), Outcome::Done { freed: 0, note: Some(Note::LeftoversMoved { count: 1 }) });
+    assert_eq!(uninstall(&app, &app.leftovers, &listed.places()), Outcome::Done { freed: 0, note: Some(Note::LeftoversMoved { count: 1 }) });
     assert!(!app.leftovers[0].exists());
     assert!(listed.sandbox.path("Roaming").join(format!("{} Two", listed.name)).exists());
-    assert_eq!(uninstall(&app, &listed.places()), Outcome::Skipped { reason: Reason::AlreadyGone });
+    assert_eq!(uninstall(&app, &app.leftovers, &listed.places()), Outcome::Skipped { reason: Reason::AlreadyGone });
+}
+
+#[test]
+fn leaves_what_the_user_unticked() {
+    let listed = Listed::new("Kept", |key| format!("\"{}\" delete {key} /f", system("reg.exe")));
+    let app = listed.app();
+    assert_eq!(uninstall(&app, &[], &listed.places()), Outcome::Done { freed: 0, note: None });
+    assert!(app.leftovers[0].exists());
 }
 
 #[test]
 fn keeps_everything_when_the_uninstaller_was_closed() {
     let listed = Listed::new("Stays", |_| format!("\"{}\" cmd", system("where.exe")));
     let app = listed.app();
-    assert_eq!(uninstall(&app, &listed.places()), Outcome::Skipped { reason: Reason::NotRemoved });
+    assert_eq!(uninstall(&app, &app.leftovers, &listed.places()), Outcome::Skipped { reason: Reason::NotRemoved });
     assert!(app.leftovers[0].exists());
 }
 
@@ -66,7 +74,7 @@ fn starts_nothing_when_the_uninstaller_changed() {
     let app = listed.app();
     let other = format!("\"{}\" cmd", system("where.exe"));
     assert!(Command::new("reg").args(["add", &listed.key, "/v", "UninstallString", "/d", &other, "/f"]).output().unwrap().status.success());
-    assert_eq!(uninstall(&app, &listed.places()), Outcome::Skipped { reason: Reason::ChangedSinceScan });
+    assert_eq!(uninstall(&app, &app.leftovers, &listed.places()), Outcome::Skipped { reason: Reason::ChangedSinceScan });
     assert!(app.leftovers[0].exists());
 }
 

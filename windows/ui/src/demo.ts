@@ -1,4 +1,4 @@
-import type {
+import type { Device, DiskState, StartupItem,
   Category, ChosenFolder, Cleanable, CommitDetails, CommitFile, DiffLine, DiskContents, DiskFolder, DiskPart, Drive, BranchLine, GitBranch, GitCommit, GitCopy,
   FolderWork, GitHistory, GitOutcome, GitRef, GraphRow, InstalledApp, OpenApp, OwnPullRequest, PullProblem, PullRequest, Pulls, Ran, Reading, State, Work, WorkDetails, WorkItem,
 } from './api'
@@ -107,7 +107,7 @@ const apps = [
 ]
 
 const program = (name: string, appBytes: number, leftoverBytes: number, days: number, evidence: InstalledApp['evidence'], isRunning = false, blocker: InstalledApp['blocker'] = null): InstalledApp => ({
-  id: `pc64:${name}`, name, publisher: null, lastSign: evidence && Date.now() / 1000 - days * day, evidence, leftovers: leftoverBytes ? [`C:\\Users\\dina\\AppData\\Roaming\\${name}`] : [],
+  id: `pc64:${name}`, name, publisher: null, installedAt: Date.now() / 1000 - (days + appBytes * 90 + 3) * day, leftoverSizes: leftoverBytes ? [leftoverBytes * GB * 0.8, leftoverBytes * GB * 0.2] : [], lastSign: evidence && Date.now() / 1000 - days * day, evidence, leftovers: leftoverBytes ? [`C:\\Users\\dina\\AppData\\Roaming\\${name}`, `C:\\Users\\dina\\AppData\\Local\\${name}`] : [],
   appBytes: appBytes * GB, leftoverBytes: leftoverBytes * GB, isRunning, blocker, isRare: days > 90 && !!evidence && !isRunning,
 })
 const installed = [
@@ -115,10 +115,19 @@ const installed = [
   program('Visual Studio Code', 0.5, 0.6, 1, 'opened'), program('VLC media player', 0.2, 0, 20, 'installed'), program('Printer tools', 0.09, 0, 0, null, false, 'noUninstaller'), program('Small tool', 0, 0, 40, 'installed'),
 ]
 
+const starts = (name: string, maker: string | null, more: Partial<StartupItem> = {}): StartupItem =>
+  ({ id: `user:${name}`, name, maker, command: `"C:\\Program Files\\${name}\\${name}.exe" --background`, file: `C:\\Program Files\\${name}\\${name}.exe`, isMissing: false, isForEveryone: false, isOn: true, ...more })
+const startup = [
+  starts('Discord', 'Discord Inc.'), starts('Microsoft OneDrive', 'Microsoft Corporation'), starts('NVIDIA Broadcast', 'NVIDIA Corporation', { isForEveryone: true }), starts('Old Updater', null, { file: null, isMissing: true }),
+  starts('Spotify', 'Spotify AB', { isOn: false }), starts('Steam', 'Valve Corporation'),
+]
+const device: Device = { model: 'Acer Swift Go 14', processor: 'Intel Core Ultra 7 155H', threads: 22, graphics: ['Intel Arc Graphics'], system: 'Windows 11 Home 25H2' }
+const diskStates: DiskState[] = [{ path: 'C:\\', kind: 'SSD', health: 'good', celsius: 41 }, { path: 'D:\\', kind: 'SSD', health: 'good', celsius: null }]
+
 /** Deletes nothing: it only answers what the core would say. */
-const run = ({ chosen: { worktrees, tasks, folders, caches, close, uninstall } }: { chosen: { worktrees: string[]; tasks: string[]; folders: string[]; caches: string[]; close: { pid: number }[]; uninstall: string[] } }): Ran[] => [
-  ...installed.filter((app) => uninstall.includes(app.id)).map((app): Ran => ({ id: `uninstall:${app.id}`, outcome: app.name === 'Blender'
-    ? { kind: 'skipped', reason: 'notRemoved' } : { kind: 'done', freed: app.appBytes, note: app.leftovers.length ? { kind: 'leftoversMoved', count: 1 } : null } })),
+const run = ({ chosen: { worktrees, tasks, folders, caches, close, uninstall } }: { chosen: { worktrees: string[]; tasks: string[]; folders: string[]; caches: string[]; close: { pid: number }[]; uninstall: { id: string; leftovers: string[] }[] } }): Ran[] => [
+  ...installed.flatMap((app) => uninstall.filter(({ id }) => id === app.id).map(({ leftovers }) => ({ ...app, leftovers }))).map((app): Ran => ({ id: `uninstall:${app.id}`, outcome: app.name === 'Blender'
+    ? { kind: 'skipped', reason: 'notRemoved' } : { kind: 'done', freed: app.appBytes, note: app.leftovers.length ? { kind: 'leftoversMoved', count: app.leftovers.length } : null } })),
   ...apps.filter((app) => close.some(({ pid }) => pid === app.pid)).map((app): Ran => app.name === 'Microsoft Word'
     ? { id: `app:${app.pid}`, outcome: { kind: 'skipped', reason: 'stillOpen' } }
     : (closed += app.name === 'Slack' ? 0 : app.memory, { id: `app:${app.pid}`, outcome: { kind: 'done', freed: app.name === 'Slack' ? app.memory * 0.3 : app.memory, note: app.name === 'Slack' ? { kind: 'helpersRunning', count: 2 } : null } })),
@@ -465,7 +474,8 @@ export const answers: Record<string, unknown> = {
   app_version: '0.1.1', check_update: new URLSearchParams(location.search).get('update'), open_release_page: null,
   download_update: () => new Promise((_, refuse) => setTimeout(() => refuse('damaged'), 1500)), start_update: null,
   // `?icons=1` draws a disc, to see how a real icon sits.
-  open_app_icon: icon, installed_icon: icon,
+  open_app_icon: icon, installed_icon: icon, startup_icon: icon,
+  scan_startup: slowly(startup), open_startup_item: null, read_device: device, read_disk_states: diskStates,
   open_apps: apps, open_startup_list: null, scan_installed: slowly(installed), open_app_settings: null, open_feedback: null, send_feedback: ({ note }: { note: { text: string } }) => (note.text.includes('offline') ? 'offline' : 'sent'),
   git_working_copy: gitWorkingCopy, git_file_diff: gitFileDiff, git_branches: ({ repo }: { repo: string }) => branchLists[repo] ?? [],
 }

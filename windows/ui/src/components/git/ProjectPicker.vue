@@ -22,7 +22,7 @@ function take() {
 
 <template>
   <div class="fixed inset-0 z-10" @click="emit('close')" />
-  <div class="absolute top-full left-0 z-20 mt-1.5 w-[400px] rounded-xl border border-line bg-white p-2 shadow-xl" @keydown.escape="emit('close')">
+  <div class="absolute top-full left-0 z-20 mt-1.5 w-[400px] rounded-xl border border-line bg-surface p-2 shadow-xl" @keydown.escape="emit('close')">
     <label class="sr-only" for="project-search">{{ tr('Search projects', 'Cari proyek') }}</label>
     <input id="project-search" ref="search" v-model="query" type="search" :placeholder="tr('Search projects', 'Cari proyek')"
       class="mb-1.5 h-9 w-full rounded-lg border border-line px-3 text-[13.5px] outline-none placeholder:text-faint"

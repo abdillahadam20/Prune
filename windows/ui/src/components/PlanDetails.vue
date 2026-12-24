@@ -41,7 +41,7 @@ const groups = computed(() => {
 </script>
 
 <template>
-  <section class="w-[380px] rounded-xl border border-line bg-white text-[13.5px] shadow-2xl">
+  <section class="w-[380px] rounded-xl border border-line bg-surface text-[13.5px] shadow-2xl">
     <h2 class="flex items-center justify-between py-3 pr-3.5 pl-5 text-[15px] font-semibold">{{ state.results ? tr('Result', 'Hasil') : tr('In the plan', 'Isi rencana') }}
       <button type="button" :title="tr('Close', 'Tutup')" :aria-label="tr('Close', 'Tutup')" class="grid size-7 place-items-center rounded-full bg-selected text-dim" @click="$emit('close')"><X :size="14" :stroke-width="2.5" /></button></h2>
     <div class="max-h-[400px] overflow-y-auto px-5 pb-5">

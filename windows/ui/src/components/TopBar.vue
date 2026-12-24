@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowDown, CircleArrowDown, LoaderCircle, MessageSquare, Settings } from 'lucide-vue-next'
+import { ArrowDown, CircleArrowDown, LoaderCircle, MessageSquare, Settings, Sparkles } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 import { isGivingFeedback } from '../feedback'
 import { git, gitRepos, openGit } from '../git'
@@ -10,11 +10,14 @@ import { sections } from '../wording'
 import AskDialog from './AskDialog.vue'
 import FeedbackDialog from './FeedbackDialog.vue'
 import LanguageSwitch from './LanguageSwitch.vue'
+import NewsDialog from './NewsDialog.vue'
 import PruneMark from './PruneMark.vue'
+import ThemeSwitch from './ThemeSwitch.vue'
 import UpdateRow from './UpdateRow.vue'
 
 /** The window's top bar: the logo, the section notch, the meters and the two controls at the right. */
 const showsSettings = ref(false)
+const showsNews = ref(false)
 /** People without git projects never see Git. */
 const shown = computed(() => (Object.keys(sections) as Section[]).filter((id) => id !== 'git' || state.section === 'git' || gitRepos.value.length > 0))
 
@@ -41,14 +44,14 @@ function open(section: Section) {
 </script>
 
 <template>
-  <header class="relative z-30 flex h-[60px] shrink-0 items-center justify-between border-b border-line bg-white pr-6 pl-5">
+  <header class="relative z-30 flex h-[60px] shrink-0 items-center justify-between border-b border-line bg-surface pr-6 pl-5">
     <div class="flex items-center gap-2 text-base font-bold"><PruneMark class="h-[26px]" />Prune</div>
-    <nav :aria-label="tr('Sections', 'Menu')" class="absolute top-0 left-1/2 flex h-12 -translate-x-1/2 items-center gap-0.5 rounded-b-[19px] bg-logo px-[23px]">
+    <nav :aria-label="tr('Sections', 'Menu')" class="absolute top-0 left-1/2 flex h-12 -translate-x-1/2 items-center gap-0.5 rounded-b-[19px] border-x-2 border-b-2 border-notch-edge bg-notch px-[21px]">
       <!-- The flared ends, as on the notch of a laptop. -->
-      <svg v-for="side in ['right-full', 'left-full -scale-x-100']" :key="side" width="15" height="15" viewBox="0 0 15 15" class="absolute top-0 text-logo" :class="side" aria-hidden="true"><path d="M0 0H15V15Q15 0 0 0Z" fill="currentColor" /></svg>
+      <svg v-for="side in ['right-full', 'left-full -scale-x-100']" :key="side" width="15" height="15" viewBox="0 0 15 15" class="absolute top-0 text-notch" :class="side" aria-hidden="true"><path d="M0 0H15V15Q15 0 0 0Z" fill="currentColor" /></svg>
       <button v-for="id in shown" :key="id" type="button" :title="sections[id].title()" :aria-label="sections[id].title()" :aria-current="state.section === id ? 'page' : undefined"
         class="flex h-8 items-center justify-center gap-1.5 rounded-full text-[13.5px] font-semibold whitespace-nowrap"
-        :class="state.section === id ? 'bg-green px-[15px] text-white' : 'w-[42px] text-notch hover:text-white'" @click="open(id)">
+        :class="state.section === id ? 'bg-notch-green px-[15px] text-white' : 'w-[42px] text-notch-icon hover:text-white'" @click="open(id)">
         <component :is="sections[id].icon" :size="17" :stroke-width="1.9" /><span v-if="state.section === id">{{ sections[id].title() }}</span>
       </button>
     </nav>
@@ -61,7 +64,7 @@ function open(section: Section) {
       <button v-if="update" type="button" :disabled="update.isBusy" class="flex h-8 items-center gap-1.5 rounded-[9px] bg-brand px-[11px] text-[13px] font-semibold whitespace-nowrap text-white hover:bg-brand/90" @click="check">
         <component :is="update.isBusy ? LoaderCircle : CircleArrowDown" :size="15" :class="{ 'animate-spin': update.isBusy }" />{{ update.isBusy ? tr('Updating…', 'Memperbarui…') : tr(`Update to ${update.version}`, `Perbarui ke ${update.version}`) }}
       </button>
-      <button type="button" :aria-label="tr('Feedback', 'Masukan')" :title="tr('Send feedback to the people who make Prune.', 'Kirim masukan ke pembuat Prune.')" class="flex h-8 items-center gap-1.5 rounded-[9px] bg-brand/12 px-[11px] text-[13px] font-semibold text-brand hover:bg-brand/20" @click="isGivingFeedback = true">
+      <button type="button" :aria-label="tr('Feedback', 'Masukan')" :title="tr('Send feedback to the people who make Prune.', 'Kirim masukan ke pembuat Prune.')" class="flex h-8 items-center gap-1.5 rounded-[9px] bg-accent/12 px-[11px] text-[13px] font-semibold text-accent hover:bg-accent/20" @click="isGivingFeedback = true">
         <MessageSquare :size="14" fill="currentColor" /><span :class="{ 'hidden wide:inline': update }">{{ tr('Feedback', 'Masukan') }}</span>
       </button>
       </div>
@@ -69,8 +72,10 @@ function open(section: Section) {
         <button type="button" :title="tr('Settings', 'Pengaturan')" :aria-label="tr('Settings', 'Pengaturan')" :aria-expanded="showsSettings" class="relative grid size-8 place-items-center rounded-lg hover:bg-rail" @click="showsSettings = !showsSettings"><Settings :size="18" :stroke-width="1.75" /></button>
         <template v-if="showsSettings">
           <div class="fixed inset-0" @click="showsSettings = false" />
-          <div class="absolute top-full right-0 mt-2 w-[280px] space-y-3.5 rounded-xl border border-line bg-white p-[18px] text-[13px] shadow-xl">
-            <UpdateRow /><LanguageSwitch />
+          <div class="absolute top-full right-0 mt-2 w-[280px] space-y-3.5 rounded-xl border border-line bg-surface p-[18px] text-[13px] shadow-xl">
+            <UpdateRow />
+            <button type="button" class="flex h-5 w-full items-center gap-2" @click="showsNews = true; showsSettings = false"><Sparkles :size="14" class="shrink-0" />{{ tr('What’s new', 'Yang baru') }}</button>
+            <ThemeSwitch /><LanguageSwitch />
           </div>
         </template>
       </div>
@@ -78,6 +83,7 @@ function open(section: Section) {
     <AskDialog v-if="updates.isAsking && update" :icon="ArrowDown" :title="tr(`Prune ${update.version} is out`, `Prune ${update.version} sudah ada`)" :action="tr('Update', 'Perbarui')" @cancel="updates.isAsking = false" @confirm="install">
       {{ tr(`You have ${updates.version}. Prune downloads the new version, closes and opens again. Your settings stay.`, `Kamu memakai ${updates.version}. Prune mengunduh versi baru, menutup, lalu terbuka lagi. Pengaturanmu tetap ada.`) }}
     </AskDialog>
+    <NewsDialog v-if="showsNews" @close="showsNews = false" />
     <FeedbackDialog v-if="isGivingFeedback" @close="isGivingFeedback = false" />
   </header>
 </template>
