@@ -1,11 +1,35 @@
+<p align="center">
+  <a href="https://getprune.web.id"><img src="public/img/prune-icon.svg" width="88" alt=""></a>
+</p>
+
 # The Prune website
 
-A static Nuxt site: the landing page, the guide and the blog, in English and
-Indonesian. It is generated once and served as plain files.
+[getprune.web.id](https://getprune.web.id) is the home of [Prune](../README.md), a free and
+open source Mac app that cleans up disk space, memory, unused apps and old git worktrees.
+This folder holds the landing page, the guide, the blog and the feedback page, all in
+English and Indonesian.
+
+It is a static site: Nuxt writes every page to a file once, and the host only serves
+those files. Without JavaScript everything can still be read.
+
+| Part | Where it is |
+| --- | --- |
+| Landing page | `app/pages/index.vue`, with one component per section in `app/components` |
+| Guide | `content/en/guide` and `content/id/guide` |
+| Blog | `content/en/blog` and `content/id/blog` |
+| Feedback page | `app/pages/feedback.vue` |
+| Interface texts | `i18n/locales` |
+| Colours and type | `app/assets/css/tailwind.css` |
+| Pictures | `public/img`, and `public/og` for sharing |
+
+Built with Nuxt 4, Vue 3, Tailwind CSS 4, shadcn-vue, Nuxt Content and Nuxt i18n.
 
 ## Run it
 
+You need Node 24 and pnpm.
+
 ```sh
+cd site
 pnpm install
 pnpm dev        # http://localhost:3000, /id for Indonesian
 ```
@@ -20,7 +44,8 @@ pnpm check      # checks the generated files
 
 `pnpm check` needs a build first. It reads the pages in `.output/public` and
 checks titles, headings, descriptions, canonicals, sharing tags, hreflang, every
-internal link, anchor and picture, the two language files and the robots file.
+internal link, anchor and picture, the robots file, and that both languages have the
+same texts, guide pages and posts.
 Run it again after a build for another folder:
 
 ```sh
@@ -94,19 +119,24 @@ Indonesian one:
 ---
 title: A talk about caches
 description: One sentence for search engines.
-date: 2026-01-31
+date: "2026-01-31"
 ---
 
 The text, in Markdown.
 ```
 
 `image` is optional and overrides the sharing picture. Posts are listed newest
-first. While a language has no post, its blog page says so, stays out of search
-engines and out of the menu; it joins both with the first post. The `sitemap`
-line in `nuxt.config.ts` keeps the empty list page out until then.
+first and join the sitemap by themselves. Write every post in both languages under
+the same file name, because each page names the other language as its twin.
 
 ## Texts
 
 Interface texts are in `i18n/locales/en.json` and `i18n/locales/id.json`, with the
 same keys in both. Words people know in English (git, branch, commit, push, pull
 request, worktree, cache, Trash) stay in English in the Indonesian text.
+
+## Help out
+
+Found a mistake in a text, or want to write a post? Open an issue or a pull request;
+[CONTRIBUTING.md](../CONTRIBUTING.md) says how. The code is under the same
+[MIT license](../LICENSE) as the app.

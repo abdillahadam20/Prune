@@ -25,6 +25,9 @@ useJsonLd(() => ({
   datePublished: post.value?.date,
   url: url.value,
   image: picture,
+  inLanguage: locale.value,
+  mainEntityOfPage: url.value,
+  author: { '@type': 'Organization', name: 'Prune', url: home },
   publisher: { '@type': 'Organization', name: 'Prune', url: home },
 }))
 </script>

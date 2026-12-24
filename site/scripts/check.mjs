@@ -192,7 +192,7 @@ function wantAnchor(page, href, target, fragment) {
   if (!new RegExp(`\\s(id|name)="${name}"`).test(html)) fail(page, `anchor is not there: ${href}`)
 }
 
-// The two languages carry the same texts and the same guide pages.
+// The two languages carry the same texts and the same pages.
 function keys(value, prefix = '') {
   if (value && typeof value === 'object' && !Array.isArray(value)) {
     return Object.entries(value).flatMap(([key, one]) => keys(one, prefix ? `${prefix}.${key}` : key))
@@ -205,11 +205,13 @@ const id = keys(JSON.parse(readFileSync(join(here, '../i18n/locales/id.json'), '
 for (const key of en) if (!id.includes(key)) fail('i18n/locales/id.json', `has no key ${key}`)
 for (const key of id) if (!en.includes(key)) fail('i18n/locales/en.json', `has no key ${key}`)
 
-const named = lang => readdirSync(join(content, lang, 'guide')).filter(one => one.endsWith('.md')).sort()
-const enPages = named('en')
-const idPages = named('id')
-for (const name of enPages) if (!idPages.includes(name)) fail('content/id/guide', `has no ${name}`)
-for (const name of idPages) if (!enPages.includes(name)) fail('content/en/guide', `has no ${name}`)
+const named = (lang, part) => readdirSync(join(content, lang, part)).filter(one => one.endsWith('.md')).sort()
+for (const part of ['guide', 'blog']) {
+  const enPages = named('en', part)
+  const idPages = named('id', part)
+  for (const name of enPages) if (!idPages.includes(name)) fail(`content/id/${part}`, `has no ${name}`)
+  for (const name of idPages) if (!enPages.includes(name)) fail(`content/en/${part}`, `has no ${name}`)
+}
 
 const robots = join(out, 'robots.txt')
 if (!existsSync(robots)) fail('robots.txt', 'is missing')
