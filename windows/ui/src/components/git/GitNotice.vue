@@ -6,7 +6,7 @@ import SignInGuide from './SignInGuide.vue'
 </script>
 
 <template>
-  <div v-if="git.notice" class="relative mt-3 flex max-h-[45vh] gap-3 overflow-y-auto rounded-[10px] bg-rail p-3.5 pr-10 text-[13px]" role="status">
+  <div v-if="git.notice" class="relative flex max-h-[45vh] gap-3 overflow-y-auto rounded-[10px] bg-rail p-3.5 pr-10 text-[13px]" role="status">
     <CircleCheck v-if="git.notice.kind === 'done'" :size="16" class="mt-0.5 shrink-0 text-green" />
     <TriangleAlert v-else :size="16" class="mt-0.5 shrink-0 text-amber" />
     <SignInGuide v-if="git.notice.kind === 'signIn'" :sign-in="git.notice.signIn" />

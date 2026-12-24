@@ -52,6 +52,18 @@ export function tiles(values: number[], width: number, height: number): Tile[] {
   return out
 }
 
+/** As many of the values, biggest first, as fit with a readable tile each. The others share the last one. */
+export function arrange(values: number[], width: number, height: number, limit: { most: number; width: number; height: number; slack?: number }) {
+  const total = values.reduce((sum, value) => sum + value, 0)
+  for (let count = Math.min(values.length, limit.most); ; count--) {
+    let rest = values.slice(count).reduce((sum, value) => sum + value, 0)
+    // A sliver says nothing; the folder's own page still lists everything.
+    if (rest < total * (limit.slack ?? 0)) rest = 0
+    const spots = tiles([...values.slice(0, count), ...(rest ? [rest] : [])], width, height)
+    if (count <= 1 || spots.every((spot) => spot.width >= limit.width && spot.height >= limit.height)) return { count, rest, spots }
+  }
+}
+
 /** The most stretched tile of a row: the lower, the more square every tile of it becomes. */
 function worst(row: number[], side: number): number {
   const sum = row.reduce((all, value) => all + value, 0)

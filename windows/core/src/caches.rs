@@ -71,6 +71,9 @@ pub fn find(id: &str) -> Option<&'static Cache> { ALL.iter().find(|cache| cache.
 const TEMP_AGE: Duration = Duration::from_secs(7 * 24 * 3600);
 
 impl Cache {
+    /// Belongs to a developer tool, not to an app or Windows.
+    pub fn is_tool(&self) -> bool { matches!(self.kind, Kind::Tool(..)) }
+
     /// Where it lives, to show on screen.
     pub fn place(&self, places: &Places) -> PathBuf {
         let (root, folder) = match &self.kind {

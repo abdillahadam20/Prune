@@ -4,10 +4,13 @@ import { disk, measure } from './disk'
 import { tr } from './language'
 import { displayName, removalBlocker } from './wording'
 
-export type Section = 'overview' | 'work' | 'git' | 'clean' | 'optimize' | 'uninstall' | 'disk'
+export type Section = 'overview' | 'clean' | 'optimize' | 'uninstall' | 'disk' | 'work' | 'git'
+/** What a scan is busy with, in order. */
+export const scanSteps = ['projects', 'sizes', 'apps', 'folders'] as const
+export type ScanStep = typeof scanSteps[number]
 
 /** One thing the plan can delete, close or uninstall. For an app, `bytes` is memory. */
-export interface PlanItem { id: string; name: string; bytes: number; path: string; work: WorkItem | null; isOpenTask?: boolean; app?: OpenApp; uninstall?: InstalledApp }
+export interface PlanItem { id: string; name: string; bytes: number; path: string; work: WorkItem | null; isOpenTask?: boolean; isTool?: boolean; app?: OpenApp; uninstall?: InstalledApp }
 export interface PlanResult { item: PlanItem; outcome: Outcome; isInBin: boolean }
 
 export const state = reactive({
@@ -18,6 +21,11 @@ export const state = reactive({
   work: null as Work | null,
   isScanning: false,
   scanFailed: false,
+  /** Null when no scan runs. */
+  scanStep: null as ScanStep | null,
+  /** The whole PC is being scanned, and Home shows it. */
+  isScanningSystem: false,
+  scannedAt: null as number | null,
   cleanable: null as Cleanable | null,
   /** What the user wants to keep. Everything else on the Clean screen is in the plan. */
   kept: new Set<string>(),
@@ -25,12 +33,14 @@ export const state = reactive({
   picked: new Set<string>(),
   /** Memory over the last five minutes, from when Prune was opened. */
   memoryHistory: [] as { at: number; used: number }[],
+  /** How busy the processor was over the same time, from 0 to 1. */
+  cpuHistory: [] as { at: number; share: number }[],
   /** Biggest first; null until the first reading. */
   apps: null as OpenApp[] | null,
   appsFailed: false,
   /** Runs of apps the user wants to close. Nothing is ticked for them. */
   ticked: new Set<string>(),
-  /** Null until the Uninstall screen was opened. */
+  /** Null until the first scan reached them. */
   installed: null as InstalledApp[] | null,
   isScanningInstalled: false,
   installedFailed: false,
@@ -126,25 +136,51 @@ export async function runConfirmed(items: PlanItem[], isPermanent: boolean) {
 }
 
 export async function rescan() {
-  if (state.isScanning || state.isRunningPlan) return
+  if (state.scanStep || state.isRunningPlan) return
   state.isScanning = true
   state.scanFailed = false
+  state.scanStep = 'projects'
   try {
     state.work = await scanWork()
+    state.scanStep = 'sizes'
     state.cleanable = await scanClean()
+    state.scannedAt = Date.now()
   } catch { state.scanFailed = true }
   state.isScanning = false
+  state.scanStep = 'apps'
+  await refreshInstalled()
+  state.scanStep = null
+}
+
+/** Everything again, the folders on the disk map included. Only reads. */
+export async function scanSystem() {
+  if (state.scanStep || state.isScanningSystem || state.isRunningPlan) return
+  state.isScanningSystem = true
+  await rescan()
+  state.scanStep = 'folders'
+  await measure()
+  state.scanStep = null
+  // Long enough to read the results before the score comes back.
+  await new Promise((done) => setTimeout(done, 2000))
+  state.isScanningSystem = false
+}
+
+/** Opens a screen and reads what it needs. */
+export function go(section: Section) {
+  if (section === 'optimize' || section === 'overview') void refreshApps()
+  if (section === 'uninstall' && !state.installed) void refreshInstalled()
+  state.section = section
 }
 
 export function start() {
   localStorage.setItem('hasStarted', 'yes')
   state.hasStarted = true
-  void rescan()
+  void scanSystem()
 }
 
 /** Only while someone looks at the list, or ticked something on it. */
 export async function watchApps() {
-  if (state.hasStarted && !state.isRunningPlan && (state.section === 'optimize' || state.ticked.size)) await refreshApps()
+  if (state.hasStarted && !state.isRunningPlan && (state.section === 'optimize' || state.section === 'overview' || state.ticked.size)) await refreshApps()
   setTimeout(watchApps, 3000)
 }
 
@@ -159,10 +195,16 @@ export async function refreshApps() {
 export const HISTORY = 5 * 60_000
 
 export async function watchUsage() {
+  const before = state.reading?.cpu
   state.reading = await readUsage().catch(() => null)
   if (state.reading) {
     const at = Date.now()
     state.memoryHistory = [...state.memoryHistory.filter((sample) => at - sample.at <= HISTORY), { at, used: state.reading.usage.memoryUsed }]
+    const cpu = state.reading.cpu
+    if (before && cpu && cpu.total > before.total) {
+      const share = Math.min(Math.max((cpu.busy - before.busy) / (cpu.total - before.total), 0), 1)
+      state.cpuHistory = [...state.cpuHistory.filter((sample) => at - sample.at <= HISTORY), { at, share }]
+    }
   }
   setTimeout(watchUsage, 2000)
 }

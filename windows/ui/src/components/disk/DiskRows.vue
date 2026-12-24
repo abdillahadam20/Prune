@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { ChevronRight, EyeOff, Folder } from 'lucide-vue-next'
+import { ChevronRight, EyeOff } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import type { DiskFolder } from '../../api'
-import { folderBytes, kinds, name } from '../../disk'
+import { color } from '../../colors'
+import { folderBytes, groupOf, groups, name } from '../../disk'
 import { counted, gigabytes, tr } from '../../language'
 
 const props = defineProps<{ folders: DiskFolder[] }>()
@@ -21,18 +22,17 @@ const biggest = computed(() => Math.max(...props.folders.map(folderBytes), 1))
     </h2>
     <button v-for="folder in showsAll ? folders : folders.slice(0, shown)" :key="folder.path" :title="folder.path"
       class="flex w-full items-center gap-3.5 border-b border-line py-2.5 text-left hover:bg-rail" @click="emit('open', folder.path)">
-      <span class="grid size-8 shrink-0 place-items-center rounded-lg" :class="kinds[folder.kind].tint">
-        <Folder :size="15" :stroke-width="2.25" />
+      <span class="grid size-8 shrink-0 place-items-center rounded-lg" :style="{ color: color(groups[groupOf(folder)].tint), background: color(groups[groupOf(folder)].tint, 0.12) }">
+        <component :is="groups[groupOf(folder)].icon" :size="16" :stroke-width="2.25" />
       </span>
       <span class="min-w-0 flex-1">
         <span class="block truncate text-[15px] font-medium">{{ name(folder.path) }}</span>
         <span class="block truncate text-[12.5px] text-dim">{{ folder.path }}</span>
       </span>
-      <span class="hidden w-[150px] shrink-0 text-[13px] text-dim min-[1100px]:block">{{ kinds[folder.kind].title() }}</span>
+      <span class="hidden w-[150px] shrink-0 text-[13px] text-dim min-[1100px]:block">{{ groups[groupOf(folder)].title() }}</span>
       <span class="hidden w-[90px] shrink-0 min-[900px]:block" aria-hidden="true">
         <span class="block h-1.5 overflow-hidden rounded-full bg-track">
-          <span class="block h-full rounded-full" :class="kinds[folder.kind].dot"
-            :style="{ width: `${Math.max((folderBytes(folder) / biggest) * 100, 2)}%` }" />
+          <span class="block h-full rounded-full" :style="{ background: color(groups[groupOf(folder)].tint), width: `${Math.max((folderBytes(folder) / biggest) * 100, 2)}%` }" />
         </span>
       </span>
       <span v-if="folder.isReadable" class="w-[72px] shrink-0 text-right text-[15px] font-medium tabular-nums">{{ gigabytes(folderBytes(folder)) }}</span>

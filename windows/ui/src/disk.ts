@@ -1,5 +1,7 @@
-import { computed, reactive } from 'vue'
-import { diskContents, diskMap, type DiskContents, type DiskFolder, type DiskKind } from './api'
+import { AppWindow, Folder, LayoutGrid, Settings, Wrench } from 'lucide-vue-next'
+import { computed, reactive, type Component } from 'vue'
+import { diskContents, diskMap, type DiskContents, type DiskFolder } from './api'
+import type { Tint } from './colors'
 import { tr } from './language'
 
 /** Windows does not care about case or slashes when it compares folders. */
@@ -30,6 +32,34 @@ export const currentParts = computed(() => (disk.trail.length === 1 ? current.va
 export const folderBytes = (folder: DiskFolder) => folder.parts.reduce((sum, part) => sum + part.bytes, 0)
 export const total = (folders: DiskFolder[]) => folders.reduce((sum, folder) => sum + folderBytes(folder), 0)
 
+/** What a folder is for. It gives the folder its colour, here and on Home. */
+export type DiskGroup = 'files' | 'apps' | 'appData' | 'tools' | 'windows'
+export const groups: Record<DiskGroup, { title: () => string; tint: Tint; icon: Component }> = {
+  files: { title: () => tr('Your files', 'File kamu'), tint: 'blue', icon: Folder },
+  apps: { title: () => tr('Apps', 'Aplikasi'), tint: 'violet', icon: AppWindow },
+  appData: { title: () => tr('App data', 'Data app'), tint: 'amber', icon: Settings },
+  tools: { title: () => tr('Developer tools', 'Alat developer'), tint: 'green', icon: Wrench },
+  windows: { title: () => 'Windows', tint: 'dim', icon: LayoutGrid },
+}
+export function groupOf({ path, kind }: DiskFolder): DiskGroup {
+  if (kind === 'tool') return 'tools'
+  const place = key(path)
+  return place.includes('/appdata') ? 'appData' : /\/program(data| files)/.test(place) ? 'apps' : /^[a-z]:\/windows/.test(place) ? 'windows' : 'files'
+}
+
+type DiskShares = Partial<Record<DiskGroup, number>>
+/** How much each group takes. Kept from the last measurement, so Home does not start with one grey block. No names, only sizes. */
+export const shares = computed<DiskShares | null>(() => {
+  if (!disk.folders) return savedShares
+  const found: DiskShares = {}
+  for (const folder of disk.folders) found[groupOf(folder)] = (found[groupOf(folder)] ?? 0) + folderBytes(folder)
+  return found
+})
+const savedShares = readShares()
+function readShares(): DiskShares | null {
+  try { return JSON.parse(localStorage.getItem('diskShares') ?? 'null') } catch { return null }
+}
+
 async function load(path: string) {
   const mine = ++loads
   disk.contents = null
@@ -54,6 +84,7 @@ export async function measure() {
     const found = await diskMap()
     if (mine !== maps) return
     disk.folders = found
+    localStorage.setItem('diskShares', JSON.stringify(shares.value))
     // The page that was open may not be on the map any more.
     if (!disk.trail.length) return
     const first = found.find((folder) => key(folder.path) === key(disk.trail[0] ?? ''))
@@ -100,34 +131,17 @@ export function close() {
   loads++
 }
 
-export const kinds: Record<DiskKind, { title: () => string; tint: string; dot: string; advice: () => string }> = {
-  tool: {
-    title: () => tr('Clean in its tool', 'Atur dari alatnya'),
-    tint: 'text-amber bg-amber/12',
-    dot: 'bg-amber',
-    advice: () => tr('Remove old versions, emulators or extensions from within the tool. Deleting the folder by hand can break it, so Prune does not offer that.',
-      'Hapus versi, emulator, atau ekstensi lama dari dalam alatnya. Menghapus foldernya langsung bisa merusak alat itu, jadi Prune tidak menawarkannya.'),
-  },
-  data: {
-    title: () => tr('View only', 'Hanya dilihat'),
-    tint: 'text-blue bg-blue/12',
-    dot: 'bg-blue',
-    advice: () => tr('Your own files are in here, or files that Windows and your programs need. Prune only shows it, so you decide yourself what may go.',
-      'Isinya file milikmu, atau file yang dibutuhkan Windows dan program kamu. Prune hanya menampilkannya, jadi kamu sendiri yang menentukan apa yang boleh dihapus.'),
-  },
-}
-
-/** The kinds that have something on this PC, biggest first. */
-export const legend = computed(() => (Object.keys(kinds) as DiskKind[])
-  .map((kind) => ({
-    kind,
-    ...kinds[kind],
-    bytes: (disk.folders ?? []).filter((folder) => folder.kind === kind).reduce((sum, folder) => sum + folderBytes(folder), 0),
-  }))
-  .filter((group) => group.bytes > 0)
-  .sort((a, b) => b.bytes - a.bytes))
+export const advice = (folder: DiskFolder) => folder.kind === 'tool'
+  ? tr('Remove old versions, emulators or extensions from within the tool. Deleting the folder by hand can break it, so Prune does not offer that.',
+      'Hapus versi, emulator, atau ekstensi lama dari dalam alatnya. Menghapus foldernya langsung bisa merusak alat itu, jadi Prune tidak menawarkannya.')
+  : tr('Your own files are in here, or files that Windows and your programs need. Prune only shows it, so you decide yourself what may go.',
+      'Isinya file milikmu, atau file yang dibutuhkan Windows dan program kamu. Prune hanya menampilkannya, jadi kamu sendiri yang menentukan apa yang boleh dihapus.')
 
 /** The last part of a path, for a row that shows the whole path below it. */
-export const name = (path: string) => path.split(/[\\/]/).filter(Boolean).at(-1) ?? path
+export function name(path: string) {
+  const parts = path.split(/[\\/]/).filter(Boolean)
+  // "Local" and "Roaming" say nothing on their own.
+  return parts.at(-2)?.toLowerCase() === 'appdata' ? parts.slice(-2).join('\\') : parts.at(-1) ?? path
+}
 
 export const join = (folder: string, child: string) => `${folder.replace(/[\\/]+$/, '')}\\${child}`

@@ -1,25 +1,19 @@
 import { computed, reactive } from 'vue'
 import {
-  gitBranches, gitCommit, gitCommitFiles, gitCreateBranch, gitHistory, gitPush, gitSwitch, gitUpdate, gitWorkingCopy,
-  type CommitDetails, type GitBranch, type GitCommit, type GitCopy, type GitFile, type GitOutcome, type GraphRow, type SignIn,
+  gitBranches, gitCommit, gitCommitFiles, gitCreateBranch, gitPush, gitSwitch, gitUpdate, gitWorkingCopy,
+  type CommitDetails, type GitBranch, type GitCopy, type GitFile, type GitOutcome, type SignIn,
 } from './api'
 import { ago, counted, sameFolder, tr } from './language'
 import { rescan, state } from './state'
 import { folderName } from './wording'
 
-/** One page of the history, as the Mac loads it at once. */
-export const PAGE = 300
 /** The Mac draws this many diff lines and says how many it left out. */
 export const MOST_LINES = 400
-/** Projects with more parallel branches than this are cut off at the right. */
-export const MOST_LANES = 8
-
-const noLanes: GraphRow = { lane: 0, incoming: [], passing: [], outgoing: [] }
-
 export type GitTask = 'commit' | 'push' | 'update' | 'branch'
 export type Notice = { kind: 'done'; text: string } | { kind: 'signIn'; signIn: SignIn } | { kind: 'problem'; text: string; details?: string }
 
-export interface HistoryRow { commit: GitCommit; graph: GraphRow }
+/** Which commits the history shows. */
+export type Scope = 'current' | 'all' | { branch: string }
 
 export const git = reactive({
   /** The project on screen. Everything else here belongs to it. */
@@ -31,11 +25,7 @@ export const git = reactive({
   isUnreadable: false,
   isLoadingCopy: false,
   file: null as string | null,
-  rows: [] as HistoryRow[],
-  hasMore: false,
-  limit: PAGE,
-  isLoadingHistory: false,
-  historyFailed: false,
+  scope: 'current' as Scope,
   commit: null as string | null,
   details: null as CommitDetails | null,
   isLoadingDetails: false,
@@ -48,13 +38,16 @@ export const git = reactive({
   flipped: new Set<string>(),
   /** Half-written messages, by folder, so they survive a look at another one. */
   drafts: {} as Record<string, { summary: string; body: string }>,
+  /** Asked before every push, from the card and from the history. */
+  isAskingPush: false,
+  /** Goes up when the history has to be read again. */
+  changes: 0,
   /** Goes up when an open file has to be drawn again. */
   looks: 0,
 })
 
 /** A slow answer must not land on a project the user has left. */
 let copyAsk = 0
-let historyAsk = 0
 let detailsAsk = 0
 
 export async function readCopy() {
@@ -71,7 +64,7 @@ export async function readCopy() {
     git.branches = branches
     git.isUnreadable = false
     if (!copy.files.some((file) => file.path === git.file)) git.file = copy.files[0]?.path ?? null
-    if (old && (old.head !== copy.head || old.ahead !== copy.ahead || old.behind !== copy.behind)) void readHistory()
+    if (old && (old.head !== copy.head || old.ahead !== copy.ahead || old.behind !== copy.behind)) git.changes++
   } catch {
     if (isOld()) return
     git.copy = null
@@ -80,29 +73,6 @@ export async function readCopy() {
     git.file = null
   } finally {
     if (ask === copyAsk) git.isLoadingCopy = false
-  }
-}
-
-export async function readHistory(more = false) {
-  const repo = git.repo
-  if (!repo) return
-  if (more) git.limit += PAGE
-  const ask = ++historyAsk
-  git.isLoadingHistory = true
-  git.historyFailed = false
-  try {
-    const answer = await gitHistory(repo, git.limit)
-    if (ask !== historyAsk || repo !== git.repo) return
-    git.rows = answer.commits.map((commit, index) => ({ commit, graph: answer.rows[index] ?? noLanes }))
-    git.hasMore = answer.hasMore
-    if (!git.commit) selectCommit(answer.commits[0]?.hash ?? null)
-  } catch {
-    if (ask !== historyAsk || repo !== git.repo) return
-    git.rows = []
-    git.hasMore = false
-    git.historyFailed = true
-  } finally {
-    if (ask === historyAsk) git.isLoadingHistory = false
   }
 }
 
@@ -138,8 +108,11 @@ export function selectFile(path: string | null) {
   git.file = path
 }
 
-export function openTab(tab: 'changes' | 'history') {
-  git.tab = tab
+/** The newest commit is picked again, unless one is named. */
+export function showHistory(scope: Scope, commit: string | null = null) {
+  git.scope = scope
+  git.tab = 'history'
+  selectCommit(commit)
 }
 
 /** Away from every project: the lists have nothing to show. */
@@ -151,8 +124,7 @@ export function closeGit() {
   git.flipped.clear()
   git.copy = null
   git.file = null
-  git.rows = []
-  git.hasMore = false
+  git.scope = 'current'
   git.commit = null
   git.details = null
 }
@@ -161,14 +133,10 @@ export function closeGit() {
 export function openGit(repo: string, folder = repo) {
   if (repo !== git.repo) {
     git.repo = repo
-    git.rows = []
-    git.hasMore = false
-    git.limit = PAGE
-    git.commit = null
-    git.details = null
-    git.historyFailed = false
     git.detailsFailed = false
   }
+  git.scope = 'current'
+  selectCommit(null)
   if (folder !== git.folder) {
     git.folder = folder
     git.copy = null
@@ -179,7 +147,6 @@ export function openGit(repo: string, folder = repo) {
     git.flipped.clear()
   }
   void readCopy()
-  void readHistory()
 }
 
 /** Files that may hold passwords start unticked. */
@@ -207,7 +174,7 @@ function noticeFor(outcome: GitOutcome, done: string): Notice {
     case 'done': return { kind: 'done', text: done }
     case 'notSignedIn': return { kind: 'signIn', signIn: outcome.signIn }
     case 'changedMeanwhile': return { kind: 'problem', text: tr('The project changed in the meantime, so nothing was done. Look again and retry.', 'Proyeknya berubah di tengah jalan, jadi tidak ada yang dilakukan. Cek lagi lalu ulangi.') }
-    case 'serverIsAhead': return { kind: 'problem', text: tr('Someone pushed to this branch before you. Get updates first, then push again.', 'Ada yang push ke branch ini lebih dulu. Ambil pembaruan dulu, lalu push lagi.') }
+    case 'serverIsAhead': return { kind: 'problem', text: tr('Someone pushed to this branch before you. Pull first, then push again.', 'Ada yang push ke branch ini lebih dulu. Pull dulu, lalu push lagi.') }
     case 'diverged': return { kind: 'problem', text: tr('You and the server both have new commits. Join them in your git app, then come back.', 'Kamu dan server sama-sama punya commit baru. Gabungkan dulu di aplikasi git kamu, lalu kembali ke sini.') }
     case 'wouldLoseCommits': return { kind: 'problem', text: tr('This folder has commits that are on no branch. Create a branch first to keep them.', 'Folder ini punya commit yang belum ada di branch mana pun. Buat branch dulu supaya tidak hilang.') }
     case 'offline': return { kind: 'problem', text: tr('No connection to the server. Check your internet, then try again.', 'Tidak ada koneksi ke server. Cek internet kamu, lalu coba lagi.') }
@@ -227,7 +194,7 @@ async function run(task: GitTask, done: () => string, action: (folder: string, c
   const outcome = await action(folder, copy).catch((error): GitOutcome => ({ kind: 'failed', words: String(error) }))
   git.running = null
   await readCopy()
-  void readHistory()
+  git.changes++
   git.looks++
   // The answer belongs to the folder it was asked for.
   if (folder === git.folder) git.notice = noticeFor(outcome, done())
@@ -274,7 +241,7 @@ export function createBranch(text: string) {
 export const branchName = (text: string) => text.trim().toLowerCase().replace(/\s+/g, '-').replace(/[^\p{L}\p{N}\-_./]/gu, '')
   .replace(/-+/g, '-').replace(/\/+/g, '/').replace(/\.+/g, '.').replace(/^[-./]+|[-./]+$/g, '')
 
-/** Projects, the one with the newest commit first, as the sidebar and the picker list them. */
+/** Projects, the one with the newest commit first, as Home and the picker list them. */
 export const gitRepos = computed(() => {
   const work = state.work
   if (!work) return []

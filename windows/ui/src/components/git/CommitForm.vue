@@ -21,7 +21,7 @@ const field = 'w-full rounded-lg border border-line bg-white px-[11px] py-2 text
 </script>
 
 <template>
-  <form class="shrink-0 space-y-2.5 border-t border-line px-8 py-4 min-[1320px]:px-14" @submit.prevent="isReady && commitTicked()" @keydown.ctrl.enter="isReady && commitTicked()">
+  <form class="shrink-0 space-y-2.5 border-t border-line px-8 py-4 wide:px-12" @submit.prevent="isReady && commitTicked()" @keydown.ctrl.enter="isReady && commitTicked()">
     <p v-if="obstacle" class="text-[13px] text-amber">{{ obstacle }}</p>
     <template v-else>
       <p v-if="program" class="text-[12.5px] text-amber">{{ tr(`${program} is working in this folder, so files may still change.`, `${program} sedang bekerja di folder ini, jadi filenya mungkin masih berubah.`) }}</p>

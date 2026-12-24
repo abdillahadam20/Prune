@@ -1,72 +1,57 @@
 <script setup lang="ts">
-import { Folder } from 'lucide-vue-next'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import type { DiskFolder, DiskKind } from '../../api'
-import { folderBytes, kinds, name } from '../../disk'
+import { computed, useTemplateRef } from 'vue'
+import type { DiskFolder } from '../../api'
+import { color } from '../../colors'
+import { folderBytes, groupOf, groups, name } from '../../disk'
 import { gigabytes, tr } from '../../language'
-import { tiles } from './tiles'
+import { useSize } from '../../size'
+import BlockLabel from '../BlockLabel.vue'
+import FolderTile from './FolderTile.vue'
+import { arrange } from './tiles'
 
-const props = defineProps<{ folders: DiskFolder[] }>()
-const emit = defineEmits<{ open: [path: string] }>()
+/** The map itself. Small folders share one last tile, so every tile can be read and clicked. */
+const props = defineProps<{ folders: DiskFolder[]; selected: string | null }>()
+defineEmits<{ pick: [path: string] }>()
 
-/** As many as can be read and clicked at this size; the rest share the last tile. */
-const most = 12
-const gap = 3
+const box = useTemplateRef<HTMLElement>('box')
+const room = useSize(box)
+const GAP = 3
 
-const box = ref<HTMLElement | null>(null)
-const width = ref(0)
-const height = ref(300)
-let observer: ResizeObserver | null = null
-
-onMounted(() => {
-  if (!box.value) return
-  observer = new ResizeObserver(([entry]) => {
-    if (!entry) return
-    width.value = entry.contentRect.width
-    height.value = entry.contentRect.height
-  })
-  observer.observe(box.value)
+const map = computed(() => {
+  const folders = props.folders.filter((folder) => folderBytes(folder) > 0)
+  const { count, rest, spots } = arrange(folders.map(folderBytes), room.width + GAP, room.height + GAP, { most: 14, width: 62, height: 32 })
+  const place = (index: number) => {
+    const spot = spots[index]
+    return spot && { x: spot.x, y: spot.y, width: Math.max(spot.width - GAP, 1), height: Math.max(spot.height - GAP, 1) }
+  }
+  const last = rest ? place(count) : undefined
+  // The names of the small ones, as many as fit.
+  const lines = last ? Math.max(Math.floor((last.height - 44) / 22), 1) : 0
+  const small = folders.slice(count)
+  const shown = small.length > lines ? Math.max(lines - 1, 1) : small.length
+  return {
+    tiles: folders.slice(0, count).flatMap((folder, index) => { const spot = place(index); return spot ? [{ folder, spot }] : [] }),
+    others: last && { spot: last, bytes: rest, folders: small.slice(0, shown), more: small.length - shown, isSmall: last.width < 120 || last.height < 90 },
+  }
 })
-onBeforeUnmount(() => observer?.disconnect())
-
-const pieces = computed(() => {
-  const shown = props.folders.slice(0, most).map((folder) => ({
-    path: folder.path, name: name(folder.path), bytes: folderBytes(folder), kind: folder.kind as DiskKind | null,
-  }))
-  const rest = props.folders.slice(most)
-  if (!rest.length) return shown
-  return [...shown, { path: '', name: tr('Others', 'Lainnya'), bytes: rest.reduce((sum, folder) => sum + folderBytes(folder), 0), kind: null }]
-})
-
-const laid = computed(() => {
-  const spots = tiles(pieces.value.map((piece) => piece.bytes), width.value + gap, height.value + gap)
-  return pieces.value.map((piece, index) => ({ piece, spot: spots[index], style: spotStyle(spots[index]) }))
-})
-
-function spotStyle(spot: { x: number; y: number; width: number; height: number } | undefined) {
-  if (!spot) return { display: 'none' }
-  return { left: `${spot.x}px`, top: `${spot.y}px`, width: `${Math.max(spot.width - gap, 2)}px`, height: `${Math.max(spot.height - gap, 2)}px` }
-}
-
-const tall = (spot: { height: number } | undefined) => (spot?.height ?? 0) > 46
+const at = (spot: { x: number; y: number; width: number; height: number }) => ({ left: `${spot.x}px`, top: `${spot.y}px`, width: `${spot.width}px`, height: `${spot.height}px` })
 </script>
 
 <template>
-  <div ref="box" class="relative h-[300px] w-full">
-    <template v-for="entry in laid" :key="entry.piece.path || 'others'">
-      <button v-if="entry.piece.path && entry.spot" class="absolute overflow-hidden rounded-md p-2 text-left hover:brightness-95"
-        :class="entry.piece.kind ? kinds[entry.piece.kind].tint : 'bg-selected'" :style="entry.style"
-        :title="`${entry.piece.path}, ${gigabytes(entry.piece.bytes)}`" @click="emit('open', entry.piece.path)">
-        <span class="block truncate text-[13px] font-bold">{{ entry.piece.name }}</span>
-        <span v-if="tall(entry.spot)" class="block truncate text-[12px] text-ink/75">{{ gigabytes(entry.piece.bytes) }}</span>
+  <div ref="box" class="relative">
+    <template v-if="room.width">
+      <button v-for="{ folder, spot } in map.tiles" :key="folder.path" type="button" class="absolute rounded-[11px] text-left" :style="at(spot)" :aria-pressed="selected === folder.path"
+        :aria-label="`${name(folder.path)}, ${gigabytes(folderBytes(folder))}`" :title="`${folder.path}, ${gigabytes(folderBytes(folder))}`" @click="$emit('pick', folder.path)">
+        <FolderTile :folder="folder" :width="spot.width" :height="spot.height" :is-selected="selected === folder.path" />
       </button>
-      <div v-else-if="entry.spot" class="absolute overflow-hidden rounded-md bg-selected p-2" :style="entry.style">
-        <span class="block truncate text-[13px] font-bold">{{ entry.piece.name }}</span>
-        <span v-if="tall(entry.spot)" class="block truncate text-[12px] text-ink/75">{{ gigabytes(entry.piece.bytes) }}</span>
+      <div v-if="map.others" class="absolute overflow-hidden rounded-[11px] bg-selected text-xs" :style="at(map.others.spot)">
+        <BlockLabel v-if="map.others.isSmall" :name="tr('Others', 'Lainnya')" :bytes="map.others.bytes" :icon="groups.files.icon" :width="map.others.spot.width" :height="map.others.spot.height" />
+        <template v-else>
+          <p class="flex h-9 items-center justify-between gap-2 px-3 text-sm font-semibold">{{ tr('Others', 'Lainnya') }}<span class="text-[12.5px] font-normal text-dim">{{ gigabytes(map.others.bytes) }}</span></p>
+          <p v-for="folder in map.others.folders" :key="folder.path" class="flex h-[22px] items-center gap-[7px] pr-2 pl-3"><i class="size-2 shrink-0 rounded-sm" :style="{ background: color(groups[groupOf(folder)].tint) }" /><span class="min-w-0 flex-1 truncate">{{ name(folder.path) }}</span><span v-if="map.others.spot.width >= 170" class="text-dim">{{ gigabytes(folderBytes(folder)) }}</span></p>
+          <p v-if="map.others.more" class="flex h-[22px] items-center pl-3 text-dim">+{{ map.others.more }} {{ tr('more', 'lainnya') }}</p>
+        </template>
       </div>
     </template>
-    <span v-if="!laid.some((entry) => entry.spot)" class="absolute inset-0 grid place-items-center text-faint">
-      <Folder :size="28" :stroke-width="1.5" />
-    </span>
   </div>
 </template>

@@ -15,9 +15,9 @@ const points = computed(() => [
 
 <template>
   <div class="flex h-full">
-    <section class="flex w-[480px] shrink-0 flex-col justify-center border-r border-line bg-rail pr-10 pl-14 min-[1320px]:w-[620px] min-[1320px]:pl-24">
+    <section class="flex w-[480px] shrink-0 flex-col justify-center border-r border-line bg-rail pr-10 pl-14 wide:w-[620px] wide:pl-24">
       <PruneMark class="h-[70px] self-start" />
-      <h1 class="mt-8 text-[32px] leading-tight font-bold tracking-tight min-[1320px]:text-[40px]">{{ tr('See what fills your PC, then clean it up', 'Lihat apa yang memenuhi PC kamu, lalu rapikan') }}</h1>
+      <h1 class="mt-8 text-[32px] leading-tight font-bold tracking-tight wide:text-[40px]">{{ tr('See what fills your PC, then clean it up', 'Lihat apa yang memenuhi PC kamu, lalu rapikan') }}</h1>
       <ul class="mt-10 space-y-6">
         <li v-for="point in points" :key="point.title" class="flex gap-3.5">
           <span class="grid size-9 shrink-0 place-items-center rounded-[10px] bg-green/12 text-green"><component :is="point.icon" :size="17" /></span>
@@ -26,7 +26,7 @@ const points = computed(() => [
       </ul>
       <LanguageSwitch class="mt-12 w-52" />
     </section>
-    <section class="flex flex-1 flex-col justify-center px-12 min-[1320px]:px-20">
+    <section class="flex flex-1 flex-col justify-center px-12 wide:px-20">
       <div class="max-w-[520px]">
         <h2 class="mb-5 text-xl font-bold">{{ tr('May Prune look for your work?', 'Boleh Prune mencari pekerjaanmu?') }}</h2>
         <button class="flex w-full gap-4 rounded-xl bg-brand p-5 text-left text-white" @click="start">

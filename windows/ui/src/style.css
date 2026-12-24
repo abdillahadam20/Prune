@@ -1,7 +1,9 @@
 @import "tailwindcss";
 
 /* The colours of the Mac app, from Theme.swift. */
-@theme {
+@theme static {
+  /* The design is drawn at 1440; below 1320 it gets tighter. In rem, as Tailwind sorts breakpoints by one unit. */
+  --breakpoint-wide: 82.5rem;
   --color-ink: #2e3036;
   --color-dim: #6f7177;
   --color-faint: #a3a49f;
@@ -10,6 +12,8 @@
   --color-paper: #fafaf8;
   --color-selected: #e6e5e0;
   --color-track: #e0e0db;
+  --color-logo: #17181c;
+  --color-notch: #b4b6bb;
   --color-brand: #267a4c;
   --color-green: #2e8b57;
   --color-amber: #b9770e;
@@ -24,3 +28,6 @@ body { color: var(--color-ink); background: white; overflow: hidden; cursor: def
 button { cursor: pointer; }
 button:active { opacity: 0.6; }
 :focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+
+/* A light that glides over the green, so a slow step does not look stuck. */
+@keyframes shine { from { left: -70px; } to { left: 100%; } }

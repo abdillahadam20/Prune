@@ -1,6 +1,18 @@
-import { Check, GitBranch, Lock } from 'lucide-vue-next'
+import { Check, GitBranch, GitGraph, Grid2x2, House, Lock, MemoryStick, PackageX, Trash2 } from 'lucide-vue-next'
+import type { Component } from 'vue'
 import type { Category, Outcome, Reason, WorkItem } from './api'
 import { ago, counted, tr } from './language'
+import type { Section } from './state'
+
+export const sections: Record<Section, { title: () => string; icon: Component }> = {
+  overview: { title: () => tr('Home', 'Beranda'), icon: House },
+  clean: { title: () => tr('Clean', 'Bersihkan'), icon: Trash2 },
+  optimize: { title: () => tr('Optimize', 'Optimalkan'), icon: MemoryStick },
+  uninstall: { title: () => 'Uninstall', icon: PackageX },
+  disk: { title: () => tr('Disk map', 'Jelajah disk'), icon: Grid2x2 },
+  work: { title: () => tr('Work', 'Pekerjaan'), icon: GitBranch },
+  git: { title: () => 'Git', icon: GitGraph },
+}
 
 export const folderName = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() ?? path
 

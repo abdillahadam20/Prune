@@ -1,9 +1,10 @@
 //! Reads for the Git screen: a project's history, one commit, its diffs, the folder right now and
 //! the branches. Only the last scan decides what may be read, and nothing here writes.
 
-use prune_core::history::{self, commit_graph, Commit, CommitDetails, DiffLine};
+use prune_core::history::{self, commit_graph, BranchCommits, BranchLine, Commit, CommitDetails, DiffLine};
 use prune_core::{branches, paths, working_copy};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use tauri::async_runtime::spawn_blocking;
 use tauri::State;
@@ -20,7 +21,47 @@ const MOST: usize = 3_000;
 pub struct History {
     commits: Vec<Commit>,
     rows: Vec<commit_graph::Row>,
+    /// The commit of the main branch this one started from.
+    start: Option<Start>,
+    /// Those that are only on this PC.
+    unpushed: Vec<String>,
     has_more: bool,
+}
+
+#[derive(Serialize)]
+pub struct Start { commit: Commit, graph: commit_graph::Row }
+
+/// One branch as `git_lines` told it.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Line { tip: String, is_own: bool }
+
+impl History {
+    fn of(read: BranchCommits, limit: usize, unpushed: HashSet<String>, is_one_branch: bool) -> History {
+        let BranchCommits { own: mut commits, start } = read;
+        let has_more = commits.len() > limit;
+        commits.truncate(limit);
+        let start = if has_more { None } else { start };
+        let known: HashSet<&str> = commits.iter().map(|commit| commit.hash.as_str()).collect();
+        let mut links: Vec<(String, Vec<String>)> = commits.iter().map(|commit| {
+            let parents = match &start {
+                _ if !is_one_branch => commit.parents.clone(),
+                // Without a start this is the main line, where every commit follows from the one below it.
+                None => commit.parents.iter().take(1).cloned().collect(),
+                Some(start) => {
+                    let inside: Vec<String> = commit.parents.iter().filter(|parent| known.contains(parent.as_str())).cloned().collect();
+                    // Lines into main all end at the one commit of it that is shown.
+                    if inside.is_empty() { vec![start.hash.clone()] } else { inside }
+                }
+            };
+            (commit.hash.clone(), parents)
+        }).collect();
+        links.extend(start.iter().map(|start| (start.hash.clone(), vec![])));
+        let mut rows = commit_graph::rows(&links);
+        let start = start.and_then(|commit| rows.pop().map(|graph| Start { commit, graph }));
+        let unpushed = commits.iter().filter(|commit| unpushed.contains(&commit.hash)).map(|commit| commit.hash.clone()).collect();
+        History { commits, rows, start, unpushed, has_more }
+    }
 }
 
 /// The folder as the screen shows it: each file carries the core's own answer on whether it may hold
@@ -90,16 +131,30 @@ pub async fn background<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'st
 
 fn no_git() -> String { "git cannot read this project".into() }
 
+/// The project's branches, each held against the main one.
 #[tauri::command]
-pub async fn git_history(scanned: State<'_, Scanned>, repo: PathBuf, limit: Option<usize>) -> Result<History, String> {
+pub async fn git_lines(scanned: State<'_, Scanned>, repo: PathBuf) -> Result<Vec<BranchLine>, String> {
     let repo = accepted(&scanned, &repo)?;
+    background(move || history::lines(&repo)).await?
+        .ok_or_else(no_git)
+}
+
+/// One branch, or everything without one.
+#[tauri::command]
+pub async fn git_history(scanned: State<'_, Scanned>, repo: PathBuf, line: Option<Line>, limit: Option<usize>) -> Result<History, String> {
+    let repo = accepted(&scanned, &repo)?;
+    if line.as_ref().is_some_and(|line| !is_hash(&line.tip)) {
+        return Err("that is not a commit number".into());
+    }
     let limit = limit.unwrap_or(PAGE).clamp(1, MOST);
-    let mut commits = background(move || history::commits(&repo, limit + 1)).await?
-        .ok_or_else(no_git)?;
-    let has_more = commits.len() > limit;
-    commits.truncate(limit);
-    let rows = commit_graph::rows(&commits.iter().map(|commit| (commit.hash.clone(), commit.parents.clone())).collect::<Vec<_>>());
-    Ok(History { commits, rows, has_more })
+    background(move || {
+        let read = match &line {
+            Some(line) => history::branch_commits(&line.tip, line.is_own, &repo, limit + 1),
+            None => history::commits(&repo, limit + 1).map(|own| BranchCommits { own, start: None }),
+        };
+        read.map(|read| History::of(read, limit, history::unpushed(&repo), line.is_some()))
+    }).await?
+        .ok_or_else(no_git)
 }
 
 #[tauri::command]
@@ -110,6 +165,19 @@ pub async fn git_commit(scanned: State<'_, Scanned>, repo: PathBuf, hash: String
     }
     background(move || history::details(&hash, &repo)).await?
         .ok_or_else(|| "git cannot read this commit".into())
+}
+
+/// Its page on GitHub or GitLab, in the user's browser. The address is worked out here and never comes from the window.
+#[tauri::command]
+pub async fn git_open_commit(scanned: State<'_, Scanned>, repo: PathBuf, hash: String) -> Result<(), String> {
+    let repo = accepted(&scanned, &repo)?;
+    if !is_hash(&hash) {
+        return Err("that is not a commit number".into());
+    }
+    background(move || {
+        let page = history::details(&hash, &repo).and_then(|details| details.page).filter(|page| page.starts_with("https://")).ok_or("no page for this commit")?;
+        crate::browser::open(&page)
+    }).await?
 }
 
 /// None when the change is bigger than the screen draws.
@@ -183,6 +251,25 @@ mod tests {
         assert!(accepted(&scanned, Path::new("/code/other")).is_err());
         // A folder whose name merely starts the same way is another folder.
         assert!(accepted(&scanned, Path::new("/code/app-two")).is_err());
+    }
+
+    fn commit(hash: &str, parents: &[&str]) -> Commit {
+        Commit { hash: hash.into(), parents: parents.iter().map(|parent| parent.to_string()).collect(), author: String::new(), date: 0, subject: String::new(), refs: vec![], file_count: None }
+    }
+
+    #[test]
+    fn a_branch_ends_at_the_commit_it_started_from() {
+        // "merge" brought main in, so its second parent is not one of the branch's own commits.
+        let own = vec![commit("merge", &["one", "later"]), commit("one", &["old"])];
+        let read = || BranchCommits { own: own.clone(), start: Some(commit("later", &["old"])) };
+        let history = History::of(read(), 5, HashSet::from(["merge".into(), "elsewhere".into()]), true);
+        assert_eq!((history.commits.len(), history.rows.len(), history.has_more), (2, 2, false));
+        assert_eq!(history.unpushed, ["merge"]);
+        assert!(history.rows.iter().all(|row| row.lane == 0 && row.outgoing == [0]));
+        assert_eq!(history.start.unwrap().graph.incoming, [0]);
+        // With older commits still to come, where it started is not known yet.
+        let short = History::of(read(), 1, HashSet::new(), true);
+        assert!(short.has_more && short.start.is_none() && short.rows.len() == 1);
     }
 
     #[test]

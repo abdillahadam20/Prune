@@ -4,13 +4,14 @@ import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vu
 import BranchMenu from '../components/git/BranchMenu.vue'
 import ChangesList from '../components/git/ChangesList.vue'
 import ChangedFilePane from '../components/git/ChangedFilePane.vue'
-import CommitDetail from '../components/git/CommitDetail.vue'
+import GitCards from '../components/git/GitCards.vue'
 import GitNotice from '../components/git/GitNotice.vue'
-import HistoryList from '../components/git/HistoryList.vue'
+import HistoryView from '../components/git/HistoryView.vue'
 import ProjectPicker from '../components/git/ProjectPicker.vue'
+import RecentCommits from '../components/git/RecentCommits.vue'
 import SyncBar from '../components/git/SyncBar.vue'
-import { closeGit, git, gitRepos, openGit, openTab, readCopy } from '../git'
-import { counted, tr } from '../language'
+import { closeGit, git, gitRepos, openGit, readCopy } from '../git'
+import { tr } from '../language'
 import { folderName } from '../wording'
 
 const isPicking = ref(false)
@@ -46,13 +47,7 @@ onUnmounted(() => {
 })
 
 const name = computed(() => (git.repo ? folderName(git.repo) : 'Git'))
-const changes = computed(() => git.copy?.files.length ?? 0)
 const chosenFile = computed(() => git.copy?.files.find((file) => file.path === git.file) ?? null)
-
-const tabs = computed(() => [
-  { id: 'changes' as const, title: tr('Changes', 'Perubahan'), count: changes.value },
-  { id: 'history' as const, title: tr('History', 'Riwayat'), count: 0 },
-])
 
 function pick(repo: string) {
   close()
@@ -69,40 +64,33 @@ function close() {
 </script>
 
 <template>
-  <div class="flex min-w-0 flex-1">
-    <section class="flex min-w-0 flex-1 flex-col">
-      <header class="shrink-0 px-8 pt-[58px] pb-3.5 min-[1320px]:px-14">
-        <div class="relative">
+  <div class="flex min-w-0 flex-1 flex-col">
+    <header class="shrink-0 space-y-3.5 px-8 pt-[26px] pb-3.5 wide:px-12">
+      <div class="flex items-baseline gap-3.5">
+        <div class="relative min-w-0">
           <button ref="project" type="button" :title="tr('Choose another project', 'Pilih proyek lain')" :disabled="!gitRepos.length"
-            class="flex max-w-full items-center gap-2.5 text-[26px] font-bold tracking-tight min-[1320px]:text-[32px]" @click="isPicking = true">
-            <span class="truncate">{{ name }}</span>
-            <ChevronDown :size="14" :stroke-width="3" class="shrink-0 text-dim" />
+            class="flex max-w-full items-center gap-2.5 text-[26px] leading-9 font-bold tracking-tight wide:text-[30px]" @click="isPicking = true">
+            <span class="truncate">{{ name }}</span><ChevronDown :size="16" :stroke-width="3" class="shrink-0 text-dim" />
           </button>
           <ProjectPicker v-if="isPicking" @pick="pick" @close="close" />
         </div>
-        <BranchMenu class="mt-1.5" />
+        <BranchMenu class="min-w-0" />
+        <span class="flex-1" />
         <SyncBar />
-        <GitNotice />
-        <div role="tablist" class="mt-3.5 flex gap-[22px] border-b border-line">
-          <button v-for="tab in tabs" :key="tab.id" type="button" role="tab" :aria-selected="git.tab === tab.id"
-            :aria-label="tab.count > 0 ? tab.title + ', ' + counted(tab.count, 'file', 'file') : tab.title"
-            class="relative flex h-[34px] items-center gap-1.5 text-[14.5px]" :class="git.tab === tab.id ? 'font-semibold text-ink' : 'text-dim'"
-            @click="openTab(tab.id)">
-            {{ tab.title }}
-            <span v-if="tab.count > 0" class="rounded-full bg-rail px-[7px] py-px text-[12px] font-medium">{{ tab.count }}</span>
-            <span v-if="git.tab === tab.id" class="absolute inset-x-0 -bottom-px h-0.5 bg-ink" />
-          </button>
+      </div>
+      <GitNotice />
+      <GitCards />
+    </header>
+    <div v-if="git.tab === 'changes'" class="flex min-h-0 flex-1">
+      <section class="flex w-[430px] shrink-0 flex-col border-r border-line wide:w-[560px]"><ChangesList /></section>
+      <section class="flex min-w-0 flex-1 flex-col">
+        <div class="min-h-0 flex-1 overflow-y-auto bg-paper p-7">
+          <ChangedFilePane v-if="chosenFile" :key="chosenFile.path" :file="chosenFile" />
+          <p v-else class="grid h-full place-items-center text-[14px] text-dim">{{ tr('Changed files are shown here.', 'File yang berubah tampil di sini.') }}</p>
         </div>
-      </header>
-      <ChangesList v-if="git.tab === 'changes'" />
-      <HistoryList v-else />
-    </section>
-    <aside class="flex w-[390px] shrink-0 flex-col overflow-y-auto border-l border-line bg-paper px-7 pt-[62px] pb-10 min-[1320px]:w-[560px]">
-      <CommitDetail v-if="git.tab === 'history' && git.commit" :key="git.commit" />
-      <ChangedFilePane v-else-if="git.tab === 'changes' && chosenFile" :key="chosenFile.path" :file="chosenFile" />
-      <p v-else class="text-[14px] text-dim">
-        {{ git.tab === 'history' ? tr('Click a commit to see what changed.', 'Klik satu commit untuk melihat apa yang berubah.') : tr('Changed files are shown here.', 'File yang berubah tampil di sini.') }}
-      </p>
-    </aside>
+        <RecentCommits />
+      </section>
+    </div>
+    <HistoryView v-else />
   </div>
 </template>

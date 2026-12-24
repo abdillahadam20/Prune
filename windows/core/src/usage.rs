@@ -12,6 +12,28 @@ pub struct SystemUsage {
     pub disk_total: i64,
 }
 
+/// Processor time since the PC started, all cores together. Two readings tell how busy it was in between.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+pub struct CpuTicks { pub busy: u64, pub total: u64 }
+
+#[cfg(windows)]
+pub fn cpu() -> Option<CpuTicks> {
+    use windows::Win32::Foundation::FILETIME;
+    use windows::Win32::System::Threading::GetSystemTimes;
+
+    let (mut idle, mut kernel, mut user) = (FILETIME::default(), FILETIME::default(), FILETIME::default());
+    unsafe { GetSystemTimes(Some(&mut idle), Some(&mut kernel), Some(&mut user)) }.ok()?;
+    let ticks = |time: FILETIME| u64::from(time.dwHighDateTime) << 32 | u64::from(time.dwLowDateTime);
+    // Windows counts idle time as part of the kernel's.
+    let total = ticks(kernel) + ticks(user);
+    Some(CpuTicks { busy: total.saturating_sub(ticks(idle)), total })
+}
+
+#[cfg(not(windows))]
+pub fn cpu() -> Option<CpuTicks> {
+    None
+}
+
 #[cfg(windows)]
 pub fn read() -> Option<SystemUsage> {
     use windows::core::HSTRING;
@@ -64,5 +86,14 @@ mod tests {
         assert!(usage.memory_used > 0 && usage.memory_used < usage.memory_total);
         assert!(usage.disk_free > 0 && usage.disk_free < usage.disk_total);
         assert!(usage.swap_used <= usage.swap_total);
+    }
+
+    #[test]
+    fn processor_time_only_grows() {
+        let before = super::cpu().unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        let after = super::cpu().unwrap();
+        assert!(before.busy <= before.total && after.total > before.total && after.busy >= before.busy);
+        assert!(after.busy - before.busy <= after.total - before.total);
     }
 }

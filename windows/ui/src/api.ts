@@ -2,7 +2,12 @@ import { invoke, isTauri } from '@tauri-apps/api/core'
 
 export interface Usage { memoryUsed: number; memoryTotal: number; swapUsed: number; swapTotal: number; diskFree: number; diskTotal: number }
 export type Level = 'troubled' | 'untidy' | 'healthy'
-export interface Reading { usage: Usage; health: { value: number; level: Level; problems: ('disk' | 'swap' | 'memory')[] } }
+export interface Reading {
+  usage: Usage
+  health: { value: number; level: Level; problems: ('disk' | 'swap' | 'memory')[] }
+  /** Processor time since the PC started. Two readings together tell how busy it is. */
+  cpu: { busy: number; total: number } | null
+}
 
 export type Category = 'active' | 'done' | 'needsCheck'
 export type State =
@@ -23,7 +28,7 @@ export interface Work { repos: string[]; items: WorkItem[] }
 
 export interface Cleanable {
   worktrees: { path: string; bytes: number }[]
-  caches: { id: string; name: string; path: string; bytes: number }[]
+  caches: { id: string; name: string; isTool: boolean; path: string; bytes: number }[]
 }
 
 export type DiskKind = 'tool' | 'data'
@@ -61,10 +66,16 @@ export interface InstalledApp {
 
 export type RefKind = 'branch' | 'remote' | 'tag'
 export interface GitRef { name: string; kind: RefKind }
-export interface GitCommit { hash: string; parents: string[]; author: string; date: number; subject: string; refs: GitRef[] }
+export interface GitCommit { hash: string; parents: string[]; author: string; date: number; subject: string; refs: GitRef[]; /** Only read when one branch is shown. */ fileCount: number | null }
 /** Where one commit sits and the lines that join it to its neighbours. */
 export interface GraphRow { lane: number; incoming: number[]; passing: number[]; outgoing: number[] }
-export interface GitHistory { commits: GitCommit[]; rows: GraphRow[]; hasMore: boolean }
+export interface GitHistory {
+  commits: GitCommit[]; rows: GraphRow[]; hasMore: boolean
+  /** The commit of the main branch this one started from. */
+  start: { commit: GitCommit; graph: GraphRow } | null
+  /** Those that are only on this PC. */
+  unpushed: string[]
+}
 export interface CommitFile { path: string; oldPath: string | null; added: number | null; removed: number | null }
 export interface CommitDetails {
   hash: string; author: string; date: number; subject: string; body: string
@@ -85,6 +96,8 @@ export type GitOutcome =
   | { kind: 'notSignedIn'; signIn: SignIn }
   | { kind: 'failed'; words: string }
 export interface GitBranch { name: string; remote: string | null; folder: string | null; date: number }
+/** A branch held against the main one: `ahead` counts the commits main does not have. */
+export interface BranchLine extends GitBranch { tip: string; ahead: number; isMain: boolean }
 
 /** In a browser there is no core to ask, so the screens show made-up data. Never in the app itself. */
 async function ask<T>(command: string, input?: Record<string, unknown>): Promise<T> {
@@ -113,8 +126,12 @@ export const runPlan = (worktrees: string[], tasks: string[], isPermanent: boole
   ask<Ran[]>('run_plan', { chosen: { worktrees, tasks, isPermanent, caches, close, uninstall } })
 
 /** Reads only. A project may be read only when the last scan found it. */
-export const gitHistory = (repo: string, limit?: number) => ask<GitHistory>('git_history', { repo, limit })
+export const gitLines = (repo: string) => ask<BranchLine[]>('git_lines', { repo })
+/** One branch, or everything without one. `isOwn` leaves out what the main branch has too. */
+export const gitHistory = (repo: string, line: { tip: string; isOwn: boolean } | null, limit: number) => ask<GitHistory>('git_history', { repo, line, limit })
 export const gitCommit = (repo: string, hash: string) => ask<CommitDetails>('git_commit', { repo, hash })
+/** Its page on GitHub or GitLab, in the browser. */
+export const gitOpenCommit = (repo: string, hash: string) => ask<null>('git_open_commit', { repo, hash })
 /** Null when the change is bigger than the screen draws. */
 export const gitCommitDiff = (repo: string, hash: string, file: string) => ask<DiffLine[] | null>('git_commit_diff', { repo, hash, file })
 export const gitWorkingCopy = (repo: string) => ask<GitCopy>('git_working_copy', { repo })

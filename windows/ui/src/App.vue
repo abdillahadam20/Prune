@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
-import AppSidebar from './components/AppSidebar.vue'
-import PlanPanel from './components/PlanPanel.vue'
+import { computed, onMounted } from 'vue'
+import PlanBar from './components/PlanBar.vue'
+import TopBar from './components/TopBar.vue'
 import CleanScreen from './screens/CleanScreen.vue'
 import DiskScreen from './screens/DiskScreen.vue'
 import GitScreen from './screens/GitScreen.vue'
@@ -17,14 +17,17 @@ onMounted(() => {
   void watchApps()
   if (state.hasStarted) void rescan()
 })
+
+/** Git has its own buttons and needs the room. Home only shows a plan that runs or just ran. */
+const showsPlan = computed(() => state.section === 'overview' ? state.isRunningPlan || state.results !== null : state.section !== 'git')
 </script>
 
 <template>
   <WelcomeScreen v-if="!state.hasStarted" />
-  <div v-else class="flex h-full">
-    <AppSidebar />
-    <main class="min-w-0 flex-1 border-l border-line"
-      :class="state.section === 'git' ? 'flex overflow-hidden' : 'overflow-y-auto px-8 pt-12 pb-12 min-[1320px]:px-14'">
+  <div v-else class="flex h-full flex-col">
+    <TopBar />
+    <!-- Keyed, so every screen starts at its top. -->
+    <main :key="state.section" class="min-h-0 flex-1" :class="state.section === 'git' ? 'flex overflow-hidden' : 'overflow-y-auto px-8 pt-[26px] pb-8 wide:px-12'">
       <OverviewScreen v-if="state.section === 'overview'" />
       <WorkScreen v-else-if="state.section === 'work'" />
       <GitScreen v-else-if="state.section === 'git'" />
@@ -33,7 +36,6 @@ onMounted(() => {
       <DiskScreen v-else-if="state.section === 'disk'" />
       <CleanScreen v-else />
     </main>
-    <!-- Git has its own columns and needs the room. -->
-    <PlanPanel v-if="state.section !== 'git'" />
+    <PlanBar v-if="showsPlan" />
   </div>
 </template>

@@ -125,6 +125,54 @@ fn reads_history_of_every_branch() {
 }
 
 #[test]
+fn holds_branches_against_the_main_one() {
+    let sandbox = Sandbox::new();
+    std::fs::create_dir_all(sandbox.path("app")).unwrap();
+    let repo = sandbox.path("app");
+    let git = |arguments: &[&str]| sandbox.git("app", arguments);
+    git(&["init", "-q", "-b", "main"]);
+    assert_eq!(history::lines(&repo), Some(vec![]));
+    sandbox.commit("app", "first");
+    git(&["switch", "-q", "-c", "done"]);
+    sandbox.commit("app", "done");
+    git(&["switch", "-q", "main"]);
+    git(&["merge", "-q", "--no-ff", "-m", "Merge done", "done"]);
+    assert!(history::unpushed(&repo).is_empty());
+    sandbox.git("", &["init", "-q", "--bare", "server"]);
+    git(&["remote", "add", "origin", sandbox.path("server").to_str().unwrap()]);
+    assert_eq!(history::unpushed(&repo).len(), 3);
+    git(&["push", "-q", "origin", "main"]);
+    git(&["switch", "-q", "-c", "feat/side"]);
+    sandbox.commit("app", "one");
+    git(&["push", "-q", "origin", "feat/side"]);
+    sandbox.write("app/extra", "x");
+    sandbox.commit("app", "two");
+    // Bringing main in must not count main's commits as the branch's own.
+    git(&["switch", "-q", "main"]);
+    sandbox.commit("app", "later");
+    git(&["switch", "-q", "feat/side"]);
+    git(&["merge", "-q", "--no-ff", "-m", "Merge main", "main"]);
+
+    let lines = history::lines(&repo).unwrap();
+    let mut ahead: Vec<_> = lines.iter().map(|line| (line.branch.name.as_str(), line.ahead, line.is_main)).collect();
+    ahead.sort();
+    assert_eq!(ahead, [("done", 0, false), ("feat/side", 3, false), ("main", 0, true)]);
+
+    let tip = |name: &str| lines.iter().find(|line| line.branch.name == name).unwrap().tip.clone();
+    let subjects = |commits: &[history::Commit]| commits.iter().map(|commit| commit.subject.clone()).collect::<Vec<_>>();
+    let side = history::branch_commits(&tip("feat/side"), true, &repo, 10).unwrap();
+    assert_eq!(subjects(&side.own), ["Merge main", "two", "one"]);
+    assert_eq!(side.own.iter().map(|commit| commit.file_count).collect::<Vec<_>>(), [None, Some(2), Some(1)]);
+    assert_eq!(side.start.unwrap().subject, "later");
+    // The main line keeps a merge as one entry.
+    let main = history::branch_commits(&tip("main"), false, &repo, 10).unwrap();
+    assert_eq!(subjects(&main.own), ["later", "Merge done", "first"]);
+    assert_eq!(main.start, None);
+    // "later" sits on main only on this PC.
+    assert_eq!(history::unpushed(&repo).len(), 3);
+}
+
+#[test]
 fn finds_the_commit_page() {
     let page = |remote: &str| WebPage::new(remote).map(|page| page.commit("abc"));
     assert_eq!(page("https://github.com/a/b.git").as_deref(), Some("https://github.com/a/b/commit/abc"));

@@ -6,16 +6,16 @@ Goal: everything the Mac app does, on Windows 10 (22H2) and 11, with the same lo
 
 - `windows/core`: Rust library. Scanners, actions and models, with the same names as `PruneCore`. No UI. Whatever does not need Windows (git, sizes, the plan) also builds and is tested on macOS.
 - `windows/app`: Tauri 2 shell. Only passes commands and events between the core and the screens.
-- `windows/ui`: Vue 3, TypeScript, Tailwind. Same colours, texts and layout as the Mac app, in English and Indonesian.
+- `windows/ui`: Vue 3, TypeScript, Tailwind. Same colours, texts and layout as the Mac app, in English and Indonesian: the menu in a black bar at the top centre, a row of cards on every screen, and the plan in a bar at the bottom.
 - GitHub Actions on `windows-latest` runs the tests, builds the installer and takes pictures of every screen from made-up data.
 
 ## Screen by screen
 
 | Screen | Same as on the Mac | Different on Windows |
 | --- | --- | --- |
-| Overview | Score, disk bar, work in progress | Swap becomes the page file |
+| Home | Score, processor and memory graphs, a card per screen, the scan | Swap becomes the page file |
 | Work | Worktrees, folders, pull requests through `gh` | Open in Explorer, Terminal, VS Code |
-| Git | Changes, history, commit, push, branches | Git may be missing: say so and link to it |
+| Git | Changes, history per branch, commit, pull, push, branches | Git may be missing: say so and link to it |
 | Clean | Finished worktrees, npm, pnpm, Gradle | App caches are listed one by one, see below |
 | Optimize | Memory graph, idle apps, quit normally | Closing is `WM_CLOSE`, never `TerminateProcess` |
 | Uninstall | Rarely used apps, never pre-ticked | Runs the app's own uninstaller, see below |

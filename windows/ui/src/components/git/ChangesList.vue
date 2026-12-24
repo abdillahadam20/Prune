@@ -20,18 +20,18 @@ const folderOf = (path: string) => path.split('/').slice(0, -1).join('/')
 
 <template>
   <template v-if="git.repo">
-    <p v-if="!git.copy" class="flex items-center gap-2.5 px-8 text-dim min-[1320px]:px-14">
+    <p v-if="!git.copy" class="flex items-center gap-2.5 px-8 text-dim wide:px-12">
       <template v-if="git.isLoadingCopy"><LoaderCircle :size="15" class="animate-spin" />{{ tr('Reading the changes…', 'Membaca perubahannya…') }}</template>
       <template v-else>{{ tr('Git cannot read this folder.', 'Git tidak bisa membaca folder ini.') }}</template>
     </p>
-    <p v-else-if="!git.copy.files.length" class="px-8 text-dim min-[1320px]:px-14">{{ tr('Nothing changed since the last commit.', 'Tidak ada yang berubah sejak commit terakhir.') }}</p>
+    <p v-else-if="!git.copy.files.length" class="px-8 text-dim wide:px-12">{{ tr('Nothing changed since the last commit.', 'Tidak ada yang berubah sejak commit terakhir.') }}</p>
     <template v-else>
-    <label class="flex h-[30px] shrink-0 cursor-pointer items-center gap-2.5 px-8 text-[13px] text-dim min-[1320px]:px-14">
+    <label class="flex h-[30px] shrink-0 cursor-pointer items-center gap-2.5 px-8 text-[13px] text-dim wide:px-12">
       <input type="checkbox" class="size-[18px] accent-brand" :disabled="git.running !== null" :checked="ticked.length === git.copy.files.length"
         :indeterminate="ticked.length > 0 && ticked.length < git.copy.files.length" @click.prevent="toggleAllFiles" />
       {{ tr(`${ticked.length} of ${counted(git.copy.files.length, 'file', 'file')} chosen`, `${ticked.length} dari ${git.copy.files.length} file dipilih`) }}
     </label>
-    <div class="min-h-0 flex-1 overflow-y-auto px-5 py-1.5 min-[1320px]:px-11">
+    <div class="min-h-0 flex-1 overflow-y-auto px-5 py-1.5 wide:px-9">
       <div v-for="file in git.copy.files" :key="file.path" class="flex items-center rounded-lg pl-3" :class="{ 'bg-selected': file.path === git.file }">
       <input type="checkbox" class="size-[18px] shrink-0 accent-brand" :aria-label="file.path" :disabled="git.running !== null" :checked="isTicked(file)" @change="toggleFile(file)" />
       <button type="button" :title="file.path" :aria-current="file.path === git.file ? 'true' : undefined"

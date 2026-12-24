@@ -1,5 +1,5 @@
 import type {
-  Category, Cleanable, CommitDetails, CommitFile, DiffLine, DiskContents, DiskFolder, DiskPart, GitBranch, GitCommit, GitCopy,
+  Category, Cleanable, CommitDetails, CommitFile, DiffLine, DiskContents, DiskFolder, DiskPart, BranchLine, GitBranch, GitCommit, GitCopy,
   GitHistory, GitOutcome, GitRef, GraphRow, InstalledApp, OpenApp, Ran, Reading, State, Work, WorkItem,
 } from './api'
 
@@ -15,9 +15,19 @@ function task(repo: string, branch: string, hours: number, category: Category, s
   }
 }
 
+/** Different at every reading, so the small graphs have something to draw. */
+let readings = 0
+let busy = 0
+const readUsage = (): Reading => {
+  const wave = 0.28 + 0.16 * Math.sin(readings / 5) + 0.08 * Math.sin(readings * 1.7)
+  busy += wave
+  readings++
+  return { ...usage, usage: { ...usage.usage, memoryUsed: (11.2 + Math.sin(readings / 9)) * GiB }, cpu: { busy, total: readings } }
+}
 const usage: Reading = {
-  usage: { memoryUsed: 11.2 * GiB, memoryTotal: 16 * GiB, swapUsed: 2.4 * GiB, swapTotal: 8 * GiB, diskFree: 61 * GB, diskTotal: 512 * GB },
-  health: { value: 85, level: 'healthy', problems: ['disk'] },
+  cpu: null,
+  usage: { memoryUsed: 11.2 * GiB, memoryTotal: 16 * GiB, swapUsed: 2.4 * GiB, swapTotal: 8 * GiB, diskFree: 26 * GB, diskTotal: 238 * GB },
+  health: { value: 84, level: 'healthy', problems: ['disk'] },
 }
 
 const work: Work = {
@@ -36,10 +46,10 @@ const local = 'C:\\Users\\dina\\AppData\\Local'
 const clean: Cleanable = {
   worktrees: work.items.map((item, index) => ({ path: item.worktree.path, bytes: [2.1, 0.8, 1.4, 0.9, 0.6, 0.3][index]! * GB })),
   caches: [
-    { id: 'gradle', name: 'Gradle', path: 'C:\\Users\\dina\\.gradle\\caches', bytes: 3.1 * GB },
-    { id: 'npm', name: 'npm', path: `${local}\\npm-cache\\_cacache`, bytes: 1.8 * GB },
-    { id: 'chrome', name: 'Google Chrome', path: `${local}\\Google\\Chrome\\User Data`, bytes: 0.7 * GB },
-    { id: 'temp', name: 'Temp', path: `${local}\\Temp`, bytes: 0.4 * GB },
+    { id: 'gradle', isTool: true, name: 'Gradle', path: 'C:\\Users\\dina\\.gradle\\caches', bytes: 3.1 * GB },
+    { id: 'npm', isTool: true, name: 'npm', path: `${local}\\npm-cache\\_cacache`, bytes: 1.8 * GB },
+    { id: 'chrome', isTool: false, name: 'Google Chrome', path: `${local}\\Google\\Chrome\\User Data`, bytes: 0.7 * GB },
+    { id: 'temp', isTool: false, name: 'Temp', path: `${local}\\Temp`, bytes: 0.4 * GB },
   ],
 }
 
@@ -82,23 +92,34 @@ const remote = (name: string): GitRef => ({ name, kind: 'remote' })
 const tag = (name: string): GitRef => ({ name, kind: 'tag' })
 
 function commit(index: number, subject: string, parents: number[], refs: GitRef[], days: number, author = 'Dina Putri'): GitCommit {
-  return { hash: hash(index), parents: parents.map(hash), author, date: Date.now() / 1000 - days * day, subject, refs }
+  return { hash: hash(index), parents: parents.map(hash), author, date: Date.now() / 1000 - days * day, subject, refs, fileCount: null }
 }
 
-/** The same shape the core's lane reader gives for one merge between a branch and main. */
-const shopRows: GraphRow[] = [
-  { lane: 0, incoming: [], passing: [], outgoing: [0, 1] },
-  { lane: 0, incoming: [0], passing: [1], outgoing: [0] },
-  { lane: 1, incoming: [1], passing: [0], outgoing: [0] },
-  { lane: 0, incoming: [0], passing: [], outgoing: [0] },
-]
-const oneLane: GraphRow = { lane: 0, incoming: [0], passing: [], outgoing: [0] }
+/** The core's own lane reader, for the made-up commits. */
+function graph(commits: { hash: string; parents: string[] }[]): GraphRow[] {
+  const lanes: (string | null)[] = []
+  const free = () => { const gap = lanes.indexOf(null); return gap >= 0 ? gap : lanes.push(null) - 1 }
+  return commits.map(({ hash, parents }) => {
+    const all = lanes.map((target, lane) => ({ target, lane }))
+    const incoming = all.filter(({ target }) => target === hash).map(({ lane }) => lane)
+    const passing = all.filter(({ target }) => target && target !== hash).map(({ lane }) => lane)
+    const lane = incoming[0] ?? free()
+    for (const end of incoming) lanes[end] = null
+    const outgoing = parents.map((parent, index) => {
+      const known = lanes.indexOf(parent)
+      const target = index === 0 ? lane : known >= 0 ? known : free()
+      lanes[target] = parent
+      return target
+    })
+    return { lane, incoming, passing, outgoing }
+  })
+}
 
 const shopCommits: GitCommit[] = [
-  commit(1, "Merge branch 'feat/coupon-codes'", [2, 3], [branch('main'), remote('origin/main')], 0.1),
+  commit(1, "Merge branch 'feat/coupon-codes'", [2, 3], [branch('main')], 0.1),
   commit(2, 'Show the discount in the basket', [4], [], 0.4, 'Budi Santoso'),
   commit(3, 'Validate a coupon at checkout', [4], [branch('feat/coupon-codes')], 0.3, 'Budi Santoso'),
-  commit(4, 'Keep the cart between visits', [5], [], 1.2),
+  commit(4, 'Keep the cart between visits', [5], [remote('origin/main')], 1.2),
   commit(5, 'Round prices before tax', [6], [tag('v1.2.1')], 2.4),
   commit(6, 'Send the receipt by email', [7], [], 3.1),
   commit(7, 'Add a second address step', [8], [], 4.6),
@@ -109,7 +130,12 @@ const shopCommits: GitCommit[] = [
   commit(12, 'Sort the results by price', [13], [], 19.4),
   commit(13, 'Add the first checkout page', [14], [], 27.1),
   commit(14, 'Start the shop', [], [], 41.5),
-]
+  commit(15, 'Show the total while you type', [16], [branch('feat/one-page-checkout')], 0.08),
+  commit(16, 'Put the address and payment on one page', [17], [], 0.9),
+  commit(17, 'Move the basket next to the form', [4], [remote('origin/feat/one-page-checkout')], 1.1),
+  commit(18, 'Copy a link to a product', [19], [remote('origin/share')], 5.2, 'Budi Santoso'),
+  commit(19, 'Add share buttons', [8], [], 5.6, 'Budi Santoso'),
+].sort((a, b) => b.date - a.date)
 
 const blogCommits: GitCommit[] = [
   commit(1, 'Add tags to posts', [2], [branch('main')], 0.6),
@@ -119,18 +145,12 @@ const blogCommits: GitCommit[] = [
   commit(5, 'Set up the build', [6], [], 16.3),
   commit(6, 'Add the first post', [7], [], 30.8),
   commit(7, 'Start the blog', [], [], 44.0),
-]
+  commit(8, 'Follow the dark mode of Windows', [2], [branch('feat/dark-mode')], 1.1),
+].sort((a, b) => b.date - a.date)
 
-/** Rows for a straight run of commits, with nothing drawn below the oldest one. */
-const straight = (count: number): GraphRow[] =>
-  Array.from({ length: count }, (_, index) => (index === count - 1 ? { ...oneLane, outgoing: [] } : oneLane))
+const histories: Record<string, GitCommit[]> = { [shop]: shopCommits, [blog]: blogCommits }
 
-const histories: Record<string, { commits: GitCommit[]; rows: GraphRow[] }> = {
-  [shop]: { commits: shopCommits, rows: [...shopRows, ...straight(shopCommits.length - shopRows.length)] },
-  [blog]: { commits: blogCommits, rows: straight(blogCommits.length) },
-}
-
-/** Path, added and removed lines for each commit, in the same order as the history. */
+/** Path, added and removed lines for each commit, by its number. */
 type Change = [path: string, added: number, removed: number]
 const shopChanges: Change[][] = [
   [['src/checkout/Coupon.svelte', 34, 0], ['src/checkout/Basket.svelte', 6, 2]],
@@ -147,6 +167,11 @@ const shopChanges: Change[][] = [
   [['src/catalog/Sort.ts', 19, 7]],
   [['src/checkout/Checkout.svelte', 88, 0], ['src/routes.ts', 3, 1]],
   [['package.json', 26, 0], ['README.md', 14, 0], ['src/App.svelte', 12, 0]],
+  [['src/checkout/Total.svelte', 27, 6]],
+  [['src/checkout/Checkout.svelte', 52, 38], ['src/checkout/Address.svelte', 14, 9], ['src/checkout/Payment.svelte', 11, 4]],
+  [['src/checkout/Basket.svelte', 18, 12], ['src/checkout/layout.css', 23, 5]],
+  [['src/catalog/Share.svelte', 16, 1]],
+  [['src/catalog/Share.svelte', 33, 0], ['src/catalog/Product.svelte', 4, 0]],
 ]
 const blogChanges: Change[][] = [
   [['src/tags.ts', 21, 0], ['src/Post.svelte', 9, 2]],
@@ -156,6 +181,7 @@ const blogChanges: Change[][] = [
   [['vite.config.ts', 15, 0], ['package.json', 21, 0]],
   [['content/hello.md', 38, 0]],
   [['README.md', 6, 0]],
+  [['src/theme.css', 31, 8], ['src/App.svelte', 5, 1]],
 ]
 const changes: Record<string, Change[][]> = { [shop]: shopChanges, [blog]: blogChanges }
 
@@ -166,7 +192,7 @@ const bodies: Record<string, string> = {
 
 const copies: Record<string, GitCopy> = {
   [shop]: {
-    branch: 'main', head: hash(1), ahead: 2, behind: 0, remote: 'origin', isPublished: true, author: 'Dina Putri <dina@example.com>',
+    branch: 'main', head: hash(1), ahead: 3, behind: 0, remote: 'origin', isPublished: true, author: 'Dina Putri <dina@example.com>',
     isUnfinished: false, mainBranch: 'main', canRequest: true,
     files: [
       { path: 'src/checkout/Basket.svelte', kind: 'changed', mayHoldSecrets: false },
@@ -179,6 +205,11 @@ const copies: Record<string, GitCopy> = {
     branch: 'main', head: hash(1), ahead: 0, behind: 0, remote: null, isPublished: false, author: 'Dina Putri <dina@example.com>', files: [],
     isUnfinished: false, mainBranch: 'main', canRequest: false,
   },
+  [`${shop}-one-page-checkout`]: {
+    branch: 'feat/one-page-checkout', head: hash(15), ahead: 2, behind: 0, remote: 'origin', isPublished: true, author: 'Dina Putri <dina@example.com>',
+    isUnfinished: false, mainBranch: 'main', canRequest: true,
+    files: [{ path: 'src/checkout/Payment.svelte', kind: 'changed', mayHoldSecrets: false }, { path: 'src/checkout/Total.svelte', kind: 'changed', mayHoldSecrets: false }],
+  },
 }
 
 const branchLists: Record<string, GitBranch[]> = {
@@ -186,7 +217,7 @@ const branchLists: Record<string, GitBranch[]> = {
     { name: 'main', remote: null, folder: shop, date: Date.now() / 1000 - day * 0.1 },
     { name: 'feat/coupon-codes', remote: null, folder: `${shop}-coupon-codes`, date: Date.now() / 1000 - day * 0.3 },
     { name: 'feat/one-page-checkout', remote: null, folder: `${shop}-one-page-checkout`, date: Date.now() / 1000 - day * 0.1 },
-    { name: 'share', remote: 'origin', folder: null, date: Date.now() / 1000 - day * 6 },
+    { name: 'share', remote: 'origin', folder: null, date: Date.now() / 1000 - day * 5.2 },
   ],
   [blog]: [
     { name: 'main', remote: null, folder: blog, date: Date.now() / 1000 - day * 0.6 },
@@ -196,10 +227,26 @@ const branchLists: Record<string, GitBranch[]> = {
 
 /** Answers what the core would say, and refuses what it would refuse. */
 function found(repo: string, hash: string) {
-  const index = histories[repo]?.commits.findIndex((commit) => commit.hash === hash) ?? -1
-  const commit = histories[repo]?.commits[index]
+  const commit = histories[repo]?.find((commit) => commit.hash === hash)
   if (!commit) throw new Error('that is not a commit of this project')
-  return { commit, index }
+  return { commit, index: parseInt(hash.slice(0, 2), 16) - 1 }
+}
+
+/** A commit and everything before it. */
+function behind(repo: string, tip: string, seen = new Set<string>()) {
+  if (seen.has(tip)) return seen
+  seen.add(tip)
+  for (const parent of found(repo, tip).commit.parents) behind(repo, parent, seen)
+  return seen
+}
+const tipOf = (repo: string, name: string, remote: string | null) =>
+  histories[repo]?.find((commit) => commit.refs.some((ref) => ref.name === (remote ? `${remote}/${name}` : name)))?.hash
+const gitLines = ({ repo }: { repo: string }): BranchLine[] => {
+  const main = behind(repo, tipOf(repo, 'main', null)!)
+  return (branchLists[repo] ?? []).flatMap((branch) => {
+    const tip = tipOf(repo, branch.name, branch.remote)
+    return tip ? [{ ...branch, tip, ahead: [...behind(repo, tip)].filter((hash) => !main.has(hash)).length, isMain: branch.name === 'main' }] : []
+  })
 }
 
 const filesOf = (repo: string, index: number): CommitFile[] =>
@@ -213,11 +260,28 @@ const diffOf = (file: CommitFile): DiffLine[] => {
   return lines
 }
 
-const gitHistory = ({ repo, limit = 300 }: { repo: string; limit?: number }): GitHistory => {
-  const history = histories[repo]
-  if (!history) throw new Error('git cannot read this project')
-  const end = Math.min(limit, history.commits.length)
-  return { commits: history.commits.slice(0, end), rows: history.rows.slice(0, end), hasMore: history.commits.length > end }
+const gitHistory = ({ repo, line, limit }: { repo: string; line: { tip: string; isOwn: boolean } | null; limit: number }): GitHistory => {
+  const all = histories[repo]
+  if (!all) throw new Error('git cannot read this project')
+  const pushed = new Set(all.filter((commit) => commit.refs.some((ref) => ref.kind === 'remote')).flatMap((commit) => [...behind(repo, commit.hash)]))
+  const unpushed = pushed.size ? all.map((commit) => commit.hash).filter((hash) => !pushed.has(hash)) : []
+  const page = (list: GitCommit[], start: GitCommit | null = null): GitHistory => {
+    const commits = list.slice(0, limit)
+    const links = line ? commits.map((commit, index) => ({ hash: commit.hash, parents: [commits[index + 1] ?? start].flatMap((next) => (next ? [next.hash] : [])) })) : commits
+    const rows = graph(start ? [...links, { hash: start.hash, parents: [] }] : links)
+    return { commits, rows: rows.slice(0, commits.length), start: start && { commit: start, graph: rows.at(-1)! }, unpushed, hasMore: list.length > limit }
+  }
+  if (!line) return page(all)
+  // The first parents, down to the main branch or to the very first commit.
+  const main = behind(repo, tipOf(repo, 'main', null)!)
+  const own: GitCommit[] = []
+  let next: GitCommit | undefined = found(repo, line.tip).commit
+  while (next && !(line.isOwn && main.has(next.hash))) {
+    own.push(line.isOwn ? { ...next, fileCount: filesOf(repo, found(repo, next.hash).index).length } : next)
+    const parent: string | undefined = next.parents[0]
+    next = parent ? found(repo, parent).commit : undefined
+  }
+  return page(own, next ?? null)
 }
 
 const gitCommit = ({ repo, hash: wanted }: { repo: string; hash: string }): CommitDetails => {
@@ -305,14 +369,18 @@ const diskContents = ({ path }: { path: string }): DiskContents => {
   return { parts, isReadable: true }
 }
 
+/** `?slow=3000` makes each step of a scan take that long, to see how it looks. */
+const pause = Number(new URLSearchParams(location.search).get('slow') ?? 0)
+const slowly = (answer: unknown) => () => new Promise((done) => setTimeout(() => done(answer), pause))
+
 export const answers: Record<string, unknown> = {
-  read_usage: usage, scan_work: work, scan_clean: clean, run_plan: run,
-  read_disk_map: map, read_disk_contents: diskContents,
-  git_history: gitHistory, git_commit: gitCommit, git_commit_diff: gitCommitDiff,
+  read_usage: readUsage, scan_work: slowly(work), scan_clean: slowly(clean), run_plan: run,
+  read_disk_map: slowly(map), read_disk_contents: diskContents,
+  git_lines: gitLines, git_history: gitHistory, git_open_commit: null, git_commit: gitCommit, git_commit_diff: gitCommitDiff,
   git_commit_files: gitDone((copy, { files }) => { copy.files = copy.files.filter((file) => !files.includes(file.path)); copy.ahead++ }),
   git_push: gitDone((copy) => { copy.ahead = 0; copy.isPublished = true }), git_update: gitDone((copy) => { copy.behind = 0 }),
   git_switch: gitDone((copy, { branch }) => { copy.branch = branch }), git_create_branch: gitDone((copy, { text }) => { copy.branch = text.trim().toLowerCase().replaceAll(' ', '-').replace(/[^a-z0-9/-]/g, '') }),
   git_open_request: null,
-  open_apps: apps, open_startup_list: null, scan_installed: installed, open_app_settings: null, open_feedback: null, send_feedback: ({ note }: { note: { text: string } }) => (note.text.includes('offline') ? 'offline' : 'sent'),
+  open_apps: apps, open_startup_list: null, scan_installed: slowly(installed), open_app_settings: null, open_feedback: null, send_feedback: ({ note }: { note: { text: string } }) => (note.text.includes('offline') ? 'offline' : 'sent'),
   git_working_copy: gitWorkingCopy, git_file_diff: gitFileDiff, git_branches: ({ repo }: { repo: string }) => branchLists[repo] ?? [],
 }

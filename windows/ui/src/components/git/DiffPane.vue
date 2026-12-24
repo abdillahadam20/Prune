@@ -6,15 +6,17 @@ import { MOST_LINES } from '../../git'
 import { tr } from '../../language'
 
 /** Added and removed lines of one file. It is keyed by its file, so a new file starts here again. */
-const props = defineProps<{ read: () => Promise<DiffLine[] | null>; empty: string }>()
+const props = defineProps<{ read: () => Promise<DiffLine[] | null>; empty: string; /** More lines than this wait for a click. */ atFirst?: number }>()
 
 const lines = ref<DiffLine[] | null>(null)
 const isTooBig = ref(false)
 const failed = ref(false)
 const isLoading = ref(true)
+const isWhole = ref(false)
+const most = computed(() => (isWhole.value ? MOST_LINES : props.atFirst ?? MOST_LINES))
 
-const shown = computed(() => (lines.value ?? []).slice(0, MOST_LINES))
-const hidden = computed(() => Math.max((lines.value?.length ?? 0) - MOST_LINES, 0))
+const shown = computed(() => (lines.value ?? []).slice(0, most.value))
+const hidden = computed(() => Math.max((lines.value?.length ?? 0) - most.value, 0))
 const mark = (kind: DiffLine['kind']) => (kind === 'added' ? '+' : kind === 'removed' ? '−' : ' ')
 const tint = (kind: DiffLine['kind']) => (kind === 'added' ? 'text-green' : kind === 'removed' ? 'text-red' : 'text-dim')
 
@@ -43,7 +45,8 @@ onMounted(async () => {
           <span class="min-w-0 flex-1 break-words whitespace-pre-wrap">{{ line.text || ' ' }}</span>
         </div>
       </template>
-      <p v-if="hidden" class="p-3 text-[12.5px] text-dim">{{ tr(`and ${hidden} more lines`, `dan ${hidden} baris lagi`) }}</p>
+      <button v-if="hidden && most < MOST_LINES" type="button" class="p-3 text-[12.5px] font-semibold text-brand" @click="isWhole = true">{{ tr('Show the rest', 'Tampilkan sisanya') }}</button>
+      <p v-else-if="hidden" class="p-3 text-[12.5px] text-dim">{{ tr(`and ${hidden} more lines`, `dan ${hidden} baris lagi`) }}</p>
     </template>
   </div>
 </template>

@@ -1,23 +1,60 @@
 <script setup lang="ts">
-import { ChevronLeft, LoaderCircle, RotateCw, Ruler, ScanSearch, SquareStack } from 'lucide-vue-next'
-import { computed } from 'vue'
+import { ArrowRight, ChevronLeft, Folder, Grid2x2, LoaderCircle, RotateCw, Ruler, ScanSearch, SquareStack, Wrench } from 'lucide-vue-next'
+import { computed, ref } from 'vue'
+import { color } from '../colors'
 import DiskParts from '../components/disk/DiskParts.vue'
 import DiskRows from '../components/disk/DiskRows.vue'
 import DiskTiles from '../components/disk/DiskTiles.vue'
-import { close, current, currentParts, currentPath, disk, join, kinds, legend, measure, name, open, show, total, up } from '../disk'
+import ScanButton from '../components/ScanButton.vue'
+import ScreenHeader from '../components/ScreenHeader.vue'
+import SidePanel from '../components/SidePanel.vue'
+import SplitView from '../components/SplitView.vue'
+import ToolCards from '../components/ToolCards.vue'
+import { advice, close, current, currentParts, currentPath, disk, folderBytes, groupOf, groups, join, measure, name, open, shares, show, total, up, type DiskGroup } from '../disk'
 import { gigabytes, tr } from '../language'
 
+type Card = 'map' | 'largest' | 'tools'
+const card = ref<Card>('map')
 const folders = computed(() => disk.folders ?? [])
+const tools = computed(() => folders.value.filter((folder) => folder.kind === 'tool'))
 const size = computed(() => gigabytes(total(folders.value)))
 
 const title = computed(() => (disk.folders ? tr(`${size.value} in the folders that fill the disk`, `${size.value} di folder yang memenuhi disk`) : tr('Disk map', 'Jelajah disk')))
 const subtitle = computed(() => (disk.folders
-  ? tr('Amber can be cleaned from its tool. Blue is only shown.', 'Yang kuning bisa dibersihkan dari alatnya. Yang biru hanya ditampilkan.')
+  ? tr('Prune only shows them. You decide what may go.', 'Prune hanya menampilkannya. Kamu yang menentukan apa yang boleh dihapus.')
   : tr('Windows shows no size for these folders, but they can hold a lot.', 'Windows tidak menunjukkan ukuran folder ini, padahal isinya bisa besar.')))
+const cards = computed(() => [
+  { id: 'map' as Card, icon: Grid2x2, title: tr('Map', 'Peta'), note: tr('all big folders', 'semua folder besar') },
+  { id: 'largest' as Card, icon: Folder, title: tr('Largest', 'Terbesar'), note: folders.value[0] ? name(folders.value[0].path) : '', value: folders.value[0] ? gigabytes(folderBytes(folders.value[0])) : undefined },
+  { id: 'tools' as Card, icon: Wrench, title: groups.tools.title(), note: tr('clean them in the tool itself', 'bersihkan dari alatnya'), value: gigabytes(total(tools.value)), isEnabled: tools.value.length > 0 },
+])
+const legend = computed(() => (Object.keys(groups) as DiskGroup[]).map((id) => ({ id, ...groups[id], bytes: shares.value?.[id] ?? 0 })).filter((group) => group.bytes > 0))
+
+/** Path of the selected tile. Starts with the largest folder. */
+const picked = ref<string | null>(null)
+const selected = computed(() => folders.value.find((folder) => folder.path === picked.value) ?? folders.value[0] ?? null)
+/** The first click selects, the second one opens. */
+function pick(path: string) {
+  if (selected.value?.path === path) show(path)
+  else picked.value = path
+}
+const panel = computed(() => {
+  const folder = selected.value
+  if (!folder) return null
+  const tint = groups[groupOf(folder)].tint
+  const shown = folder.parts.filter((part) => part.bytes > 0).slice(0, 5)
+  const rest = folderBytes(folder) - shown.reduce((sum, part) => sum + part.bytes, 0)
+  const lines = [...shown.map((part, index) => ({ name: part.name, bytes: part.bytes, color: color(tint, 1 - index * 0.16) })), ...(rest > 0 ? [{ name: tr('Others', 'Lainnya'), bytes: rest, color: color(tint, 0.2) }] : [])]
+  return {
+    title: name(folder.path), headline: folder.isReadable ? gigabytes(folderBytes(folder)) : tr('Unknown', 'Tidak diketahui'),
+    caption: `${Math.round(folderBytes(folder) / Math.max(total(folders.value), 1) * 100)}% ${tr('of what was measured', 'dari yang diukur')}`,
+    bar: lines.map(({ bytes, color }) => ({ share: bytes, color })), lines: lines.map(({ bytes, ...line }) => ({ ...line, value: gigabytes(bytes) })), note: advice(folder),
+  }
+})
 
 const partsSize = computed(() => (currentParts.value ? gigabytes(currentParts.value.reduce((sum, part) => sum + part.bytes, 0)) : '…'))
 const isReadable = computed(() => (disk.trail.length === 1 ? current.value?.isReadable ?? false : disk.contents?.isReadable ?? !disk.isLoadingContents))
-const statement = computed(() => (disk.trail.length === 1 && current.value ? kinds[current.value.kind].advice() : disk.trail.length
+const statement = computed(() => (disk.trail.length === 1 && current.value ? advice(current.value) : disk.trail.length
   ? tr(`Part of ${name(disk.trail[0] ?? '')}.`, `Bagian dari ${name(disk.trail[0] ?? '')}.`)
   : ''))
 
@@ -33,8 +70,8 @@ function openPart(child: string) {
     </button>
     <header class="mb-6">
       <div class="flex flex-wrap items-center gap-2.5">
-        <span class="rounded-md px-2 py-0.5 text-[12px] font-semibold" :class="kinds[current.kind].tint">{{ kinds[current.kind].title() }}</span>
-        <h1 class="text-[26px] font-bold tracking-tight min-[1320px]:text-[32px]">{{ name(currentPath) }}</h1>
+        <span class="rounded-md px-2 py-0.5 text-[12px] font-semibold" :style="{ color: color(groups[groupOf(current)].tint), background: color(groups[groupOf(current)].tint, 0.12) }">{{ groups[groupOf(current)].title() }}</span>
+        <h1 class="text-[26px] font-bold tracking-tight wide:text-[32px]">{{ name(currentPath) }}</h1>
       </div>
       <p class="mt-1.5 text-[15px] text-dim">{{ currentPath }}</p>
       <p class="mt-3 max-w-[620px] text-[14px] text-ink/85">{{ statement }}</p>
@@ -54,16 +91,7 @@ function openPart(child: string) {
   </div>
 
   <template v-else>
-    <header class="mb-8">
-      <div class="flex items-center justify-between gap-4">
-        <h1 class="text-[26px] font-bold tracking-tight min-[1320px]:text-[32px]">{{ title }}</h1>
-        <button v-if="disk.folders" :disabled="disk.isMeasuring"
-          class="flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-line px-3 text-[13px] font-medium hover:bg-rail disabled:opacity-45" @click="measure">
-          <component :is="disk.isMeasuring ? LoaderCircle : RotateCw" :size="14" :class="{ 'animate-spin': disk.isMeasuring }" />{{ tr('Scan again', 'Pindai ulang') }}
-        </button>
-      </div>
-      <p class="mt-1.5 text-[15px] text-dim">{{ subtitle }}</p>
-    </header>
+    <ScreenHeader :title="title" :subtitle="subtitle"><ScanButton v-if="disk.folders" :is-busy="disk.isMeasuring" @scan="measure" /></ScreenHeader>
 
     <div v-if="disk.failed" class="rounded-lg bg-rail p-4">
       <p class="text-[14px] text-amber">{{ tr('The scan did not finish. Nothing was changed.', 'Pemindaian tidak selesai. Tidak ada yang diubah.') }}</p>
@@ -79,17 +107,19 @@ function openPart(child: string) {
     </div>
 
     <template v-else>
-      <DiskTiles v-if="folders.length" :folders="folders" @open="show" />
-      <div class="mt-5 flex flex-wrap gap-x-10 gap-y-3">
-        <div v-for="group in legend" :key="group.kind" class="flex items-center gap-2.5">
-          <i class="size-2.5 rounded-sm" :class="group.dot" />
-          <span class="text-[13px] text-ink">{{ group.title() }}</span>
-          <span class="text-[13px] tabular-nums text-dim">{{ gigabytes(group.bytes) }}</span>
+      <ToolCards v-model="card" :cards="cards" class="mb-6" />
+      <SplitView v-if="card === 'map' && folders.length">
+        <DiskTiles :folders="folders" :selected="selected?.path ?? null" class="h-[420px] wide:h-[500px]" @pick="pick" />
+        <div class="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-[13.5px]">
+          <p v-for="group in legend" :key="group.id" class="flex items-center gap-2"><i class="size-2.5 rounded-sm" :style="{ background: color(group.tint) }" /><span class="font-semibold">{{ group.title() }}</span><span class="text-dim tabular-nums">{{ gigabytes(group.bytes) }}</span></p>
         </div>
-      </div>
-      <div class="mt-8">
-        <DiskRows :folders="folders" @open="show" />
-      </div>
+        <template #panel>
+          <SidePanel v-if="panel && selected" v-bind="panel">
+            <button type="button" class="mt-[18px] flex h-9 items-center gap-2 rounded-lg bg-brand px-3.5 text-[13.5px] font-semibold text-white hover:bg-brand/90" @click="show(selected.path)">{{ tr('See inside', 'Lihat isinya') }}<ArrowRight :size="15" /></button>
+          </SidePanel>
+        </template>
+      </SplitView>
+      <DiskRows v-else :key="card" :folders="card === 'tools' ? tools : folders" @open="show" />
       <p class="mt-5 text-[13px] text-dim">{{ tr('System files, other drives and folders Windows protects are not counted. So are files that exist only in the cloud.', 'File sistem, drive lain, dan folder yang dilindungi Windows tidak ikut dihitung. File yang hanya ada di cloud juga tidak.') }}</p>
     </template>
   </template>

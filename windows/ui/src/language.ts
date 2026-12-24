@@ -52,3 +52,16 @@ export function ago(seconds: number) {
   const [unit, length] = steps.find(([, length]) => passed >= length) ?? ['second', 1]
   return new Intl.RelativeTimeFormat(locale()).format(-Math.floor(passed / length), unit).replace(' yang lalu', ' lalu')
 }
+
+/** "09:15". */
+export const clock = (seconds: number) => new Date(seconds * 1000).toLocaleTimeString(locale(), { timeStyle: 'short' })
+
+/** "Today", "Monday 3 June", and with the year for an older one. Takes milliseconds. */
+export function dayName(day: number) {
+  const date = new Date(day)
+  const daysAgo = Math.round((new Date().setHours(0, 0, 0, 0) - day) / 86_400_000)
+  if (daysAgo === 0) return tr('Today', 'Hari ini')
+  if (daysAgo === 1) return tr('Yesterday', 'Kemarin')
+  const isThisYear = date.getFullYear() === new Date().getFullYear()
+  return date.toLocaleDateString(locale(), { day: 'numeric', month: 'long', ...(isThisYear ? { weekday: 'long' } : { year: 'numeric' }) })
+}
