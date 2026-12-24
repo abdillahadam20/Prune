@@ -10,11 +10,8 @@ public struct InstalledApp: Equatable, Sendable {
     /// Why Prune will not uninstall it.
     public enum Blocker: Equatable, Sendable {
         case running
-        /// Homebrew needs a password for it, or would remove more than this app.
+        /// Homebrew needs a password for its own parts, or would remove more than this app.
         case homebrew(HomebrewCask)
-        /// Finder also removes the extension; moving the app alone would leave it behind.
-        case systemExtension
-        case needsAdmin
         /// macOS asks for "App Management" before one app may change another.
         case needsPermission
     }
@@ -32,6 +29,11 @@ public struct InstalledApp: Equatable, Sendable {
     public var blocker: Blocker?
     /// Set when Homebrew installed it.
     public var cask: HomebrewCask?
+    /// Finder has to move it, and macOS asks for the Mac's password.
+    public var asksPassword = false
+
+    /// Homebrew deletes the app for good, so only its files can be put back.
+    public var isDeletedByHomebrew: Bool { cask != nil && !asksPassword }
 
     public var bytes: Int64 { appBytes + leftoverBytes }
 

@@ -11,7 +11,7 @@ struct PlanBar: View {
     private var items: [PlanItem] { state.planItems }
     private var disk: [PlanItem] { items.filter { $0.isCleanup || $0.isOwnWork } }
     private var uninstalls: [PlanItem] { items.filter(\.isUninstall) }
-    private var hasHomebrew: Bool { uninstalls.contains(where: \.isFromHomebrew) }
+    private var hasHomebrew: Bool { uninstalls.contains(where: \.isDeletedByHomebrew) }
     private var apps: [PlanItem] { items.filter(\.isApp) }
     private var hasResults: Bool { state.planResults != nil }
 

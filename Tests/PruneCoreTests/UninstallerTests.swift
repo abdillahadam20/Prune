@@ -147,6 +147,29 @@ private func uninstall(_ app: InstalledApp, _ box: Sandbox) -> ActionOutcome {
     #expect(trashed == ["dev.sample.paint.plist"])
 }
 
+@Test func letsFinderMoveAnAppThatTakesAPassword() throws {
+    let box = try Sandbox()
+    defer { box.remove() }
+    try addApp(box, "Tunnel", id: "dev.sample.tunnel")
+    try box.write("Applications/Tunnel.app/Contents/Library/SystemExtensions/a")
+    try box.write("Library/Preferences/dev.sample.tunnel.plist")
+    let app = try #require(find(box).first)
+    #expect(app.asksPassword && app.blocker == nil)
+    var trashed: [String] = []
+    let run = { (finder: @escaping (URL) -> Finder.Answer) in
+        Uninstaller.uninstall(app, home: box.root, folders: [box.folder("Applications")], casks: [:], trash: { trashed.append($0.lastPathComponent) }, finder: finder)
+    }
+    #expect(run { _ in .cancelled } == .skipped(.cancelled) && run { _ in .notAllowed } == .failed(.finderNotAllowed))
+    // Finder says yes and the app is still there.
+    #expect(run { _ in .moved } == .failed(.notPermitted) && trashed.isEmpty)
+    guard case .done(_, nil) = run({ (try? FileManager.default.removeItem(at: $0)) == nil ? .failed : .moved }) else { Issue.record("not uninstalled"); return }
+    #expect(trashed == ["dev.sample.tunnel.plist"])
+
+    #expect(Finder.answer(status: 1, errors: "execution error: Finder got an error: User canceled. (-128)") == .cancelled)
+    #expect(Finder.answer(status: 1, errors: "Not authorized to send Apple events to Finder. (-1743)") == .notAllowed)
+    #expect(Finder.answer(status: 1, errors: "?") == .failed && Finder.answer(status: 0, errors: "") == .moved)
+}
+
 @Test func leavesHarderCasksToTheTerminal() {
     let isSimple = { (parts: String, blocks: String) in
         HomebrewCask.isSimple(receipt: Data(#"{"uninstall_flight_blocks": \#(blocks), "uninstall_artifacts": [\#(parts)]}"#.utf8), prefix: "/opt/homebrew") { $0 == "system.one" }

@@ -54,12 +54,13 @@ struct PlanQuestion: View {
                     group(tr("Temporary files", "File sementara"), caches,
                           tr("Deleted for good, not to the Trash. Apps make them again when they need them.",
                              "Dihapus permanen, tidak masuk ke Trash. App membuatnya lagi saat butuh."))
-                    group("Uninstall", uninstalls.filter { !$0.isFromHomebrew },
+                    group("Uninstall", uninstalls.filter { !$0.isDeletedByHomebrew },
                           tr("The apps, their settings and saved data move to the Trash, so you can still put them back.",
                              "App, pengaturan, dan data tersimpannya dipindah ke Trash, jadi masih bisa dikembalikan."))
-                    group(tr("Uninstall with Homebrew", "Uninstall lewat Homebrew"), uninstalls.filter(\.isFromHomebrew),
+                    group(tr("Uninstall with Homebrew", "Uninstall lewat Homebrew"), uninstalls.filter(\.isDeletedByHomebrew),
                           tr("Homebrew deletes these apps for good; you can install them again. Their settings and saved data move to the Trash.",
                              "Homebrew menghapus app ini permanen, tapi bisa dipasang lagi. Pengaturan dan data tersimpannya dipindah ke Trash."))
+                    if uninstalls.contains(where: \.asksPassword) { passwordNote }
                     group(tr("Apps to quit", "App yang ditutup"), apps,
                           tr("They quit the normal way. An app may ask you to save first.",
                              "Ditutup dengan cara biasa. App bisa meminta kamu menyimpan dulu."))
@@ -73,6 +74,19 @@ struct PlanQuestion: View {
             .frame(height: min(listHeight, 460))
             .scrollBounceBehavior(.basedOnSize)
         }
+    }
+
+    private var passwordNote: some View {
+        let names = uninstalls.filter(\.asksPassword).map(\.name).joined(separator: ", ")
+        return HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: "lock").foregroundStyle(Theme.ink)
+            Text(tr("macOS will ask for your Mac's password for \(names). You type it in macOS's own window, so Prune never sees it. The first time, macOS also asks whether Prune may use Finder.",
+                    "macOS akan minta password Mac kamu untuk \(names). Kamu mengetiknya di jendela macOS, jadi Prune tidak pernah melihatnya. Pertama kali, macOS juga bertanya apakah Prune boleh memakai Finder."))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .font(.system(size: 12.5))
+        .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.paper, in: RoundedRectangle(cornerRadius: 10))
     }
 
     private var ownNote: String {

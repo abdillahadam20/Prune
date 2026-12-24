@@ -28,6 +28,6 @@ plutil -replace CFBundleVersion -string "$(git rev-list --count HEAD 2>/dev/null
 
 # Without an identity the signature is "ad hoc": fine on this Mac, but macOS forgets
 # granted permissions whenever the app is rebuilt.
-codesign --force --options runtime --sign "${SIGN_IDENTITY:--}" "$APP"
+codesign --force --options runtime --entitlements packaging/Prune.entitlements --sign "${SIGN_IDENTITY:--}" "$APP"
 codesign --verify --strict "$APP"
 echo "$APP $VERSION"

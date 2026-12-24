@@ -68,7 +68,7 @@ func printInstalled() async {
     for app in await InstalledAppScanner.scan() {
         let sign = app.lastSign.map { "\($0.formatted(.iso8601.year().month().day())) \(app.evidence!)" } ?? "tanpa catatan"
         print("\(app.isRare() ? "jarang " : "       ")\(ByteFormat.gigabytes(app.appBytes)) + \(ByteFormat.gigabytes(app.leftoverBytes))  \(app.name)  [\(sign)]"
-            + (app.blocker.map { "  \($0)" } ?? ""))
+            + (app.asksPassword ? "  butuh password" : "") + (app.blocker.map { "  \($0)" } ?? ""))
         for file in app.leftovers { print("         \(file.path)") }
     }
 }

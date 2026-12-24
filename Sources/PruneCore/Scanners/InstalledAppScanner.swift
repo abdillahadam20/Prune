@@ -30,10 +30,11 @@ public enum InstalledAppScanner {
             // Two copies share their files, so neither may take them along.
             let isShared = bundles.contains { $0.url != app.url && ($0.id == app.id || $0.name == app.name) }
             let leftovers = isShared ? [] : leftovers(bundleID: app.id, name: app.name, home: home)
+            let access = access(to: app.url)
             let sign = lastSign(of: app.url, leftovers: leftovers)
             return InstalledApp(url: app.url, bundleID: app.id, name: app.name, lastSign: sign?.date, evidence: sign?.evidence,
                                 leftovers: leftovers, appBytes: 0, leftoverBytes: 0,
-                                blocker: blocker(of: app.url, programs: programs, cask: cask), cask: cask)
+                                blocker: blocker(of: app.url, access: access, programs: programs, cask: cask), cask: cask, asksPassword: access == .password)
         }
     }
 
@@ -111,12 +112,10 @@ public enum InstalledAppScanner {
 
     // MARK: Blockers
 
-    private static func blocker(of app: URL, programs: [String], cask: HomebrewCask?) -> InstalledApp.Blocker? {
+    private static func blocker(of app: URL, access: Access, programs: [String], cask: HomebrewCask?) -> InstalledApp.Blocker? {
         if programs.contains(where: { isRunning($0, of: app) }) { return .running }
-        let own = ownBlocker(of: app)
-        // Homebrew would leave the extension behind too.
-        guard let cask, own != .systemExtension else { return own }
-        return (own == nil || own == .needsPermission) && cask.isSimple ? own : .homebrew(cask)
+        if let cask, !cask.isSimple { return .homebrew(cask) }
+        return access == .permission ? .needsPermission : nil
     }
 
     /// macOS starts widgets and share buttons by itself, also for an app nobody opened, and there is no way to quit them.
@@ -127,12 +126,14 @@ public enum InstalledAppScanner {
         }
     }
 
-    private static func ownBlocker(of app: URL) -> InstalledApp.Blocker? {
-        if exists(app.appendingPathComponent("Contents/Library/SystemExtensions")) { return .systemExtension }
+    private enum Access { case free, password, permission }
+
+    private static func access(to app: URL) -> Access {
+        if exists(app.appendingPathComponent("Contents/Library/SystemExtensions")) { return .password }
         // Moving a folder needs write access to the folder itself, not just to where it lies.
-        if access(app.path, W_OK) == 0 { return nil }
+        if Darwin.access(app.path, W_OK) == 0 { return .free }
         var info = stat()
-        return errno == EPERM && lstat(app.path, &info) == 0 && info.st_uid == getuid() ? .needsPermission : .needsAdmin
+        return errno == EPERM && lstat(app.path, &info) == 0 && info.st_uid == getuid() ? .permission : .password
     }
 
     /// App path to cask. Homebrew leaves a link to each app it installed at Caskroom/name/version/.

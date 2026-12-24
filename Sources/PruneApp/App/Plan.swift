@@ -22,8 +22,9 @@ struct PlanItem: Identifiable, Equatable {
     var isWorktree: Bool { if case .worktree = target { true } else { false } }
     var isCache: Bool { if case .cache = target { true } else { false } }
     var isUninstall: Bool { if case .uninstall = target { true } else { false } }
-    /// Homebrew deletes the app for good, so only its files can be put back.
-    var isFromHomebrew: Bool { if case .uninstall(let app) = target { app.cask != nil } else { false } }
+    /// Gone for good, unlike other apps, which go to the Trash.
+    var isDeletedByHomebrew: Bool { if case .uninstall(let app) = target { app.isDeletedByHomebrew } else { false } }
+    var asksPassword: Bool { if case .uninstall(let app) = target { app.asksPassword } else { false } }
     var isCleanup: Bool { isWorktree || isCache }
     var isOwnWork: Bool {
         switch target {
@@ -127,6 +128,8 @@ private extension ActionOutcome.Reason {
         case .gitRefused: tr("git refused to delete it", "git menolak menghapusnya")
         case .notPermitted: tr("macOS did not allow it, nothing changed", "macOS tidak mengizinkan, tidak ada yang diubah")
         case .homebrewRefused(let command): tr("Homebrew could not do it. In the Terminal: ", "Homebrew tidak bisa melakukannya. Di Terminal: ") + command
+        case .cancelled: tr("you cancelled, nothing changed", "kamu batalkan, tidak ada yang diubah")
+        case .finderNotAllowed: tr("allow Prune to use Finder in System Settings, Privacy & Security, Automation", "izinkan Prune memakai Finder di Pengaturan Sistem, Privasi & Keamanan, Otomatisasi")
         case .notResponding: tr("the app does not respond", "app tidak merespons")
         }
     }

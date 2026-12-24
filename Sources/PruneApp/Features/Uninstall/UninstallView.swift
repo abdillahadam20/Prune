@@ -137,7 +137,7 @@ struct UninstallView: View {
     private var panel: some View {
         let ticked = state.uninstallItems.filter(state.isPlanned)
         let total = ticked.total
-        let hasHomebrew = ticked.contains(where: \.isFromHomebrew)
+        let hasHomebrew = ticked.contains(where: \.isDeletedByHomebrew)
         let names = ticked.map(\.name).joined(separator: ", ")
         let bar: [(share: Double, color: Color)] = ticked.enumerated().map { index, item in
             (Double(item.bytes), violet(index, of: ticked.count))

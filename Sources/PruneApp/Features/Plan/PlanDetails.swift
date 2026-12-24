@@ -82,7 +82,7 @@ struct PlanDetails: View {
             if !uninstalls.isEmpty {
                 group(.uninstall, ByteFormat.gigabytes(uninstalls.total)) {
                     ForEach(uninstalls) { row($0.name, $0.size) }
-                    if uninstalls.contains(where: { !$0.isFromHomebrew }) { Text(tr("The disk space comes back once you empty the Trash.", "Ruang disk baru kembali setelah Trash dikosongkan."))
+                    if uninstalls.contains(where: { !$0.isDeletedByHomebrew }) { Text(tr("The disk space comes back once you empty the Trash.", "Ruang disk baru kembali setelah Trash dikosongkan."))
                         .font(.system(size: 12.5)).foregroundStyle(Theme.dim)
                         .frame(maxWidth: .infinity, alignment: .leading) }
                 }

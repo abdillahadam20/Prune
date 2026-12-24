@@ -19,7 +19,7 @@ struct InstalledRow: View {
                         Image(nsImage: NSWorkspace.shared.icon(forFile: app.url.path)).resizable().frame(width: 36, height: 36)
                         VStack(alignment: .leading, spacing: 3) {
                             Text(app.name).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.ink)
-                            Text(app.signOfUse + (app.cask == nil ? "" : tr(", from Homebrew", ", dari Homebrew"))).font(.system(size: 12.5)).foregroundStyle(Theme.dim)
+                            Text(app.signOfUse + (app.cask == nil ? "" : tr(", from Homebrew", ", dari Homebrew")) + (app.asksPassword ? tr(", asks for your password", ", minta password") : "")).font(.system(size: 12.5)).foregroundStyle(Theme.dim)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
@@ -30,7 +30,7 @@ struct InstalledRow: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(ticked ? [.isButton, .isSelected] : .isButton)
                 if let blocker = app.blocker {
-                    BlockerHint(app: app, blocker: blocker).frame(width: 170, alignment: .leading)
+                    BlockerHint(blocker: blocker).frame(width: 170, alignment: .leading)
                 } else if showsSizes {
                     sizes.frame(width: 170, alignment: .leading)
                 }
@@ -61,7 +61,6 @@ struct InstalledRow: View {
 
 /// Why the row cannot be ticked, and the way that does work.
 private struct BlockerHint: View {
-    let app: InstalledApp
     let blocker: InstalledApp.Blocker
 
     var body: some View {
@@ -74,8 +73,6 @@ private struct BlockerHint: View {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(command, forType: .string)
             }
-        case .systemExtension, .needsAdmin:
-            link(tr("Remove in Finder", "Hapus lewat Finder"), help: tr("Shows this app in Finder", "Menampilkan app ini di Finder") + (app.cask.map { tr(". Afterwards, in the Terminal: ", ". Setelah itu, di Terminal: ") + $0.command } ?? "")) { NSWorkspace.shared.activateFileViewerSelecting([app.url]) }
         }
     }
 

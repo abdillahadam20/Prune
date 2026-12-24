@@ -411,7 +411,7 @@ final class AppState {
             }.value
             if let outcome = outcomes[item.id] { takeOffLists(item, outcome) }
         }
-        planResults = items.compactMap { item in outcomes[item.id].map { PlanResult(item: item, outcome: $0, isInTrash: (item.isUninstall && !item.isFromHomebrew) || (item.isOwnWork && way == .trash)) } }
+        planResults = items.compactMap { item in outcomes[item.id].map { PlanResult(item: item, outcome: $0, isInTrash: (item.isUninstall && !item.isDeletedByHomebrew) || (item.isOwnWork && way == .trash)) } }
         tickedApps = []
         isRunningPlan = false
         // Sizes on the map are old now.

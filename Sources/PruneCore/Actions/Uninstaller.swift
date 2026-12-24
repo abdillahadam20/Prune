@@ -3,10 +3,11 @@ import Foundation
 /// Call it only from the Plan, after the user confirmed.
 public enum Uninstaller {
     /// Moves the app and its files to the Trash. An app from Homebrew is deleted by Homebrew, and only its files go to the Trash.
+    /// Where it takes a password, Finder does the moving.
     public static func uninstall(_ app: InstalledApp, home: URL = FileManager.default.homeDirectoryForCurrentUser,
                                  folders: [URL]? = nil, casks: [String: HomebrewCask]? = nil,
                                  trash: (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) },
-                                 brew: ((HomebrewCask) -> Bool)? = nil) -> ActionOutcome {
+                                 finder: ((URL) -> Finder.Answer)? = nil, brew: ((HomebrewCask) -> Bool)? = nil) -> ActionOutcome {
         // Look again: the app may have been opened, replaced or removed since the scan.
         let now = InstalledAppScanner.find(home: home, folders: folders ?? InstalledAppScanner.folders(home: home), casks: casks ?? InstalledAppScanner.homebrewCasks())
         guard let current = now.first(where: { $0.url == app.url && $0.bundleID == app.bundleID }) else {
@@ -14,11 +15,21 @@ public enum Uninstaller {
         }
         guard current.blocker == nil else { return .skipped(current.blocker == .running ? .stillRunning : .offLimits) }
         // The question said whether the app can be put back.
-        guard current.cask == app.cask else { return .skipped(.changedSinceScan) }
+        guard current.cask == app.cask, current.asksPassword == app.asksPassword else { return .skipped(.changedSinceScan) }
 
         var moved = FolderSize.measure(app.url)
         var isUnfinished = false
-        if let cask = current.cask {
+        if current.asksPassword {
+            switch finder?(app.url) ?? Finder.trash(app.url) {
+            case .moved: break
+            case .cancelled: return .skipped(.cancelled)
+            case .notAllowed: return .failed(.finderNotAllowed)
+            case .failed: return .failed(.notPermitted)
+            }
+            guard !InstalledAppScanner.exists(app.url) else { return .failed(.notPermitted) }
+            // The app is in the Trash. This only clears Homebrew's record of it.
+            if let cask = current.cask { isUnfinished = !(brew?(cask) ?? cask.uninstall()) }
+        } else if let cask = current.cask {
             isUnfinished = !(brew?(cask) ?? cask.uninstall())
             // Homebrew puts the app back when it cannot finish, and then its files stay too.
             guard !InstalledAppScanner.exists(app.url) else { return .failed(.homebrewRefused(command: cask.command)) }
@@ -33,7 +44,7 @@ public enum Uninstaller {
             do {
                 try trash(file)
                 // For an app from Homebrew only what is gone for good counts.
-                if current.cask == nil { moved = moved + size }
+                if !current.isDeletedByHomebrew { moved = moved + size }
             } catch { kept += 1 }
         }
         if isUnfinished, let cask = current.cask { return .done(freed: moved.freeable, note: .homebrewUnfinished(command: cask.command)) }
