@@ -6,7 +6,8 @@ use crate::{browser, Scan, Scanned};
 use prune_core::pull_requests::{self, OwnPullRequest, Problem, PullRequest};
 use prune_core::work::{now, WorkCategory};
 use prune_core::work_details::{self, WorkDetails};
-use prune_core::{folders, paths};
+use prune_core::open_in::{self, Homes, Tool};
+use prune_core::{folder_picker, folders, paths};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -106,6 +107,26 @@ pub async fn open_work(scanned: State<'_, Scanned>, path: PathBuf, with: Opening
         };
         program.spawn().map(|_| ()).map_err(|error| error.to_string())
     }).await?
+}
+
+/// Git apps and editors on this PC.
+#[tauri::command]
+pub async fn tools() -> Result<Vec<Tool>, String> { background(|| open_in::installed(&Homes::of_this_user())).await }
+
+#[tauri::command]
+pub async fn open_with(scanned: State<'_, Scanned>, path: PathBuf, tool: String) -> Result<(), String> {
+    if !scanned.read()?.holds(&path) { return Err("that folder was not in the last scan".into()) }
+    background(move || {
+        if !path.is_dir() { return Err("that folder is gone".into()) }
+        let mut program = open_in::open(&tool, &path, &Homes::of_this_user()).ok_or("that app is not installed")?;
+        program.spawn().map(|_| ()).map_err(|error| error.to_string())
+    }).await?
+}
+
+/// Empty when the user cancels.
+#[tauri::command]
+pub async fn choose_folders(title: String, button: String) -> Result<Vec<PathBuf>, String> {
+    background(move || folder_picker::pick(&title, &button)).await?.ok_or_else(|| "the window for choosing folders did not open".into())
 }
 
 #[cfg(windows)]

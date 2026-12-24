@@ -4,7 +4,7 @@ import { ago, tr } from './language'
 import { folderName } from './wording'
 
 /** How far a folder without git is. Only dates and the user's own mark can tell. */
-export type Progress = 'active' | 'finished'
+export type Progress = 'active' | 'untouched' | 'finished'
 
 /** When the user called a folder finished, in seconds. A change after that puts it back in progress. */
 const finished = reactive<Record<string, number>>(saved())
@@ -14,7 +14,7 @@ function saved() {
 
 export function progress(folder: FolderWork): Progress {
   const marked = finished[folder.path]
-  return marked && folder.latest.changedAt <= marked ? 'finished' : 'active'
+  return marked && folder.latest.changedAt <= marked ? 'finished' : folder.files.length ? 'active' : 'untouched'
 }
 
 export function setFinished(folder: FolderWork, isFinished: boolean) {
@@ -25,6 +25,7 @@ export function setFinished(folder: FolderWork, isFinished: boolean) {
 
 export const progresses: Record<Progress, { title: () => string; tint: string }> = {
   active: { title: () => tr('In progress', 'Sedang dikerjakan'), tint: 'text-blue bg-blue/12' },
+  untouched: { title: () => tr('Untouched for a month', 'Lama tidak disentuh'), tint: 'text-amber bg-amber/12' },
   finished: { title: () => tr('Finished', 'Selesai'), tint: 'text-green bg-green/12' },
 }
 

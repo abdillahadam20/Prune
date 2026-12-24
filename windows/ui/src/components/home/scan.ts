@@ -1,9 +1,9 @@
 import { disk, total as mapTotal } from '../../disk'
 import { counted, gigabytes, tr } from '../../language'
-import { cleanItems, openWork, state, total, type ScanStep } from '../../state'
+import { activeFolders, cleanItems, openWork, state, total, type ScanStep } from '../../state'
 
 export const scanWords: Record<ScanStep, { name: () => string; title: () => string; result: () => string }> = {
-  projects: { name: () => tr('Projects', 'Proyek'), title: () => tr('Looking for projects…', 'Mencari proyek…'), result: () => counted(openWork.value.length, 'task', 'pekerjaan') },
+  projects: { name: () => tr('Projects', 'Proyek'), title: () => tr('Looking for projects…', 'Mencari proyek…'), result: () => counted(openWork.value.length + activeFolders.value.length, 'task', 'pekerjaan') },
   sizes: { name: () => tr('Sizes', 'Ukuran'), title: () => tr('Measuring sizes…', 'Menghitung ukuran…'), result: () => state.cleanable ? tr(`${gigabytes(total(cleanItems.value))} can go`, `${gigabytes(total(cleanItems.value))} bisa dihapus`) : '' },
   apps: { name: () => tr('Apps', 'App'), title: () => tr('Checking apps…', 'Memeriksa app…'), result: () => state.installed ? counted(state.installed.length, 'app', 'app') : '' },
   folders: { name: () => tr('Folders', 'Folder'), title: () => tr('Measuring folders…', 'Mengukur folder…'), result: () => disk.folders ? gigabytes(mapTotal(disk.folders)) : '' },

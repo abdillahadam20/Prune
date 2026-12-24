@@ -32,6 +32,21 @@ pub fn is_link(meta: &std::fs::Metadata) -> bool {
     }
 }
 
+/// What Explorer does not show, such as AppData, the page file and desktop.ini.
+pub fn is_hidden(meta: &std::fs::Metadata) -> bool {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        const HIDDEN: u32 = 0x2;
+        meta.file_attributes() & HIDDEN != 0
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = meta;
+        false
+    }
+}
+
 /// OneDrive and others: listed here, stored elsewhere. Opening one would download it.
 pub fn is_cloud(meta: &std::fs::Metadata) -> bool {
     #[cfg(windows)]

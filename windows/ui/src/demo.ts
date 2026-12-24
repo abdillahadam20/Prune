@@ -1,5 +1,5 @@
 import type {
-  Category, Cleanable, CommitDetails, CommitFile, DiffLine, DiskContents, DiskFolder, DiskPart, BranchLine, GitBranch, GitCommit, GitCopy,
+  Category, ChosenFolder, Cleanable, CommitDetails, CommitFile, DiffLine, DiskContents, DiskFolder, DiskPart, BranchLine, GitBranch, GitCommit, GitCopy,
   FolderWork, GitHistory, GitOutcome, GitRef, GraphRow, InstalledApp, OpenApp, OwnPullRequest, PullProblem, PullRequest, Pulls, Ran, Reading, State, Work, WorkDetails, WorkItem,
 } from './api'
 
@@ -36,7 +36,12 @@ const folder = (path: string, bytes: number, files: [string, number][], isLoose 
   return { path: `C:\\Users\\dina\\${path}`, isLoose, bytes: bytes * GB, files: changed, latest: changed[0]! }
 }
 
+const mainOf = (repo: string, hours: number, uncommittedFiles = 0): WorkItem => {
+  const item = task(repo, 'main', hours, 'active', { kind: 'main' }, { uncommittedFiles })
+  return { ...item, worktree: { ...item.worktree, path: item.repo, isMain: true } }
+}
 const work: Work = {
+  chosen: [],
   folders: [
     folder('Documents\\Campaign photos', 2.7, [['selection\\poster-final.psd', 5], ['selection\\poster-draft.psd', 29], ['raw\\DSC_0412.jpg', 77]]),
     folder('Documents\\Thesis', 0.24, [['chapter-3.docx', 22], ['sources.xlsx', 50]]),
@@ -46,6 +51,7 @@ const work: Work = {
   hasGithub: true,
   repos: ['C:\\Users\\dina\\Code\\web-shop', 'C:\\Users\\dina\\Code\\travel-blog'],
   items: [
+    mainOf('web-shop', 3, 1), mainOf('travel-blog', 1500),
     task('web-shop', 'feat/one-page-checkout', 2, 'active', { kind: 'unmerged', ahead: 3 }, { uncommittedFiles: 2 }),
     task('travel-blog', 'feat/dark-mode', 26, 'active', { kind: 'unmerged', ahead: 1 }),
     task('web-shop', 'feat/search-filters', 74, 'done', { kind: 'merged', into: 'main' }),
@@ -83,7 +89,7 @@ const workDetails = ({ path }: { path: string }): WorkDetails => {
 
 const local = 'C:\\Users\\dina\\AppData\\Local'
 const clean: Cleanable = {
-  worktrees: work.items.map((item, index) => ({ path: item.worktree.path, bytes: [2.1, 0.8, 1.4, 0.9, 0.6, 0.3][index]! * GB })),
+  worktrees: work.items.map((item, index) => ({ path: item.worktree.path, bytes: [3.2, 1.1, 2.1, 0.8, 1.4, 0.9, 0.6, 0.3][index]! * GB })),
   caches: [
     { id: 'gradle', isTool: true, name: 'Gradle', path: 'C:\\Users\\dina\\.gradle\\caches', bytes: 3.1 * GB },
     { id: 'npm', isTool: true, name: 'npm', path: `${local}\\npm-cache\\_cacache`, bytes: 1.8 * GB },
@@ -119,7 +125,7 @@ const run = ({ chosen: { worktrees, tasks, folders, caches, close, uninstall } }
     ? { id: item.path, outcome: { kind: 'skipped', reason: 'filesOpen' } }
     : { id: item.path, outcome: { kind: 'done', freed: item.bytes, note: null } }),
   ...clean.worktrees.filter((item) => tasks.includes(item.path)).map((item): Ran => ({ id: `task:${item.path}`, outcome: { kind: 'done', freed: item.bytes, note: { kind: 'branchKept' } } })),
-  ...work.folders.filter((item) => folders.includes(item.path)).map((item): Ran => ({ id: `folder:${item.path}`, outcome: { kind: 'done', freed: item.bytes, note: null } })),
+  ...[...work.folders, ...chosenFolders].filter((item) => folders.includes(item.path)).map((item): Ran => ({ id: `folder:${item.path}`, outcome: { kind: 'done', freed: item.bytes, note: null } })),
   ...clean.caches.filter((item) => caches.includes(item.id)).map((item): Ran => ({ id: item.id, outcome: { kind: 'done', freed: item.bytes, note: null } })),
 ]
 
@@ -411,6 +417,16 @@ const diskContents = ({ path }: { path: string }): DiskContents => {
   return { parts, isReadable: true }
 }
 
+const clients = 'D:\\Clients'
+const inClients = (name: string, bytes: number, hours: number, file: string): FolderWork => {
+  const latest = { path: file, changedAt: ago(hours) }
+  return { path: name ? `${clients}\\${name}` : clients, isLoose: !name, bytes: bytes * GB, files: hours < 720 ? [latest] : [], latest }
+}
+const chosenFolders = [inClients('Proposal', 0.12, 7, 'draft.docx'), inClients('', 0.05, 30, 'notes.txt'), inClients('Old photos', 3.4, 2900, 'one.jpg')]
+/** `?folders=gone` shows a disk that is not connected. */
+const readChosen = (path: string): ChosenFolder => new URLSearchParams(location.search).get('folders') === 'gone'
+  ? { path, isReachable: false, repos: [], folders: [] } : { path, isReachable: true, repos: work.repos, folders: chosenFolders }
+
 /** `?slow=3000` makes each step of a scan take that long, to see how it looks. */
 const pause = Number(new URLSearchParams(location.search).get('slow') ?? 0)
 const slowly = (answer: unknown) => () => new Promise((done) => setTimeout(() => done(answer), pause))
@@ -419,7 +435,14 @@ const icon = () => (new URLSearchParams(location.search).has('icons')
   ? Uint8ClampedArray.from({ length: 64 * 64 * 4 }, (_, at) => [38, 122, 76, Math.hypot((at >> 2) % 64 - 31.5, (at >> 8) - 31.5) < 30 ? 255 : 0][at % 4]!).buffer : new ArrayBuffer(0))
 
 export const answers: Record<string, unknown> = {
-  read_usage: readUsage, scan_work: slowly(work), scan_clean: slowly(clean), run_plan: run,
+  read_usage: readUsage, scan_work: async ({ searchesHome, chosen }: { searchesHome: boolean; chosen: string[] }) => {
+    await new Promise((done) => setTimeout(done, pause))
+    return { ...work, folders: searchesHome ? work.folders : [], items: searchesHome || chosen.length ? work.items : [], chosen: chosen.map(readChosen) }
+  },
+  // `?folders=none` stands for cancelling.
+  choose_folders: () => (new URLSearchParams(location.search).get('folders') === 'none' ? [] : [clients]),
+  tools: [{ id: 'fork', name: 'Fork' }, { id: 'vscode', name: 'VS Code' }], open_with: null,
+  scan_clean: slowly(clean), run_plan: run,
   work_details: workDetails, load_pull_requests: pullsWith(true), forget_pull_requests: pullsWith(false), open_pull_request: null, open_work: null,
   read_disk_map: slowly(map), read_disk_contents: diskContents,
   git_lines: gitLines, git_history: gitHistory, git_open_commit: null, git_commit: gitCommit, git_commit_diff: gitCommitDiff,

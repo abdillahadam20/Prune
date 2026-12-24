@@ -1,7 +1,7 @@
 //! Folders someone worked in lately, for people and projects without git. Only reads.
 
 use crate::folder_size::FolderSize;
-use crate::paths::{self, is_cloud, is_link};
+use crate::paths::{self, is_cloud, is_hidden, is_link};
 use serde::Serialize;
 use std::cmp::Reverse;
 use std::path::{Path, PathBuf};
@@ -100,6 +100,51 @@ pub fn recent(places: &[Place], repos: &[PathBuf], now: i64) -> Vec<FolderWork> 
     found.sort_by_key(|work| Reverse(work.latest.changed_at));
     found
 }
+
+/// A folder the user asked Prune to check, with what was found in it.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChosenFolder {
+    pub path: PathBuf,
+    /// False when it was moved, deleted, or sits on a disk that is not connected.
+    pub is_reachable: bool,
+    /// The git projects inside. Their worktrees are listed as tasks.
+    pub repos: Vec<PathBuf>,
+    /// Everything that is not under git, old work included.
+    pub folders: Vec<FolderWork>,
+}
+
+/// Windows, installed programs and what they store. Nobody's work, whatever folder is chosen.
+pub fn off_limits() -> Vec<PathBuf> {
+    ["SystemRoot", "ProgramFiles", "ProgramFiles(x86)", "ProgramW6432", "ProgramData", "APPDATA", "LOCALAPPDATA"].iter()
+        .filter_map(std::env::var_os).map(PathBuf::from).collect()
+}
+
+/// Looks at one folder the user chose: every folder directly inside is one piece of work, except where git is.
+pub fn chosen(root: &Path, repos: &[PathBuf], off_limits: &[PathBuf], now: i64) -> ChosenFolder {
+    let mut found = ChosenFolder { path: root.to_path_buf(), is_reachable: is_plain_folder(root), repos: vec![], folders: vec![] };
+    if !found.is_reachable { return found }
+    let here = paths::real(root);
+    found.repos = repos.iter().filter(|repo| paths::is_inside(&paths::real(repo), &here)).cloned().collect();
+    let off_limits: Vec<PathBuf> = off_limits.iter().map(|path| paths::real(path)).collect();
+    if has_git(root) || off_limits.iter().any(|place| paths::is_inside(&here, place)) { return found }
+
+    let children = children(root);
+    found.folders.extend(loose(root, &children, now));
+    for child in children.iter().filter(|child| is_plain_folder(child) && !is_in_cloud(child) && !has_git(child)) {
+        if SKIPPED.iter().any(|name| child.file_name().is_some_and(|own| own == *name)) { continue }
+        let full = paths::real(child);
+        // Also when it only holds such a place: C:\Users holds everyone's AppData.
+        let is_off = off_limits.iter().any(|place| paths::is_inside(place, &full) || paths::is_inside(&full, place));
+        if is_off || found.repos.iter().any(|repo| paths::is_inside(&paths::real(repo), &full)) { continue }
+        found.folders.extend(folder(child, now));
+    }
+    found.folders.sort_by_key(|work| Reverse(work.latest.changed_at));
+    found
+}
+
+/// A `.git` file marks a linked worktree, which its own project already lists.
+fn has_git(folder: &Path) -> bool { std::fs::symlink_metadata(folder.join(".git")).is_ok() }
 
 /// The same work as it is now; None when it is empty or gone.
 pub fn again(work: &FolderWork, now: i64) -> Option<FolderWork> {
@@ -204,7 +249,7 @@ fn is_plain_folder(path: &Path) -> bool {
 
 fn children(folder: &Path) -> Vec<PathBuf> {
     let Ok(entries) = std::fs::read_dir(folder) else { return vec![] };
-    let mut names: Vec<PathBuf> = entries.flatten().map(|entry| entry.path())
+    let mut names: Vec<PathBuf> = entries.flatten().filter(|entry| !entry.metadata().is_ok_and(|meta| is_hidden(&meta))).map(|entry| entry.path())
         .filter(|path| !path.file_name().is_some_and(|name| name.to_string_lossy().starts_with('.')))
         .collect();
     names.sort();
@@ -297,6 +342,40 @@ mod tests {
         let loose: Vec<bool> = found.iter().map(|work| work.is_loose).collect();
         assert_eq!(loose, [false, true]);
         assert!(found.iter().all(|work| work.bytes > 0));
+    }
+
+    #[test]
+    fn tells_git_and_plain_folders_apart_in_a_chosen_folder() {
+        let box_ = Sandbox::new();
+        let page = "x".repeat(5000);
+        box_.write("Clients/Shop/.git/HEAD", "x");
+        box_.write("Clients/Shop/readme.txt", &page);
+        // A worktree next to the project is a task, so it is not a plain folder here.
+        box_.write("Clients/Shop-fix/.git", "gitdir: somewhere");
+        box_.write("Clients/Proposal/draft.docx", &page);
+        box_.write("Clients/Old photos/one.jpg", &page);
+        age(&box_.path("Clients/Old photos/one.jpg"), 120);
+        box_.write("Clients/notes.txt", &page);
+        box_.write("Clients/Windows/System32/a.dll", &page);
+        box_.write("Clients/Users/dina/AppData/b.txt", &page);
+        std::fs::create_dir_all(box_.path("Clients/Empty")).unwrap();
+        let repos = [box_.path("Clients/Shop"), box_.path("Elsewhere/app")];
+        let off_limits = [box_.path("Clients/Windows"), box_.path("Clients/Users/dina/AppData")];
+
+        let found = chosen(&box_.path("Clients"), &repos, &off_limits, now());
+        assert!(found.is_reachable);
+        assert_eq!(found.repos, [box_.path("Clients/Shop")]);
+        let mut names: Vec<String> = found.folders.iter().map(|work| work.path.file_name().unwrap().to_string_lossy().into_owned()).collect();
+        // Untouched for long, and still listed because the user asked for this folder.
+        let old = found.folders.last().unwrap();
+        assert!(names.last().unwrap() == "Old photos" && old.files.is_empty() && old.latest.path == "one.jpg");
+        names.sort();
+        assert_eq!(names, ["Clients", "Old photos", "Proposal"]);
+
+        let project = chosen(&box_.path("Clients/Shop"), &repos, &off_limits, now());
+        assert!(project.repos.len() == 1 && project.folders.is_empty());
+        assert!(chosen(&box_.path("Clients/Windows"), &[], &off_limits, now()).folders.is_empty());
+        assert!(!chosen(&box_.path("Missing"), &[], &off_limits, now()).is_reachable);
     }
 
     #[test]

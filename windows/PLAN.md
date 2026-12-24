@@ -14,7 +14,7 @@ Goal: everything the Mac app does, on Windows 10 (22H2) and 11, with the same lo
 | Screen | Same as on the Mac | Different on Windows |
 | --- | --- | --- |
 | Home | Score, processor and memory graphs, a card per screen, the scan | Swap becomes the page file |
-| Work | Worktrees, folders without git, pull requests through `gh`, a page for each | Open in File Explorer and Terminal. Not yet: choosing other folders, opening in an editor |
+| Work | Worktrees, folders without git, pull requests through `gh`, folders the user chose, a page for each | Open in File Explorer, Terminal, or a git app or editor that is installed. Windows, installed programs and AppData are never listed as work, whatever folder is chosen |
 | Git | Changes, history per branch, commit, pull, push, branches | Git may be missing: say so and link to it |
 | Clean | Finished worktrees, npm, pnpm, Gradle | App caches are listed one by one, see below |
 | Optimize | Memory graph, idle apps, quit normally | Closing is `WM_CLOSE`, never `TerminateProcess` |

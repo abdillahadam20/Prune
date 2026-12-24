@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Check, Folder, GitPullRequest, Layers, LoaderCircle, Lock, Pencil } from 'lucide-vue-next'
+import { Check, Folder, FolderPlus, GitPullRequest, Layers, LoaderCircle, Lock, Pencil } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 import type { Category, WorkItem } from '../api'
 import { color } from '../colors'
@@ -9,35 +9,42 @@ import ScreenHeader from '../components/ScreenHeader.vue'
 import SidePanel from '../components/SidePanel.vue'
 import SplitView from '../components/SplitView.vue'
 import ToolCards from '../components/ToolCards.vue'
+import ChosenFolders from '../components/work/ChosenFolders.vue'
 import FolderDetail from '../components/work/FolderDetail.vue'
 import FolderRows from '../components/work/FolderRows.vue'
 import PlanTick from '../components/work/PlanTick.vue'
 import PullList from '../components/work/PullList.vue'
 import PullNotice from '../components/work/PullNotice.vue'
+import SearchScope from '../components/work/SearchScope.vue'
 import WorkDetail from '../components/work/WorkDetail.vue'
 import WorkRow from '../components/work/WorkRow.vue'
 import { progress } from '../folders'
 import { counted, gigabytes, tr } from '../language'
 import { pulls, setPulls } from '../pulls'
-import { openWork, openWorkPage, planItemOf, planItems, rescan, state, total } from '../state'
+import { allFolders as folders, chooseMore, openWork, openWorkPage, planItemOf, planItems, rescan, state, total } from '../state'
 import { displayName, groups, reason, removalBlocker, subtitle } from '../wording'
 
-const folders = computed(() => state.work?.folders ?? [])
+const hasChosen = computed(() => state.chosenRoots.length > 0)
+const choosingFailed = ref(false)
+const choose = () => chooseMore().then(() => { choosingFailed.value = false }, () => { choosingFailed.value = true })
 const finishedFolders = computed(() => folders.value.filter((folder) => progress(folder) === 'finished'))
 const openFolders = computed(() => folders.value.filter((folder) => progress(folder) !== 'finished'))
 
-const openedTask = computed(() => openWork.value.find((item) => item.worktree.path === state.openedWork))
+/** A task, or a project in a chosen folder. */
+const openedTask = computed(() => state.work?.items.find((item) => item.worktree.path === state.openedWork))
 const openedFolder = computed(() => folders.value.find((folder) => folder.path === state.openedWork))
 // A page whose work was deleted, or is not in the newest scan, gives way to the list.
 watch([openedTask, openedFolder], ([task, folder]) => { if (state.work && !task && !folder) state.openedWork = null })
 
 const title = computed(() => {
   if (!state.work) return tr('Work', 'Pekerjaan')
+  if (!openWork.value.length && !state.searchesHome && !hasChosen.value) return tr('No folder chosen', 'Belum ada folder')
+  if (!openWork.value.length && hasChosen.value) return tr('Your folders', 'Folder pilihanmu')
   if (!openWork.value.length) return folders.value.length ? tr('What you worked on lately', 'Yang baru kamu kerjakan') : tr('No open work', 'Tidak ada pekerjaan terbuka')
   const projects = new Set(openWork.value.map((item) => item.repo)).size
   return counted(openWork.value.length, 'open task', 'pekerjaan terbuka') + tr(' in ', ' di ') + counted(projects, 'project', 'proyek')
 })
-const about = computed(() => state.work && !openWork.value.length ? tr('Folders and files you changed in the last 30 days.', 'Folder dan file yang kamu ubah dalam 30 hari terakhir.')
+const about = computed(() => state.work && !openWork.value.length && hasChosen.value ? tr('Projects and folders in the places you chose.', 'Proyek dan folder di tempat yang kamu pilih.') : state.work && !openWork.value.length ? tr('Folders and files you changed in the last 30 days.', 'Folder dan file yang kamu ubah dalam 30 hari terakhir.')
   : tr('Each task is a copy of a project (a git worktree) opened for one job.', 'Tiap pekerjaan adalah salinan proyek yang dibuka untuk satu tugas.'))
 type Filter = 'all' | 'folders' | 'pulls' | Category
 const filter = ref<Filter>('all')
@@ -82,7 +89,8 @@ const sizeOf = (item: WorkItem) => {
   return found ? gigabytes(found.bytes) : ''
 }
 const blocker = (item: WorkItem) => (item.category === 'done' ? null : removalBlocker(item))
-const isEmpty = computed(() => !openWork.value.length && !folders.value.length)
+const hasNoPlace = computed(() => !state.searchesHome && !hasChosen.value)
+const isEmpty = computed(() => hasNoPlace.value || (!openWork.value.length && !folders.value.length && !hasChosen.value))
 const showsPulls = computed(() => filter.value === 'all' || filter.value === 'pulls')
 const showsFolders = computed(() => filter.value === 'all' || filter.value === 'folders')
 </script>
@@ -92,6 +100,7 @@ const showsFolders = computed(() => filter.value === 'all' || filter.value === '
   <FolderDetail v-else-if="openedFolder" :folder="openedFolder" />
   <template v-else>
     <ScreenHeader :title="title" :subtitle="about">
+      <button type="button" class="flex h-8 items-center gap-1.5 rounded-lg border border-line px-3 text-[13px] font-medium hover:bg-rail disabled:opacity-45" :disabled="state.isRunningPlan" @click="choose"><FolderPlus :size="14" />{{ tr('Choose folder', 'Pilih folder') }}</button>
       <button v-if="state.work?.hasGithub || pulls.isOn" type="button" :aria-pressed="pulls.isOn" :disabled="pulls.isLoading || state.isRunningPlan" class="flex h-8 items-center gap-1.5 rounded-lg border px-3 text-[13px] font-medium disabled:opacity-45"
         :class="pulls.isOn ? 'border-transparent bg-brand/12 text-brand' : 'border-line hover:bg-rail'"
         :title="pulls.isOn ? tr('Pull requests are shown. Click to turn off.', 'Status pull request ditampilkan. Klik untuk mematikan.') : tr('Show pull requests from GitHub. This uses the internet.', 'Tampilkan status pull request dari GitHub. Ini memakai internet.')" @click="setPulls(!pulls.isOn)">
@@ -99,12 +108,17 @@ const showsFolders = computed(() => filter.value === 'all' || filter.value === '
       </button>
       <ScanButton :is-busy="state.scanStep !== null" @scan="rescan" />
     </ScreenHeader>
+    <p v-if="choosingFailed" role="alert" class="mb-6 text-amber">{{ tr('The window for choosing folders did not open. Try again.', 'Jendela untuk memilih folder tidak terbuka. Coba lagi.') }}</p>
     <p v-if="state.scanFailed" class="mb-6 text-amber">{{ tr('The scan did not finish. Try again.', 'Pemindaian tidak selesai. Coba lagi.') }}</p>
     <p v-else-if="!state.work" class="text-dim">{{ tr('Looking for your projects…', 'Mencari pekerjaan kamu…') }}</p>
-    <template v-if="state.work && isEmpty">
+    <template v-if="state.work && hasNoPlace">
+      <p class="mb-4 text-dim">{{ tr('No folder is chosen, so there is nothing to show. Choose one above.', 'Belum ada folder yang dipilih, jadi belum ada yang bisa ditampilkan. Pilih dulu di atas.') }}</p>
+      <SearchScope />
+    </template>
+    <template v-else-if="state.work && isEmpty">
       <PullNotice />
       <PullList />
-      <p class="max-w-[520px] text-dim">{{ tr('Nothing changed in Desktop, Documents or Downloads in the last 30 days, and no git project has an open worktree.', 'Tidak ada yang berubah di Desktop, Documents, atau Downloads dalam 30 hari terakhir, dan tidak ada proyek git yang punya worktree terbuka.') }}</p>
+      <p class="max-w-[520px] text-dim">{{ tr('Nothing changed in Desktop, Documents or Downloads in the last 30 days, and no git project has an open worktree. Do you keep work somewhere else? Choose the folder above.', 'Tidak ada yang berubah di Desktop, Documents, atau Downloads dalam 30 hari terakhir, dan tidak ada proyek git yang punya worktree terbuka. Simpan kerjaan di tempat lain? Pilih foldernya di atas.') }}</p>
     </template>
     <template v-else-if="state.work">
       <ToolCards v-model="filter" :cards="cards" class="mb-6" />
@@ -116,7 +130,8 @@ const showsFolders = computed(() => filter.value === 'all' || filter.value === '
             <template #tick><PlanTick :item="planItemOf(item)" :name="displayName(item)" :blocker="blocker(item)" /></template>
           </WorkRow>
         </section>
-        <template v-if="showsFolders">
+        <ChosenFolders v-if="showsFolders && hasChosen" />
+        <template v-else-if="showsFolders">
           <FolderRows :title="tr('Folders you worked in', 'Folder yang kamu kerjakan')" :remark="tr('changed in the last 30 days', 'berubah dalam 30 hari terakhir')" :folders="openFolders" />
           <FolderRows :title="tr('Finished', 'Selesai')" :remark="tr('marked by you', 'kamu tandai sendiri')" :folders="finishedFolders" />
         </template>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ArrowUpRight, Clock, Folder, FolderOpen, GitBranch, GitGraph, GitPullRequest, HardDrive, LoaderCircle, Pencil, SquareTerminal, Zap } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
-import { openPullRequest, openWorkIn, workDetails, type ChangedKind, type WorkDetails, type WorkItem } from '../../api'
+import { openPullRequest, openWith, openWorkIn, workDetails, type ChangedKind, type WorkDetails, type WorkItem } from '../../api'
 import { git, openGit, selectCommit } from '../../git'
 import { ago, counted, gigabytes, tr } from '../../language'
 import { pullSummary } from '../../pulls'
@@ -10,6 +10,7 @@ import { displayName, groups, isMergedOnGitHub, reason, subtitle } from '../../w
 import ActionButton from './ActionButton.vue'
 import DetailList from './DetailList.vue'
 import DetailPage from './DetailPage.vue'
+import OpenInMenu from './OpenInMenu.vue'
 import PlanButton from './PlanButton.vue'
 
 const props = defineProps<{ item: WorkItem }>()
@@ -35,6 +36,7 @@ const planItem = computed(() => planItemOf(props.item))
 const statement = computed(() => {
   const { item } = props
   if (item.runningProgram) return tr(`${item.runningProgram} is working here right now.`, `${item.runningProgram} sedang bekerja di sini.`)
+  if (item.worktree.isMain) return item.uncommittedFiles === 0 ? tr('Everything in this project is committed.', 'Semua isi proyek ini sudah di-commit.') : `${reason(item)}.`
   if (item.category === 'active') return tr('This task is still in progress.', 'Pekerjaan ini masih berjalan.')
   if (item.category === 'needsCheck') return `${reason(item)}.`
   return isMissing.value ? tr("The folder is gone, only git's record is left.", 'Foldernya sudah tidak ada, tinggal catatannya di git.')
@@ -43,6 +45,7 @@ const statement = computed(() => {
 /** What deleting would mean, or what has to happen first. */
 const advice = computed(() => {
   const { item } = props
+  if (item.worktree.isMain) return tr('This is the project itself, so Prune only shows it. Extra copies made for one task are listed separately.', 'Ini proyeknya sendiri, jadi Prune hanya menampilkannya. Salinan untuk tugas tertentu muncul terpisah.')
   if (item.runningProgram) return tr('It cannot be deleted while a program uses it. Close the program first, then scan again.', 'Tidak bisa dihapus selama masih dipakai. Tutup programnya dulu, lalu pindai ulang.')
   if (item.category === 'done') {
     const size = bytes.value === null ? tr('its space', 'ruangnya') : gigabytes(bytes.value)
@@ -93,12 +96,13 @@ function showInGit() {
 </script>
 
 <template>
-  <DetailPage :pill="group.title()" :icon="group.icon" :tint="group.tint" :title="displayName(item)" :subtitle="subtitle(item)" :statement="statement" :advice="advice" :facts="facts" :problem="problem">
+  <DetailPage :pill="item.worktree.isMain ? tr('Git project', 'Proyek git') : group.title()" :icon="group.icon" :tint="item.worktree.isMain ? 'text-violet bg-violet/12' : group.tint" :title="displayName(item)" :subtitle="subtitle(item)" :statement="statement" :advice="advice" :facts="facts" :problem="problem">
     <template #buttons>
       <template v-if="!isMissing">
         <ActionButton :icon="FolderOpen" @click="attempt(openWorkIn(item.worktree.path, 'folder'))">{{ tr('Show in File Explorer', 'Tampilkan di File Explorer') }}</ActionButton>
         <ActionButton :icon="SquareTerminal" @click="attempt(openWorkIn(item.worktree.path, 'terminal'))">{{ tr('Open in terminal', 'Buka di terminal') }}</ActionButton>
         <ActionButton :icon="GitGraph" @click="showInGit">{{ tr('Commits and changes', 'Commit dan perubahan') }}</ActionButton>
+        <OpenInMenu @open="(tool) => attempt(openWith(item.worktree.path, tool))" />
       </template>
       <ActionButton v-if="item.pullRequest" :icon="ArrowUpRight" @click="attempt(openPullRequest(item.pullRequest.url))">{{ tr('Open PR', 'Buka PR') }}</ActionButton>
       <PlanButton v-if="planItem" :item="planItem" />
@@ -107,6 +111,6 @@ function showInGit() {
     <p v-if="detailsFailed" class="text-[13.5px] text-amber">{{ tr('The commits and files could not be read.', 'Commit dan filenya tidak bisa dibaca.') }}</p>
     <LoaderCircle v-else-if="!details" :size="16" class="animate-spin text-dim" />
     <DetailList :title="tr('Not committed yet', 'Belum di-commit')" :lines="changed" />
-    <DetailList :title="tr('Commits in this task', 'Commit di pekerjaan ini')" :lines="commits" />
+    <DetailList :title="item.worktree.isMain ? tr('Latest commits', 'Commit terakhir') : tr('Commits in this task', 'Commit di pekerjaan ini')" :lines="commits" />
   </DetailPage>
 </template>

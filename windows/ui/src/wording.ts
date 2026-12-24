@@ -19,12 +19,13 @@ export const folderName = (path: string) => path.split(/[\\/]/).filter(Boolean).
 
 /** "fix/invoice-total" reads as "Invoice total". */
 export function displayName(item: WorkItem) {
+  if (item.worktree.isMain) return folderName(item.repo)
   const words = (item.worktree.branch?.split('/').pop() ?? folderName(item.worktree.path)).replace(/[-_]/g, ' ')
   return words.charAt(0).toUpperCase() + words.slice(1)
 }
 
 export const subtitle = (item: WorkItem) =>
-  folderName(item.repo) + (item.lastCommit ? tr(', last commit ', ', commit terakhir ') + ago(item.lastCommit) : '')
+  (item.worktree.isMain ? item.worktree.branch ?? tr('no branch', 'tanpa branch') : folderName(item.repo)) + (item.lastCommit ? tr(', last commit ', ', commit terakhir ') + ago(item.lastCommit) : '')
 
 export const groups: Record<Category, { title: () => string; icon: typeof Check; tint: string }> = {
   active: { title: () => tr('In progress', 'Sedang dikerjakan'), icon: GitBranch, tint: 'text-blue bg-blue/12' },
@@ -38,6 +39,7 @@ export const isMergedOnGitHub = ({ state, worktree, pullRequest }: WorkItem) =>
 
 /** Null when the user may pick it by hand. */
 export function removalBlocker(item: WorkItem): string | null {
+  if (item.worktree.isMain) return tr('This is the project itself', 'Ini proyeknya sendiri')
   if (item.runningProgram) return tr(`Close ${item.runningProgram} first`, `Tutup dulu ${item.runningProgram}`)
   if (item.worktree.isLocked) return tr('Locked with git worktree lock', 'Dikunci dengan git worktree lock')
   return item.state.kind === 'missing' ? tr('The folder is gone', 'Foldernya sudah tidak ada') : null

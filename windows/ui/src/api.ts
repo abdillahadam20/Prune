@@ -62,7 +62,11 @@ export interface WorkDetails {
   programs: string[]
   createdAt: number | null
 }
-export interface Work { repos: string[]; items: WorkItem[]; folders: FolderWork[]; /** At least one task is of a project on GitHub. */ hasGithub: boolean }
+/** A folder the user asked Prune to check. `repos` are the git projects inside, `folders` everything else. */
+export interface ChosenFolder { path: string; /** False when it was moved, deleted, or sits on a disk that is not connected. */ isReachable: boolean; repos: string[]; folders: FolderWork[] }
+/** A git app or editor on this PC that can open a folder. */
+export interface Tool { id: string; name: string }
+export interface Work { repos: string[]; items: WorkItem[]; folders: FolderWork[]; chosen: ChosenFolder[]; /** At least one task is of a project on GitHub. */ hasGithub: boolean }
 
 export interface Cleanable {
   worktrees: { path: string; bytes: number }[]
@@ -150,7 +154,12 @@ async function ask<T>(command: string, input?: Record<string, unknown>): Promise
 }
 
 export const readUsage = () => ask<Reading | null>('read_usage')
-export const scanWork = () => ask<Work>('scan_work')
+/** Looks in the user's own folder when `searchesHome`, and in the folders they chose. */
+export const scanWork = (searchesHome: boolean, chosen: string[]) => ask<Work>('scan_work', { searchesHome, chosen })
+/** Windows' own window for choosing folders. Empty when the user cancels. */
+export const chooseFolders = (title: string, button: string) => ask<string[]>('choose_folders', { title, button })
+export const tools = () => ask<Tool[]>('tools')
+export const openWith = (path: string, tool: string) => ask<null>('open_with', { path, tool })
 /** Reads one task of the last scan: its commits, changed files and open programs. */
 export const workDetails = (path: string) => ask<WorkDetails>('work_details', { path })
 /** Asks GitHub through its own tool, `gh`. Only when the user switched it on. */

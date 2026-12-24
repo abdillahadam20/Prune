@@ -13,7 +13,7 @@ mod update;
 use prune_core::caches::{self, Places};
 use prune_core::cleaner::{self, Outcome};
 use prune_core::folder_size::FolderSize;
-use prune_core::folders::{self, FolderWork};
+use prune_core::folders::{self, ChosenFolder, FolderWork};
 use prune_core::pull_requests::is_on_github;
 use prune_core::{apps, disk_map, health, paths, processes, uninstaller, usage, work};
 use installed::Installed;
@@ -43,6 +43,8 @@ struct Work {
     items: Vec<Row>,
     /// Worked in lately and not under git.
     folders: Vec<FolderWork>,
+    /// The folders the user chose, in their order.
+    chosen: Vec<ChosenFolder>,
     /// At least one task is of a project on GitHub.
     has_github: bool,
 }
@@ -52,7 +54,10 @@ struct Work {
 pub struct Scan {
     pub repos: Vec<PathBuf>,
     pub items: Vec<work::WorkItem>,
+    /// Those in the chosen folders too.
     pub folders: Vec<FolderWork>,
+    /// Projects in the folders the user chose. Listed too, so their size is wanted.
+    pub chosen_repos: Vec<PathBuf>,
     /// Pages of the user's own pull requests, from GitHub's last answer.
     pub own_pages: Vec<String>,
 }
@@ -82,32 +87,36 @@ fn read_usage() -> Option<Reading> {
     usage::read().map(|usage| Reading { usage, health: health::score(&usage), cpu: usage::cpu() })
 }
 
-/// Looks in the user's own folder. Only reads.
+/// Looks in the user's own folder, unless they said not to, and in the folders they chose. Only reads.
 #[tauri::command]
-async fn scan_work(scanned: State<'_, Scanned>) -> Result<Work, String> {
+async fn scan_work(scanned: State<'_, Scanned>, searches_home: bool, chosen: Vec<PathBuf>) -> Result<Work, String> {
     let home = std::env::home_dir().ok_or("no home folder")?;
     let now = work::now();
-    let (scan, folders, has_github) = spawn_blocking(move || {
-        let scan = work::scan(&[home]);
-        let folders = folders::recent(&folders::places(), &scan.repos, now);
+    let (scan, folders, chosen, has_github) = spawn_blocking(move || {
+        let roots = chosen;
+        let off_limits = folders::off_limits();
+        let looked: Vec<PathBuf> = searches_home.then_some(home).into_iter().chain(roots.iter().cloned()).collect();
+        let scan = work::scan(&looked);
+        let folders = if searches_home { folders::recent(&folders::places(), &scan.repos, now) } else { vec![] };
+        let chosen: Vec<ChosenFolder> = roots.iter().map(|root| folders::chosen(root, &scan.repos, &off_limits, now)).collect();
         let projects: HashSet<_> = scan.items.iter().filter(|item| !item.worktree.is_main).map(|item| &item.repo).collect();
         let has_github = projects.into_iter().any(|repo| is_on_github(repo));
-        (scan, folders, has_github)
+        (scan, folders, chosen, has_github)
     }).await.map_err(|error| error.to_string())?;
     let mut last = scanned.read()?;
-    *last = Scan { repos: scan.repos.clone(), items: scan.items.clone(), folders: folders.clone(), own_pages: std::mem::take(&mut last.own_pages) };
+    *last = Scan { repos: scan.repos.clone(), items: scan.items.clone(), folders: folders.iter().chain(chosen.iter().flat_map(|found| &found.folders)).cloned().collect(), chosen_repos: chosen.iter().flat_map(|found| found.repos.iter().cloned()).collect(), own_pages: std::mem::take(&mut last.own_pages) };
     let items = scan.items.into_iter().map(|item| Row { category: item.category(now), item }).collect();
-    Ok(Work { repos: scan.repos, items, folders, has_github })
+    Ok(Work { repos: scan.repos, items, folders, chosen, has_github })
 }
 
 /// How much the tasks of the last scan and the known caches take. Only reads.
 #[tauri::command]
 async fn scan_clean(scanned: State<'_, Scanned>) -> Result<Cleanable, String> {
-    let items = scanned.read()?.items.clone();
+    let (items, shown) = { let scan = scanned.read()?; (scan.items.clone(), scan.chosen_repos.clone()) };
     let places = Places::of_this_user().ok_or("no home folder")?;
     spawn_blocking(move || {
         let worktrees = items.iter()
-            .filter(|item| !item.worktree.is_main)
+            .filter(|item| !item.worktree.is_main || shown.contains(&item.repo))
             .map(|item| TaskSize { path: item.worktree.path.clone(), bytes: FolderSize::measure(&item.worktree.path).freeable() }).collect();
         // Without the list of open programs no cache is offered.
         let caches = processes::all().map_or(vec![], |open| caches::ALL.iter().map(|cache| {
@@ -184,7 +193,7 @@ fn main() {
         .manage(update::Found::default())
         .invoke_handler(tauri::generate_handler![
             read_usage, scan_work, scan_clean, run_plan, optimize::open_apps, optimize::open_startup_list, optimize::open_app_icon, installed::scan_installed, installed::installed_icon, installed::open_app_settings, browser::open_feedback, browser::send_feedback,
-            tasks::work_details, tasks::load_pull_requests, tasks::forget_pull_requests, tasks::open_pull_request, tasks::open_work,
+            tasks::work_details, tasks::load_pull_requests, tasks::forget_pull_requests, tasks::open_pull_request, tasks::open_work, tasks::tools, tasks::open_with, tasks::choose_folders,
             disk::read_disk_map, disk::read_disk_contents,
             git::git_lines, git::git_history, git::git_commit, git::git_open_commit, git::git_commit_diff, git::git_working_copy, git::git_file_diff, git::git_branches,
             git_write::git_commit_files, git_write::git_push, git_write::git_update, git_write::git_switch, git_write::git_create_branch,
