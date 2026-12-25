@@ -3,6 +3,7 @@ import { computed, onMounted, watch } from 'vue'
 import { browser } from './browser'
 import { loadDrives } from './disk'
 import PlanBar from './components/PlanBar.vue'
+import GlassOffer from './components/GlassOffer.vue'
 import TopBar from './components/TopBar.vue'
 import TourDialog from './components/TourDialog.vue'
 import CleanScreen from './screens/CleanScreen.vue'
@@ -14,6 +15,7 @@ import UninstallScreen from './screens/UninstallScreen.vue'
 import WelcomeScreen from './screens/WelcomeScreen.vue'
 import WorkScreen from './screens/WorkScreen.vue'
 import { loadDevice, rescan, state, watchApps, watchUsage } from './state'
+import { glassOffer } from './theme'
 import { tour } from './tour'
 import { watchUpdates } from './updates'
 
@@ -30,6 +32,10 @@ watch(() => state.hasStarted, (hasStarted) => { if (hasStarted) void watchUpdate
 
 /** Git has its own buttons and needs the room. Home only shows a plan that runs or just ran. */
 const showsPlan = computed(() => state.section === 'overview' ? state.isRunningPlan || state.results !== null : state.section !== 'git')
+
+// Not on the very first visit: that one has the tour.
+const isFirstVisit = !state.hasStarted
+const offersGlass = computed(() => state.section === 'overview' && glassOffer.value !== 'done' && tour.value === null && !isFirstVisit && !state.isScanningSystem)
 </script>
 
 <template>
@@ -47,6 +53,7 @@ const showsPlan = computed(() => state.section === 'overview' ? state.isRunningP
       <CleanScreen v-else />
     </main>
     <PlanBar v-if="showsPlan" data-tour="plan" />
+    <GlassOffer v-if="offersGlass" />
     <TourDialog v-if="tour !== null" />
   </div>
 </template>

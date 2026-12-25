@@ -74,6 +74,40 @@ final class AppState {
         }
     }
 
+    /// A see-through window, light or dark.
+    var isGlass = Glass.isOn {
+        didSet {
+            Glass.isOn = isGlass
+            UserDefaults.standard.set(isGlass, forKey: Glass.key)
+        }
+    }
+
+    /// Whether the user was asked about the glass look yet.
+    private(set) var glassOffer = GlassOffer.Step(rawValue: UserDefaults.standard.string(forKey: "glassOffer") ?? "") ?? .ask {
+        didSet { UserDefaults.standard.set(glassOffer.rawValue, forKey: "glassOffer") }
+    }
+    /// On Home, and not on the very first visit: that one has the tour.
+    var offersGlass: Bool {
+        hasStarted && section == .overview && glassOffer != .done && tour == nil && !isFirstVisit && !isScanningSystem
+    }
+
+    func answerGlass(_ isYes: Bool) {
+        glassOffer = glassOffer == .ask && isYes ? .trying : .done
+        if isGlass != isYes { isGlass = isYes }
+    }
+
+    /// Whoever finds the switch in the settings need not be asked any more.
+    func chooseGlass(_ isOn: Bool) {
+        glassOffer = .done
+        isGlass = isOn
+    }
+
+    /// Lights and snow around Christmas and New Year, until the user turns them off.
+    var dressesUp = UserDefaults.standard.object(forKey: "dressesUp") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(dressesUp, forKey: "dressesUp") }
+    }
+    var season: Season? { dressesUp ? Season.on(Date()) : nil }
+
     init() {
         appearance = .saved
         // didSet does not run here, so set both.
@@ -131,12 +165,14 @@ final class AppState {
         didSet { UserDefaults.standard.set(hasStarted, forKey: "hasStarted") }
     }
     private var isFirstScan = false
+    private var isFirstVisit = false
 
     /// With folders, work is looked for only there.
     func start(with folders: [URL] = []) {
         chosenRoots = folders.map(\.standardizedFileURL)
         searchesHome = folders.isEmpty
         isFirstScan = true
+        isFirstVisit = true
         hasStarted = true
     }
 

@@ -50,8 +50,8 @@ struct AskDialog<Content: View>: View {
         }
         .padding(26)
         .frame(width: 400)
-        .background(Theme.surface)
-        .presentationBackground(Theme.surface)
+        .background(Theme.solid)
+        .presentationBackground(Theme.solid)
     }
 
     private func button(_ title: String, ink: Color, fill: Color, action: @escaping () -> Void) -> some View {

@@ -14,6 +14,8 @@ Prune now helps with ordinary folders too, on the Mac and on Windows. Please upd
 - **Grid or list.** See files as pictures or as rows, by size, age or name, and look at one large before you decide.
 - **You decide.** Nothing is ticked for you. What you tick goes to the Trash or Recycle Bin, or is deleted for good if you choose that.
 - **A short tour** for new users. You can open it again from the settings.
+- **A glass look,** light or dark. Prune asks once whether you want to try it, and you can go back at any time.
+- **Holiday decorations** from 15 December to 5 January: lights, snow and a hat on your score. You can turn them off in the settings.
 - **Security.** A git project can name programs in its own settings, and git would start them while Prune scanned that project. Prune now reads projects without starting them. On the Mac, an update is also only installed when it is signed with the same certificate as the version you have.
 
 ## 0.3.1

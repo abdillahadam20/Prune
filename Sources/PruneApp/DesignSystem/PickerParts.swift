@@ -40,7 +40,7 @@ struct PickerPanel<Content: View>: View {
             .frame(height: 420)
         }
         .frame(width: 400)
-        .background(Theme.surface)
+        .background(Theme.solid)
         .onAppear { isFocused = true }
     }
 }

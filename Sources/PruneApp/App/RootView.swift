@@ -11,10 +11,10 @@ struct RootView: View {
             }
             .environment(\.layout, layout)
             .textSelection(.enabled)
-            // Texts are plain strings, so a new language needs new views. The tasks below keep running.
-            .id(state.language)
+            // Texts are plain strings and colours are asked for once, so a new language or look needs new views. The tasks below keep running.
+            .id("\(state.language) \(state.isGlass)")
         }
-        .background(Theme.surface)
+        .background { WindowBackground() }
         .overlay(alignment: .top) {
             if !state.hasStarted { TitleBar().frame(height: TitleBar.height) }
         }
@@ -40,6 +40,7 @@ struct RootView: View {
             content.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             if showsPlan { PlanBar().tourStop(.plan) }
         }
+        .overlay(alignment: .bottomTrailing) { if state.offersGlass { GlassOffer().transition(.opacity) } }
         .showsTour()
     }
 

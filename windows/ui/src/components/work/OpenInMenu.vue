@@ -28,7 +28,7 @@ function pick(tool: Tool) {
     </button>
     <template v-if="isOpen">
       <div class="fixed inset-0 z-10" @click="close" />
-      <div class="absolute top-full left-0 z-20 mt-1.5 min-w-[190px] rounded-xl border border-line bg-surface p-1.5 text-[13.5px] shadow-xl">
+      <div class="absolute top-full left-0 z-20 mt-1.5 min-w-[190px] rounded-xl border border-line bg-solid p-1.5 text-[13.5px] shadow-xl">
         <button v-for="tool in found" :key="tool.id" type="button" class="block w-full rounded-lg px-2.5 py-1.5 text-left hover:bg-rail" @click="pick(tool)">{{ tool.name }}</button>
       </div>
     </template>

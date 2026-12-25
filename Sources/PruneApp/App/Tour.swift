@@ -129,7 +129,7 @@ private struct TourCard: View {
         .padding(20)
         .frame(width: Self.size.width, height: Self.size.height, alignment: .topLeading)
         // On the shape alone: around the whole card, every word and button would cast one too.
-        .background { RoundedRectangle(cornerRadius: 16).fill(Theme.surface).shadow(color: .black.opacity(0.25), radius: 24, y: 8) }
+        .background { RoundedRectangle(cornerRadius: 16).fill(Theme.solid).shadow(color: .black.opacity(0.25), radius: 24, y: 8) }
         .accessibilityAddTraits(.isModal)
     }
 }

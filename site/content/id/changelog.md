@@ -14,6 +14,8 @@ Prune sekarang juga membantu merapikan folder biasa, di Mac dan Windows. Sebaikn
 - **Grid atau daftar.** Lihat file sebagai gambar atau baris, urutkan menurut ukuran, umur, atau nama, dan tampilkan besar dulu sebelum memutuskan.
 - **Kamu yang memilih.** Tidak ada yang dicentang otomatis. Yang kamu centang masuk Trash atau Recycle Bin, atau dihapus permanen kalau itu pilihanmu.
 - **Tur singkat** untuk yang baru memakai Prune. Bisa dibuka lagi dari pengaturan.
+- **Tampilan kaca,** terang atau gelap. Prune bertanya sekali apakah kamu mau mencobanya, dan kamu bisa kembali kapan saja.
+- **Hiasan musiman** dari 15 Desember sampai 5 Januari: lampu, salju, dan topi di skor kamu. Bisa dimatikan di pengaturan.
 - **Keamanan.** Proyek git bisa menyebut program di pengaturannya sendiri, dan git menjalankannya saat Prune memindai proyek itu. Sekarang Prune membaca proyek tanpa menjalankannya. Di Mac, pembaruan juga hanya dipasang kalau sertifikatnya sama dengan versi yang kamu pakai.
 
 ## 0.3.1

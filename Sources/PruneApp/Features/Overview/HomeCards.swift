@@ -29,7 +29,11 @@ private struct HomeCard<Content: View>: View {
             }
             .padding(22)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background { if section == .clean, state.season == .newYear { CardFireworks() } }
             .background(background, in: RoundedRectangle(cornerRadius: 16))
+            .background(Glass.isOn && section != .clean ? Theme.pane : .clear, in: RoundedRectangle(cornerRadius: 16))
+            .glassEdge(radius: 16)
+            .overlay(alignment: .top) { if section == .clean, state.season == .christmas { SnowCap().offset(y: -6) } }
             .contentShape(RoundedRectangle(cornerRadius: 16))
         }
         .buttonStyle(RowStyle())

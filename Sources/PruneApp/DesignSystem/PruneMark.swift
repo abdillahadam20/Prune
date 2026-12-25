@@ -27,13 +27,17 @@ struct PruneMark: View {
         (CGPoint(x: 1268, y: 760), Theme.logo), (CGPoint(x: 965, y: 495), Theme.green),
     ]
 
+    /// Dressed up as a Christmas tree.
+    var isTree = false
+
     var body: some View {
         Canvas { context, size in
             Self.fit(&context, to: size)
             for limb in Self.limbs { context.stroke(limb, with: .color(Theme.logo), style: Self.stroke) }
-            for bud in Self.buds { context.fill(Self.dot(bud.center), with: .color(bud.color)) }
+            for bud in Self.buds { context.fill(Self.dot(bud.center), with: .color(isTree ? Color(hex: 0xD93A3F) : bud.color)) }
         }
         .aspectRatio(Self.aspect, contentMode: .fit)
+        .overlay(alignment: .top) { if isTree { TreeStar().fill(Color(hex: 0xF2B63C)).frame(width: 13, height: 13).offset(x: -1, y: -4) } }
         .accessibilityHidden(true)
     }
 

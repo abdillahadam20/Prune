@@ -11,7 +11,7 @@ onMounted(() => dialog.value?.showModal())
 </script>
 
 <template>
-  <dialog ref="dialog" aria-labelledby="question" class="m-auto w-[400px] rounded-2xl bg-surface p-[26px] text-[13.5px] text-dim shadow-2xl backdrop:bg-black/35" @cancel.prevent="$emit('cancel')">
+  <dialog ref="dialog" aria-labelledby="question" class="m-auto w-[400px] rounded-2xl bg-solid p-[26px] text-[13.5px] text-dim shadow-2xl backdrop:bg-black/35" @cancel.prevent="$emit('cancel')">
     <span class="grid size-11 place-items-center rounded-xl" :class="isDestructive ? 'bg-red/11 text-red' : 'bg-accent/11 text-accent'"><component :is="icon" :size="20" /></span>
     <h2 id="question" class="mt-4 text-[21px] leading-snug font-bold break-words text-ink">{{ title }}</h2>
     <form @submit.prevent="isReady && $emit('confirm')">

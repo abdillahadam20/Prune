@@ -4,7 +4,10 @@ import { computed, useTemplateRef } from 'vue'
 import { gigabytes, tr } from '../../language'
 import { useSize } from '../../size'
 import { cleanItems, state, total } from '../../state'
+import { season } from '../../season'
 import BlockLabel from '../BlockLabel.vue'
+import CardFireworks from '../season/CardFireworks.vue'
+import SnowCap from '../season/SnowCap.vue'
 import HomeCard from './HomeCard.vue'
 
 const bar = useTemplateRef<HTMLElement>('bar')
@@ -23,6 +26,7 @@ const parts = computed(() => {
 
 <template>
   <HomeCard section="clean" icon-class="" class="bg-brand text-white">
+    <SnowCap v-if="season === 'christmas'" /><CardFireworks v-else-if="season === 'newYear'" />
     <span v-if="!state.cleanable" class="mt-2 flex items-center gap-2.5 text-[15px] text-white/80">
       <template v-if="state.scanFailed">{{ tr('The scan did not finish. Try again.', 'Pemindaian tidak selesai. Coba lagi.') }}</template>
       <template v-else><LoaderCircle :size="15" class="animate-spin" />{{ tr('Measuring sizes…', 'Menghitung ukuran…') }}</template>

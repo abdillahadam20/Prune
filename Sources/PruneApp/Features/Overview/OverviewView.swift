@@ -13,7 +13,8 @@ struct OverviewView: View {
                         ScanSection().transition(.opacity)
                     } else if let usage = state.usage {
                         ScoreRow(score: HealthScore(usage), usage: usage)
-                            .frame(maxWidth: .infinity, alignment: .leading).transition(.opacity)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .snows(state.season == .christmas).transition(.opacity)
                     } else {
                         ScanStatus()
                     }
@@ -115,9 +116,19 @@ private struct ScoreRow: View {
     }
 
     private var number: some View {
-        Text("\(score.value)")
-            .font(.system(size: layout.isCompact ? 84 : 104, weight: .bold)).monospacedDigit()
+        let size: CGFloat = layout.isCompact ? 84 : 104, scale = size / 104
+        return Text("\(score.value)")
+            .font(.system(size: size, weight: .bold)).monospacedDigit()
             .kerning(-4).foregroundStyle(Theme.ink).fixedSize()
+            .staysDry()
+            .overlay(alignment: .bottom) {
+                if state.season == .christmas { SnowDrift().frame(height: 18 * scale).padding(.horizontal, -10).offset(x: -2, y: -15 * scale) }
+            }
+            .overlay(alignment: .topLeading) {
+                if let season = state.season {
+                    ScoreHat(season: season).frame(width: 76 * scale, height: 64 * scale).offset(x: -13 * scale, y: -23 * scale)
+                }
+            }
             .accessibilityLabel(tr("Score \(score.value) out of 100", "Skor \(score.value) dari 100"))
     }
 
@@ -130,6 +141,7 @@ private struct ScoreRow: View {
             // Right under what it found, where the eye already is.
             ScanStatus().padding(.top, 6)
         }
+        .staysDry()
         .frame(maxWidth: 480, alignment: .leading)
     }
 
@@ -145,6 +157,7 @@ private struct ScoreRow: View {
                   value: ByteFormat.gigabytes(usage.diskFree) + " " + tr("free", "kosong"),
                   share: share(usage.diskTotal - usage.diskFree, usage.diskTotal))
         }
+        .staysDry()
     }
 
     private var memoryValue: String {

@@ -15,11 +15,14 @@ struct SettingsPanel: View {
             line("sparkles", tr("What's new", "Yang baru"), action: onNews)
             line("signpost.right", tr("Take the tour", "Lihat tur singkat"), action: onTour).disabled(state.isRunningPlan)
             AppearanceSwitch()
+            Toggle(tr("Glass Look", "Efek Kaca"), isOn: Binding(get: { state.isGlass }, set: { state.chooseGlass($0) })).font(.system(size: 13))
+            Toggle(tr("Holiday Decorations", "Hiasan Musiman"), isOn: Bindable(state).dressesUp).font(.system(size: 13))
+                .help(tr("Lights and snow around Christmas and New Year.", "Lampu dan salju di sekitar Natal dan Tahun Baru."))
             LanguageSwitch()
         }
         .padding(18)
         .frame(width: 280)
-        .background(Theme.surface)
+        .background(Theme.solid)
     }
 
     private func line(_ symbol: String, _ title: String, action: @escaping () -> Void) -> some View {

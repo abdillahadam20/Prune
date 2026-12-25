@@ -30,7 +30,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', measure))
 <template>
   <dialog ref="dialog" aria-labelledby="tour-title" class="fixed inset-0 m-0 size-full max-h-none max-w-none overflow-hidden bg-transparent backdrop:bg-transparent" @cancel.prevent="showTour(null)">
     <i aria-hidden="true" class="absolute rounded-2xl shadow-[0_0_0_9999px_rgb(0_0_0/0.5)] transition-all duration-200 motion-reduce:transition-none" :style="hole ? { left: `${hole.left}px`, top: `${hole.top}px`, width: `${hole.width}px`, height: `${hole.height}px` } : { left: '50%', top: '50%' }" />
-    <section ref="card" class="absolute w-[360px] rounded-2xl bg-surface p-5 text-ink shadow-2xl transition-all duration-200 motion-reduce:transition-none" :style="{ left: `${place.left}px`, top: `${place.top}px` }">
+    <section ref="card" class="absolute w-[360px] rounded-2xl bg-solid p-5 text-ink shadow-2xl transition-all duration-200 motion-reduce:transition-none" :style="{ left: `${place.left}px`, top: `${place.top}px` }">
       <h2 id="tour-title" class="text-lg font-bold">{{ stop.title() }}</h2>
       <p aria-live="polite" class="mt-1.5 text-[13.5px] leading-relaxed text-dim">{{ stop.text() }}</p>
       <div class="mt-5 flex items-center gap-2 text-[13px]">
