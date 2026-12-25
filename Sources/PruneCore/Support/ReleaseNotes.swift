@@ -7,6 +7,14 @@ public struct ReleaseNotes: Equatable, Sendable, Identifiable {
     /// The newest version first. A new version gets its lines at the top, before it is released.
     public static var all: [ReleaseNotes] {
         [
+            ReleaseNotes(version: "0.3.1", lines: [
+                tr("Fixed: lists could not be scrolled while Prune was busy uninstalling or cleaning up.",
+                   "Perbaikan: daftar tidak bisa di-scroll selama Prune sedang meng-uninstall atau membersihkan."),
+                tr("When another program keeps an app from being uninstalled, Prune now says which one, and no longer waits so long.",
+                   "Kalau uninstall tertahan program lain, Prune sekarang menyebut programnya, dan tidak lagi menunggu lama."),
+                tr("An app that needs permission has a button that opens the right settings.",
+                   "App yang butuh izin macOS punya tombol yang langsung membuka pengaturannya."),
+            ]),
             ReleaseNotes(version: "0.3.0", lines: [
                 tr("A dark look. Pick light, dark or the same as macOS in the settings.",
                    "Tampilan gelap. Pilih terang, gelap, atau ikut macOS di pengaturan."),

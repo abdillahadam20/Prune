@@ -15,10 +15,10 @@ Kalau ada yang berbeda, barisnya memberi tahu:
 
 | Barisnya bilang | Artinya |
 | --- | --- |
-| masih terbuka | Prune menutup app-nya dulu dengan cara biasa, jadi simpan dulu pekerjaanmu di sana. Kalau tidak mau tertutup, uninstall-nya dilewati. |
+| masih terbuka | Prune menutup app-nya dulu dengan cara biasa, jadi simpan dulu pekerjaanmu di sana. Kalau tidak mau tertutup, uninstall-nya dilewati. Kalau app itu sedang dipakai program lain, Prune menyebut program mana yang perlu ditutup. |
 | dari Homebrew | Homebrew yang meng-uninstall, dan app-nya dihapus permanen. Sisa filenya masuk Trash. |
 | minta password | macOS menampilkan jendela password-nya sendiri. Prune tidak pernah melihat yang kamu ketik. |
-| butuh izin macOS | Nyalakan Prune di Manajemen App pada Privasi & Keamanan, lalu buka Prune lagi. |
+| butuh izin macOS | Klik **Beri izin**, lalu nyalakan Prune di Manajemen App pada Privasi & Keamanan, setelah itu buka Prune lagi. |
 | Salin perintah brew | Yang ini tidak bisa dilakukan Prune. Tempel perintahnya di terminal. |
 
 Daftarnya bisa diurutkan menurut ukuran, nama, atau tanggal pasang.

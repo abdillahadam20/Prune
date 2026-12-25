@@ -12,6 +12,8 @@ public enum ActionOutcome: Equatable, Sendable {
     public enum Reason: Equatable, Sendable {
         case alreadyGone, changedSinceScan, inUseOrEmpty
         case alreadyClosed, offLimits, programRunning, stillOpen, stillRunning
+        /// Another program started a part of the app, and that part ends with it.
+        case usedBy(String)
         case gitRefused, notPermitted, notResponding
         case homebrewRefused(command: String)
         /// The user closed the password window.

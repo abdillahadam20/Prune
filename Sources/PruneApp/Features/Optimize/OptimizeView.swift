@@ -22,8 +22,9 @@ struct OptimizeView: View {
                 .padding(.horizontal, layout.gutter)
             }
             .padding(.bottom, 48)
+            // Not on the ScrollView: that would stop the scrolling too.
+            .disabled(state.isRunningPlan)
         }
-        .disabled(state.isRunningPlan)
         // Nothing counts as unused in the first half hour, and an empty list is a poor start.
         .onAppear { if !state.idleApps.isEmpty { card = .notInUse } }
         .task { await state.readStartupItems() }
