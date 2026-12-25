@@ -39,9 +39,14 @@ struct InstalledRow: View {
                 }
                 Text(ByteFormat.gigabytes(app.bytes)).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.ink)
                     .frame(width: 62, alignment: .trailing)
-                Button("Uninstall", action: onUninstall).buttonStyle(QuietButtonStyle())
-                    .disabled(app.blocker != nil || !state.canRunPlan)
-                    .accessibilityLabel("Uninstall \(app.name)")
+                if app.blocker == .needsPermission {
+                    Button(tr("Allow…", "Beri izin…"), action: openAppManagement).buttonStyle(QuietButtonStyle())
+                        .accessibilityLabel(tr("Allow Prune to uninstall \(app.name)", "Izinkan Prune meng-uninstall \(app.name)"))
+                } else {
+                    Button("Uninstall", action: onUninstall).buttonStyle(QuietButtonStyle())
+                        .disabled(app.blocker != nil || !state.canRunPlan)
+                        .accessibilityLabel("Uninstall \(app.name)")
+                }
             }
             .lineLimit(1)
             .frame(width: box.size.width, height: 62, alignment: .leading)

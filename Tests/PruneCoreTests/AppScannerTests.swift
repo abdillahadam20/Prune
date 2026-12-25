@@ -29,6 +29,16 @@ private func node(_ pid: pid_t, parent: pid_t = 1, responsible: pid_t? = nil, _ 
     #expect(AppScanner.loads(of: [10], among: claude)[10]?.program == "claude")
 }
 
+@Test func namesTheProgramThatUsesAnApp() {
+    let nodes = [node(1, parent: 0, "launchd"), node(10, "Terminal"), node(11, parent: 10, "zsh"), node(12, parent: 11, "claude"),
+                 node(20, parent: 12, "server"), node(21, parent: 20, "server"), node(30, "Paint"), node(31, parent: 30, "Helper"), node(40, parent: 11, "tool")]
+    let program = { (parts: Set<pid_t>) in AppScanner.program(using: parts, among: nodes) { $0 == 10 ? "/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal" : nil } }
+    #expect(program([20, 21]) == "Claude Code")
+    #expect(program([40]) == "Terminal")
+    // The app itself is open too, or its own helper is still closing.
+    #expect(program([30, 31]) == nil && program([20, 30]) == nil && program([99]) == nil)
+}
+
 @Test func measuresThisProcess() throws {
     let own = try #require(AppScanner.nodes().first { $0.pid == getpid() })
     #expect(own.memory > 1_000_000 && own.parent == getppid())

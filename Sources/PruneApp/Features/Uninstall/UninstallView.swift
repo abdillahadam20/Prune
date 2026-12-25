@@ -35,8 +35,9 @@ struct UninstallView: View {
                 .padding(.horizontal, layout.gutter)
             }
             .padding(.bottom, 48)
+            // Not on the ScrollView: that would stop the scrolling too.
+            .disabled(state.isRunningPlan)
         }
-        .disabled(state.isRunningPlan)
         .sheet(item: $asked) { item in
             PlanQuestion(items: [item]) { items, way in Task { await state.runPlan(items, way) } }
         }
@@ -189,6 +190,11 @@ struct UninstallView: View {
     }
 }
 
+/// Where macOS lets the user decide which apps may change or remove other apps.
+@MainActor func openAppManagement() {
+    NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AppBundles")!)
+}
+
 private struct PermissionBanner: View {
     /// Without a bundle Prune runs inside a terminal, and macOS gives the permission to that terminal.
     private var owner: String { Bundle.main.bundleIdentifier == nil ? tr("the terminal app that runs Prune", "app terminal yang menjalankan Prune") : "Prune" }
@@ -200,9 +206,7 @@ private struct PermissionBanner: View {
                 .font(.system(size: 13)).foregroundStyle(Theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            Button {
-                NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AppBundles")!)
-            } label: {
+            Button(action: openAppManagement) {
                 Text(tr("Open Settings", "Buka Pengaturan")).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.accent)
                     .contentShape(Rectangle())
             }

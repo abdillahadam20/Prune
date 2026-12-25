@@ -42,7 +42,8 @@ public enum AppQuitter {
 
     /// Asks everything the app has open to quit, also what sits in the menu bar. Returns why it is still there, or nil.
     /// Never forced: an app that waits for an answer stays, and so does a part that another program started.
-    static func quitAll(of app: URL, patience: Duration = .seconds(30)) async -> ActionOutcome.Reason? {
+    /// Such a part rarely ends by itself, so it gets less time.
+    static func quitAll(of app: URL, patience: Duration = .seconds(30), patienceWithOthers: Duration = .seconds(3)) async -> ActionOutcome.Reason? {
         let open = NSWorkspace.shared.runningApplications.filter { running in
             running.activationPolicy != .prohibited && running.executableURL.map { InstalledAppScanner.isRunning($0.path, of: app) } == true
         }
@@ -51,13 +52,15 @@ public enum AppQuitter {
         guard loads.values.allSatisfy({ $0.program == nil }) else { return .programRunning }
         for running in open { running.terminate() }
 
-        let deadline = ContinuousClock.now + patience
-        while ProcessScanner.pids().compactMap(ProcessScanner.path(of:)).contains(where: { InstalledAppScanner.isRunning($0, of: app) }) {
+        let start = ContinuousClock.now, deadline = start + patience
+        while true {
+            let parts = ProcessScanner.pids().filter { ProcessScanner.path(of: $0).map { InstalledAppScanner.isRunning($0, of: app) } == true }
+            if parts.isEmpty { return nil }
+            if ContinuousClock.now >= start + min(patienceWithOthers, patience), let program = AppScanner.program(using: Set(parts)) { return .usedBy(program) }
             guard ContinuousClock.now < deadline else {
                 return open.contains { kill($0.processIdentifier, 0) == 0 } ? .stillOpen : .stillRunning
             }
             try? await Task.sleep(for: .milliseconds(200))
         }
-        return nil
     }
 }

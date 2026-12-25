@@ -75,6 +75,28 @@ public enum AppScanner {
         return result
     }
 
+    /// The program that started all of these parts of an app. Nil when the app or macOS started one of them, because that one can still end by itself.
+    static func program(using parts: Set<pid_t>, among nodes: [Node] = nodes(), path: (pid_t) -> String? = ProcessScanner.path(of:)) -> String? {
+        let byPID = Dictionary(nodes.map { ($0.pid, $0) }) { first, _ in first }
+        var program: String?
+        for part in parts {
+            var current = byPID[part], steps = 0
+            while let node = current, steps < 64, parts.contains(node.pid) || ProcessScanner.isShell(node.name) {
+                current = byPID[node.parent]
+                steps += 1
+            }
+            guard let starter = current, starter.pid > 1, steps < 64 else { return nil }
+            program = program ?? displayName(of: starter, path: path(starter.pid))
+        }
+        return program
+    }
+
+    private static func displayName(of node: Node, path: String?) -> String {
+        if node.name == "claude" { return "Claude Code" }
+        let bundle = path?.split(separator: "/").first { $0.hasSuffix(".app") }
+        return bundle.map { String($0.dropLast(4)) } ?? node.name
+    }
+
     /// Started by shell prompts, not by the user.
     private static let promptHelpers: Set<String> = ["gitstatusd", "gitstatusd-darwin-arm64", "gitstatusd-darwin-x86_64"]
 

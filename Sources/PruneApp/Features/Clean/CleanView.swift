@@ -29,8 +29,9 @@ struct CleanView: View {
                 .padding(.horizontal, layout.gutter)
             }
             .padding(.bottom, 48)
+            // Not on the ScrollView: that would stop the scrolling too.
+            .disabled(state.isRunningPlan)
         }
-        .disabled(state.isRunningPlan)
         .onChange(of: state.cleanItems.map(\.id)) { _, _ in
             if !isEnabled(part) { part = .all }
         }

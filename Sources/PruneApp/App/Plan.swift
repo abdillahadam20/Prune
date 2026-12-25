@@ -128,6 +128,7 @@ private extension ActionOutcome.Reason {
         case .programRunning: tr("a program is running in it", "ada program berjalan di dalamnya")
         case .stillOpen: tr("still open, it may be waiting for your answer", "masih terbuka, mungkin menunggu jawaban kamu")
         case .stillRunning: tr("another program still uses a part of it", "masih ada bagiannya yang dipakai program lain")
+        case .usedBy(let program): tr("\(program) is using it. Close \(program), then try again", "sedang dipakai \(program). Tutup dulu \(program), lalu coba lagi")
         case .gitRefused: tr("git refused to delete it", "git menolak menghapusnya")
         case .notPermitted: tr("macOS did not allow it, nothing changed", "macOS tidak mengizinkan, tidak ada yang diubah")
         case .homebrewRefused(let command): tr("Homebrew could not do it. In the Terminal: ", "Homebrew tidak bisa melakukannya. Di Terminal: ") + command

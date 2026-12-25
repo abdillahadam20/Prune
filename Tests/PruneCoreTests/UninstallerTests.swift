@@ -91,7 +91,12 @@ private func uninstall(_ app: InstalledApp, _ box: Sandbox) -> ActionOutcome {
     #expect(uninstall(app, box) == .skipped(.stillRunning))
     // Not an app that can be asked to quit, so it is left running.
     #expect(find(box).first?.isRunning == true)
-    #expect(await AppQuitter.quitAll(of: app.url, patience: .milliseconds(300)) == .stillRunning && program.isRunning)
+    // This test started it, so the answer names a program, and comes long before the patience is over.
+    guard case .usedBy(let name) = await AppQuitter.quitAll(of: app.url, patienceWithOthers: .milliseconds(300)) else {
+        Issue.record("Should say which program uses it")
+        return
+    }
+    #expect(!name.isEmpty && program.isRunning)
     #expect(exists(box, "Applications/Sleeper.app"))
 }
 
