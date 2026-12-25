@@ -1,5 +1,7 @@
 <script setup lang="ts">
-const { t } = useI18n()
+import { Coffee, Heart } from '@lucide/vue'
+
+const { t, locale } = useI18n()
 const localePath = useLocalePath()
 const { isEnabled, isAsking } = useAnalytics()
 const mark = useAsset('/img/prune-mark.svg')
@@ -23,6 +25,14 @@ const groups = computed(() => [
     { text: t('footer.license'), href: `${REPO}/blob/main/LICENSE` },
   ] },
 ])
+// Saweria is for people in Indonesia, so it comes first there and last elsewhere.
+const support = computed(() => {
+  const ways = [
+    { text: 'GitHub Sponsors', href: 'https://github.com/sponsors/abdillahadam20', icon: Heart },
+    { text: 'Saweria', href: 'https://saweria.co/adamabdillah20', icon: Coffee },
+  ]
+  return locale.value === 'id' ? ways.reverse() : ways
+})
 const link = 'text-foreground no-underline hover:text-primary'
 </script>
 
@@ -35,6 +45,12 @@ const link = 'text-foreground no-underline hover:text-primary'
           <div>
             <p class="text-[19px] font-semibold">Prune</p>
             <p class="mt-0.5 text-muted-foreground">{{ t('footer.madeBy') }} <a :href="MAKER.url">{{ MAKER.name }}</a></p>
+            <p class="mt-6">{{ t('footer.support') }}</p>
+            <ul class="mt-3 flex flex-wrap gap-2.5">
+              <li v-for="way in support" :key="way.text">
+                <a class="inline-flex min-h-11 items-center gap-2 rounded-full border border-border px-4 font-medium text-foreground no-underline hover:border-primary hover:text-primary" :href="way.href"><component :is="way.icon" class="size-[18px] text-primary" aria-hidden="true" />{{ way.text }}</a>
+              </li>
+            </ul>
           </div>
         </div>
         <nav class="grid grid-cols-2 gap-x-8 gap-y-9 sm:grid-cols-3" :aria-label="t('footer.label')">
