@@ -19,6 +19,8 @@ public enum ActionOutcome: Equatable, Sendable {
         /// The user closed the password window.
         case cancelled
         case finderNotAllowed
+        /// The same file it was a copy of is gone or changed.
+        case twinGone
     }
 
     case done(freed: Int64, note: Note?)

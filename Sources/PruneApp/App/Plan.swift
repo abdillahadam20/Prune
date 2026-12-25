@@ -134,6 +134,7 @@ private extension ActionOutcome.Reason {
         case .homebrewRefused(let command): tr("Homebrew could not do it. In the Terminal: ", "Homebrew tidak bisa melakukannya. Di Terminal: ") + command
         case .cancelled: tr("you cancelled, nothing changed", "kamu batalkan, tidak ada yang diubah")
         case .finderNotAllowed: tr("allow Prune to use Finder in System Settings, Privacy & Security, Automation", "izinkan Prune memakai Finder di Pengaturan Sistem, Privasi & Keamanan, Otomatisasi")
+        case .twinGone: tr("the other copy is gone or changed, so this one stays", "kembarannya sudah tidak ada atau berubah, jadi yang ini disimpan")
         case .notResponding: tr("the app does not respond", "app tidak merespons")
         }
     }

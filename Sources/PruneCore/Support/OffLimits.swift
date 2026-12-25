@@ -28,4 +28,26 @@ enum OffLimits {
         ["music", "movies", "pictures"].contains(url.lastPathComponent.lowercased())
             && url.deletingLastPathComponent().standardizedFileURL.path == home.standardizedFileURL.path
     }
+
+    /// Folders every Mac has. What lies in most of them is the user's own, but they themselves stay.
+    private static let homeFolders: Set<String> = [
+        "desktop", "documents", "downloads", "library", "movies", "music", "pictures", "public", "applications",
+    ]
+    private static let systemPlaces = ["/System", "/Library", "/Applications", "/usr", "/bin", "/sbin", "/opt", "/cores", "/private/etc", "/private/var/db"]
+
+    /// Everything in here belongs to macOS or to apps. Apps go through Uninstall.
+    static func isSystemPlace(_ folder: URL, home: URL) -> Bool {
+        let path = folder.resolvingSymlinksInPath().path
+        let home = home.resolvingSymlinksInPath().path
+        return path == "/" || path == "/Volumes" || path == "/Users"
+            || (systemPlaces + [home + "/Library", home + "/Applications"]).contains { path == $0 || path.hasPrefix($0 + "/") }
+    }
+
+    /// Must stay itself, also when what lies in it may go.
+    static func isProtected(_ url: URL, home: URL) -> Bool {
+        let path = url.resolvingSymlinksInPath().path
+        let home = home.resolvingSymlinksInPath().path
+        if isSystemPlace(url, home: URL(fileURLWithPath: home)) || home == path || home.hasPrefix(path + "/") { return true }
+        return url.deletingLastPathComponent().resolvingSymlinksInPath().path == home && homeFolders.contains(url.lastPathComponent.lowercased())
+    }
 }
