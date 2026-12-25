@@ -14,6 +14,17 @@ enum FolderProgress: CaseIterable {
         }
     }
 
+    var note: String {
+        switch self {
+        case .active: tr("Changed in the last 30 days.",
+                          "Berubah dalam 30 hari terakhir.")
+        case .untouched: tr("Nothing changed here for over 30 days. Look inside before you delete anything.",
+                          "Lebih dari 30 hari tidak ada yang berubah. Lihat isinya dulu sebelum menghapus.")
+        case .finished: tr("You marked these as finished. Tick the ones that may go. If a file changes, the folder goes back to in progress.",
+                          "Kamu sudah menandainya selesai. Centang yang boleh dihapus. Kalau ada file yang berubah, foldernya kembali ke sedang dikerjakan.")
+        }
+    }
+
     var tint: Color {
         switch self {
         case .active: Theme.blue
@@ -87,10 +98,13 @@ struct RecentFoldersView: View {
         let active = folders.filter { state.progress(of: $0) == .active }
         let finished = folders.filter { state.progress(of: $0) == .finished }
         if !active.isEmpty {
-            FolderRows(title: tr("Folders you worked on", "Folder yang kamu kerjakan"), remark: tr("last 30 days", "30 hari terakhir"), folders: active)
+            FolderRows(title: tr("Folders that changed lately", "Folder yang baru berubah"), remark: tr("last 30 days", "30 hari terakhir"),
+                       note: tr("Folders in Desktop, Documents and Downloads with files that changed lately. Prune cannot know which ones you still need, so nothing is ticked. Click one to look inside or mark it as finished.",
+                          "Folder di Desktop, Documents, dan Downloads yang isinya baru berubah. Prune tidak tahu mana yang masih kamu butuhkan, jadi tidak ada yang dicentang. Klik satu untuk melihat isinya atau menandainya selesai."),
+                       folders: active)
         }
         if !finished.isEmpty {
-            FolderRows(title: FolderProgress.finished.title, remark: counted(finished.count, "folder", "folder"), folders: finished)
+            FolderRows(title: FolderProgress.finished.title, remark: counted(finished.count, "folder", "folder"), note: FolderProgress.finished.note, folders: finished)
         }
     }
 }
@@ -138,7 +152,7 @@ struct ChosenFolderView: View {
                     .sorted { ($0.lastCommit ?? .distantPast) > ($1.lastCommit ?? .distantPast) }
                 let folders = found.folders.filter { state.progress(of: $0) == progress }
                 if !repos.isEmpty || !folders.isEmpty {
-                    FolderRows(title: progress.title, remark: remark(repos.count, folders.count), repos: repos, folders: folders)
+                    FolderRows(title: progress.title, remark: remark(repos.count, folders.count), note: progress.note, repos: repos, folders: folders)
                 }
             }
         }
@@ -159,12 +173,13 @@ private struct FolderRows: View {
     @Environment(AppState.self) private var state
     let title: String
     let remark: String
+    let note: String
     var repos: [WorkItem] = []
     let folders: [FolderWork]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            GroupHeader(title: title, remark: remark)
+            GroupHeader(title: title, remark: remark, note: note)
             ForEach(repos, id: \.worktree.path) { repo in
                 let clean = repo.uncommittedFiles == 0 && repo.runningProgram == nil
                 HStack(spacing: 4) {
@@ -187,7 +202,7 @@ private struct FolderRows: View {
                     Button { state.open(folder) } label: {
                         TaskRow(symbol: progress == .finished ? "checkmark" : folder.symbol, tint: progress.tint, title: folder.name,
                                 subtitle: folder.subtitle, shortSubtitle: folder.changed,
-                                reasonSymbol: "doc", reason: (folder.latest.path as NSString).lastPathComponent,
+                                reasonSymbol: "doc", reason: tr("latest: ", "terbaru: ") + (folder.latest.path as NSString).lastPathComponent,
                                 size: ByteFormat.gigabytes(folder.bytes))
                     }
                     .buttonStyle(RowStyle())

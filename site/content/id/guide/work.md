@@ -7,7 +7,7 @@ section: Screens
 
 Pekerjaan di sini adalah worktree git: salinan kedua sebuah proyek, dibuat supaya seseorang, sering kali agen AI, bisa mengerjakan satu hal tanpa menyentuh yang lain.
 
-Pekerjaan tanpa git juga muncul. **Folder yang kamu kerjakan** mendaftar folder di Desktop, Documents, dan Downloads yang file-nya berubah dalam 30 hari terakhir. Klik satu folder untuk melihat file apa saja yang berubah, atau membuka file terbarunya. Prune tidak bisa tahu kapan pekerjaan itu selesai, jadi Prune tidak pernah mencentang folder ini sendiri.
+Pekerjaan tanpa git juga muncul. **Folder yang baru berubah** mendaftar folder di Desktop, Documents, dan Downloads yang file-nya berubah dalam 30 hari terakhir. Klik satu folder untuk melihat file apa saja yang berubah, atau membuka file terbarunya. Prune tidak bisa tahu kapan pekerjaan itu selesai, jadi Prune tidak pernah mencentang folder ini sendiri.
 
 | Kelompok | Artinya |
 | --- | --- |

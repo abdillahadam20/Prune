@@ -147,9 +147,20 @@ private struct WorkGroupView: View {
     let category: WorkCategory
     let items: [WorkItem]
 
+    private var note: String {
+        switch category {
+        case .active: tr("A program is using it, or it holds new work that is not merged yet.",
+                          "Sedang dipakai program, atau ada pekerjaan baru yang belum digabung.")
+        case .needsCheck: tr("Merged but still holding files of its own, or untouched for 30 days.",
+                          "Sudah digabung tapi masih menyimpan file sendiri, atau 30 hari tidak disentuh.")
+        case .done: tr("Everything is in the main version, and nothing exists only here.",
+                          "Semuanya sudah ada di versi utama, dan tidak ada yang cuma ada di sini.")
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            GroupHeader(title: category.title, remark: category == .done ? tr("ticked ones are in the plan", "yang dicentang masuk rencana") : counted(items.count, "task", "pekerjaan"))
+            GroupHeader(title: category.title, remark: category == .done ? tr("ticked ones are in the plan", "yang dicentang masuk rencana") : counted(items.count, "task", "pekerjaan"), note: note)
             ForEach(items, id: \.worktree.path) { item in
                 WorkRow(item: item, category: category)
                 Rectangle().fill(Theme.line).frame(height: 1)

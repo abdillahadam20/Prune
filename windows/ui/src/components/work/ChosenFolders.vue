@@ -16,7 +16,7 @@ function groups(root: string) {
     const mine = projects.filter((item) => (isStale(item.lastCommit) ? 'untouched' : 'active') === id)
     const folders = (chosenIn(root)?.folders ?? []).filter((folder) => progress(folder) === id)
     const remark = [mine.length ? counted(mine.length, 'git project', 'proyek git') : '', folders.length ? counted(folders.length, 'folder', 'folder') : ''].filter(Boolean).join(', ')
-    return { id, title: progresses[id].title(), remark, projects: mine, folders }
+    return { id, title: progresses[id].title(), note: progresses[id].note(), remark, projects: mine, folders }
   }).filter((group) => group.projects.length || group.folders.length)
 }
 </script>
@@ -33,7 +33,7 @@ function groups(root: string) {
     <p v-else-if="!chosenIn(root)" class="flex items-center gap-2.5 text-[14px] text-dim"><LoaderCircle :size="15" class="animate-spin" />{{ tr('Reading this folder…', 'Membaca folder ini…') }}</p>
     <p v-else-if="!chosenIn(root)?.isReachable" class="text-[14px] text-dim">{{ tr('This folder cannot be found. It was moved, or its disk is not connected.', 'Folder ini tidak ditemukan. Mungkin sudah dipindah, atau disknya belum tersambung.') }}</p>
     <p v-else-if="!groups(root).length" class="text-[14px] text-dim">{{ tr('There is nothing in this folder that Prune can show as work.', 'Tidak ada isi folder ini yang bisa ditampilkan sebagai pekerjaan.') }}</p>
-    <FolderRows v-for="group in groups(root)" v-else :key="group.id" :title="group.title" :remark="group.remark" :projects="group.projects" :folders="group.folders" />
+    <FolderRows v-for="group in groups(root)" v-else :key="group.id" :title="group.title" :remark="group.remark" :note="group.note" :projects="group.projects" :folders="group.folders" />
   </section>
   <SearchScope />
 </template>

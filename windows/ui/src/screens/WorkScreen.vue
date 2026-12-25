@@ -18,7 +18,7 @@ import PullNotice from '../components/work/PullNotice.vue'
 import SearchScope from '../components/work/SearchScope.vue'
 import WorkDetail from '../components/work/WorkDetail.vue'
 import WorkRow from '../components/work/WorkRow.vue'
-import { progress } from '../folders'
+import { progress, progresses } from '../folders'
 import { counted, gigabytes, tr } from '../language'
 import { pulls, setPulls } from '../pulls'
 import { allFolders as folders, chooseMore, openWork, openWorkPage, planItemOf, planItems, rescan, state, total } from '../state'
@@ -58,6 +58,11 @@ const cards = computed(() => [
   ...(pulls.isOn ? [{ id: 'pulls' as Filter, icon: GitPullRequest, title: tr('Pull requests', 'Pull request'), note: tr('from GitHub', 'dari GitHub'), count: pulls.own?.length ?? null }] : []),
 ].map(({ count, ...card }) => ({ ...card, value: count === null ? undefined : String(count), isEnabled: count !== 0 })))
 watch(cards, (now) => { if (!now.find((card) => card.id === filter.value)?.isEnabled) filter.value = 'all' })
+const notes: Record<Category, () => string> = {
+  active: () => tr('A program is using it, or it holds new work that is not merged yet.', 'Sedang dipakai program, atau ada pekerjaan baru yang belum digabung.'),
+  needsCheck: () => tr('Merged but still holding files of its own, or untouched for 30 days.', 'Sudah digabung tapi masih menyimpan file sendiri, atau 30 hari tidak disentuh.'),
+  done: () => tr('Everything is in the main version, and nothing exists only here.', 'Semuanya sudah ada di versi utama, dan tidak ada yang cuma ada di sini.'),
+}
 const lists = computed(() => (['active', 'needsCheck', 'done'] as Category[])
   .filter((category) => filter.value === 'all' || filter.value === category)
   .map((category) => ({ category, ...groups[category], items: of(category) }))
@@ -125,15 +130,15 @@ const showsFolders = computed(() => filter.value === 'all' || filter.value === '
       <SplitView>
         <template v-if="showsPulls"><PullNotice /><PullList /></template>
         <section v-for="list in lists" :key="list.category" class="mb-8">
-          <GroupHeader :title="list.title()" :remark="list.category === 'done' ? tr('ticked ones are in the plan', 'yang dicentang masuk rencana') : counted(list.items.length, 'task', 'pekerjaan')" />
+          <GroupHeader :title="list.title()" :remark="list.category === 'done' ? tr('ticked ones are in the plan', 'yang dicentang masuk rencana') : counted(list.items.length, 'task', 'pekerjaan')" :note="notes[list.category]()" />
           <WorkRow v-for="item in list.items" :key="item.worktree.path" :icon="list.icon" :tint="list.tint" :title="displayName(item)" :subtitle="subtitle(item)" :reason="reason(item)" :size="sizeOf(item)" :hint="item.worktree.path" @open="openWorkPage(item.worktree.path)">
             <template #tick><PlanTick :item="planItemOf(item)" :name="displayName(item)" :blocker="blocker(item)" /></template>
           </WorkRow>
         </section>
         <ChosenFolders v-if="showsFolders && hasChosen" />
         <template v-else-if="showsFolders">
-          <FolderRows :title="tr('Folders you worked in', 'Folder yang kamu kerjakan')" :remark="tr('changed in the last 30 days', 'berubah dalam 30 hari terakhir')" :folders="openFolders" />
-          <FolderRows :title="tr('Finished', 'Selesai')" :remark="tr('marked by you', 'kamu tandai sendiri')" :folders="finishedFolders" />
+          <FolderRows :title="tr('Folders that changed lately', 'Folder yang baru berubah')" :remark="tr('last 30 days', '30 hari terakhir')" :note="tr('Folders in Desktop, Documents and Downloads with files that changed lately. Prune cannot know which ones you still need, so nothing is ticked. Click one to look inside or mark it as finished.', 'Folder di Desktop, Documents, dan Downloads yang isinya baru berubah. Prune tidak tahu mana yang masih kamu butuhkan, jadi tidak ada yang dicentang. Klik satu untuk melihat isinya atau menandainya selesai.')" :folders="openFolders" />
+          <FolderRows :title="tr('Finished', 'Selesai')" :remark="counted(finishedFolders.length, 'folder', 'folder')" :note="progresses.finished.note()" :folders="finishedFolders" />
         </template>
         <template #panel><SidePanel :title="tr('What you picked', 'Yang kamu pilih')" v-bind="panel" /></template>
       </SplitView>
