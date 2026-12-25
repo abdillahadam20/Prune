@@ -2,7 +2,10 @@
 import { Check, Folder, FolderPlus, GitPullRequest, Layers, LoaderCircle, Lock, Pencil } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 import type { Category, WorkItem } from '../api'
+import { browser, contentsOf } from '../browser'
 import { color } from '../colors'
+import FolderPage from '../components/folders/FolderPage.vue'
+import PlacesList from '../components/folders/PlacesList.vue'
 import GroupHeader from '../components/GroupHeader.vue'
 import ScanButton from '../components/ScanButton.vue'
 import ScreenHeader from '../components/ScreenHeader.vue'
@@ -10,7 +13,6 @@ import SidePanel from '../components/SidePanel.vue'
 import SplitView from '../components/SplitView.vue'
 import ToolCards from '../components/ToolCards.vue'
 import ChosenFolders from '../components/work/ChosenFolders.vue'
-import FolderDetail from '../components/work/FolderDetail.vue'
 import FolderRows from '../components/work/FolderRows.vue'
 import PlanTick from '../components/work/PlanTick.vue'
 import PullList from '../components/work/PullList.vue'
@@ -18,10 +20,11 @@ import PullNotice from '../components/work/PullNotice.vue'
 import SearchScope from '../components/work/SearchScope.vue'
 import WorkDetail from '../components/work/WorkDetail.vue'
 import WorkRow from '../components/work/WorkRow.vue'
+import { byKind, bytesOf, kinds } from '../files'
 import { progress, progresses } from '../folders'
 import { counted, gigabytes, tr } from '../language'
 import { pulls, setPulls } from '../pulls'
-import { allFolders as folders, chooseMore, openWork, openWorkPage, planItemOf, planItems, rescan, state, total } from '../state'
+import { allFolders as folders, chooseMore, openWork, openWorkPage, planItemOf, planItems, rescan, state, total, type WorkFilter } from '../state'
 import { displayName, groups, reason, removalBlocker, subtitle } from '../wording'
 
 const hasChosen = computed(() => state.chosenRoots.length > 0)
@@ -32,9 +35,9 @@ const openFolders = computed(() => folders.value.filter((folder) => progress(fol
 
 /** A task, or a project in a chosen folder. */
 const openedTask = computed(() => state.work?.items.find((item) => item.worktree.path === state.openedWork))
-const openedFolder = computed(() => folders.value.find((folder) => folder.path === state.openedWork))
+const openedFolder = computed(() => browser.path.at(-1))
 // A page whose work was deleted, or is not in the newest scan, gives way to the list.
-watch([openedTask, openedFolder], ([task, folder]) => { if (state.work && !task && !folder) state.openedWork = null })
+watch(openedTask, (task) => { if (state.work && !task) state.openedWork = null })
 
 const title = computed(() => {
   if (!state.work) return tr('Work', 'Pekerjaan')
@@ -46,18 +49,17 @@ const title = computed(() => {
 })
 const about = computed(() => state.work && !openWork.value.length && hasChosen.value ? tr('Projects and folders in the places you chose.', 'Proyek dan folder di tempat yang kamu pilih.') : state.work && !openWork.value.length ? tr('Folders and files you changed in the last 30 days.', 'Folder dan file yang kamu ubah dalam 30 hari terakhir.')
   : tr('Each task is a copy of a project (a git worktree) opened for one job.', 'Tiap pekerjaan adalah salinan proyek yang dibuka untuk satu tugas.'))
-type Filter = 'all' | 'folders' | 'pulls' | Category
-const filter = ref<Filter>('all')
+const filter = computed({ get: () => state.workFilter, set: (value) => { state.workFilter = value } })
 const of = (category: Category) => openWork.value.filter((item) => item.category === category)
 const cards = computed(() => [
-  { id: 'all' as Filter, icon: Layers, title: tr('All', 'Semua'), note: tr('tasks and folders', 'pekerjaan dan folder'), count: openWork.value.length + folders.value.length },
-  { id: 'active' as Filter, icon: Pencil, title: tr('In progress', 'Dikerjakan'), note: tr('still open', 'masih terbuka'), count: of('active').length },
-  { id: 'needsCheck' as Filter, icon: Lock, title: tr('Needs a look', 'Perlu dicek'), note: tr('check these first', 'cek sebelum dihapus'), count: of('needsCheck').length },
-  { id: 'done' as Filter, icon: Check, title: tr('Finished', 'Selesai'), note: tr('safe to delete', 'aman dihapus'), count: of('done').length },
-  { id: 'folders' as Filter, icon: Folder, title: tr('Folders', 'Folder'), note: tr('without git', 'tanpa git'), count: folders.value.length },
-  ...(pulls.isOn ? [{ id: 'pulls' as Filter, icon: GitPullRequest, title: tr('Pull requests', 'Pull request'), note: tr('from GitHub', 'dari GitHub'), count: pulls.own?.length ?? null }] : []),
+  { id: 'all' as WorkFilter, icon: Layers, title: tr('All', 'Semua'), note: tr('tasks and folders', 'pekerjaan dan folder'), count: openWork.value.length + folders.value.length },
+  { id: 'active' as WorkFilter, icon: Pencil, title: tr('In progress', 'Dikerjakan'), note: tr('still open', 'masih terbuka'), count: of('active').length },
+  { id: 'needsCheck' as WorkFilter, icon: Lock, title: tr('Needs a look', 'Perlu dicek'), note: tr('check these first', 'cek sebelum dihapus'), count: of('needsCheck').length },
+  { id: 'done' as WorkFilter, icon: Check, title: tr('Finished', 'Selesai'), note: tr('safe to delete', 'aman dihapus'), count: of('done').length },
+  { id: 'folders' as WorkFilter, icon: Folder, title: tr('Folders', 'Folder'), note: tr('look inside, tidy up', 'lihat dan rapikan isinya'), tour: 'folders', count: state.work?.places.length ?? 0 },
+  ...(pulls.isOn ? [{ id: 'pulls' as WorkFilter, icon: GitPullRequest, title: tr('Pull requests', 'Pull request'), note: tr('from GitHub', 'dari GitHub'), count: pulls.own?.length ?? null }] : []),
 ].map(({ count, ...card }) => ({ ...card, value: count === null ? undefined : String(count), isEnabled: count !== 0 })))
-watch(cards, (now) => { if (!now.find((card) => card.id === filter.value)?.isEnabled) filter.value = 'all' })
+watch(cards, (now) => { if (!state.work) return; if (!now.find((card) => card.id === filter.value)?.isEnabled) filter.value = 'all' })
 const notes: Record<Category, () => string> = {
   active: () => tr('A program is using it, or it holds new work that is not merged yet.', 'Sedang dipakai program, atau ada pekerjaan baru yang belum digabung.'),
   needsCheck: () => tr('Merged but still holding files of its own, or untouched for 30 days.', 'Sudah digabung tapi masih menyimpan file sendiri, atau 30 hari tidak disentuh.'),
@@ -70,14 +72,14 @@ const lists = computed(() => (['active', 'needsCheck', 'done'] as Category[])
 
 /** What is ticked here, biggest first and fading out. */
 const panel = computed(() => {
-  const picked = planItems.value.filter((item) => item.work || item.folder).sort((a, b) => b.bytes - a.bytes)
+  const picked = planItems.value.filter((item) => item.work || item.isOpenTask).sort((a, b) => b.bytes - a.bytes)
   const unfinished = picked.filter((item) => item.work && item.isOpenTask).length
-  const loose = picked.filter((item) => item.folder).length
+  const loose = picked.filter((item) => item.folder || item.file).length
   const finished = picked.length - unfinished - loose
   const parts = picked.slice(0, 5).map((item, index) => ({ name: item.name, bytes: item.bytes, color: color(item.isOpenTask ? 'blue' : 'green', Math.max(1 - index * 0.22, 0.25)) }))
   const rest = total(picked.slice(5))
   if (rest) parts.push({ name: tr('Others', 'Lainnya'), bytes: rest, color: color('faint') })
-  const said = [...(unfinished ? [`${unfinished} ${tr('not finished', 'belum selesai')}`] : []), ...(finished ? [`${finished} ${tr('finished', 'sudah selesai')}`] : []), ...(loose ? [counted(loose, 'folder', 'folder')] : [])]
+  const said = [...(unfinished ? [`${unfinished} ${tr('not finished', 'belum selesai')}`] : []), ...(finished ? [`${finished} ${tr('finished', 'sudah selesai')}`] : []), ...(loose ? [counted(loose, 'file or folder', 'file atau folder').replace('file or folders', 'files or folders')] : [])]
   return {
     headline: gigabytes(total(picked)),
     caption: (said.length > 2 ? `${said[0]}, ${said.slice(1).join(tr(' and ', ' dan '))}` : said.join(tr(' and ', ' dan '))) || tr('Nothing ticked yet', 'Belum ada yang dicentang'),
@@ -95,14 +97,24 @@ const sizeOf = (item: WorkItem) => {
 }
 const blocker = (item: WorkItem) => (item.category === 'done' ? null : removalBlocker(item))
 const hasNoPlace = computed(() => !state.searchesHome && !hasChosen.value)
-const isEmpty = computed(() => hasNoPlace.value || (!openWork.value.length && !folders.value.length && !hasChosen.value))
+const isEmpty = computed(() => !openWork.value.length && !folders.value.length && !hasChosen.value)
+/** What all folders to look through hold together. */
+const placesPanel = computed(() => {
+  const entries = (state.work?.places ?? []).flatMap((place) => contentsOf(place)?.entries ?? [])
+  const parts = byKind(entries).sort((a, b) => b.bytes - a.bytes)
+  return {
+    headline: gigabytes(bytesOf(entries)), caption: counted(entries.length, 'item', 'file dan folder'),
+    bar: parts.map(({ kind, bytes }) => ({ share: bytes, color: color(kinds[kind].tint) })),
+    lines: parts.map(({ kind, bytes }) => ({ name: kinds[kind].title(), color: color(kinds[kind].tint), value: gigabytes(bytes) })),
+  }
+})
 const showsPulls = computed(() => filter.value === 'all' || filter.value === 'pulls')
-const showsFolders = computed(() => filter.value === 'all' || filter.value === 'folders')
+const showsFolders = computed(() => filter.value === 'all')
 </script>
 
 <template>
   <WorkDetail v-if="openedTask" :item="openedTask" />
-  <FolderDetail v-else-if="openedFolder" :folder="openedFolder" />
+  <FolderPage v-else-if="openedFolder" :key="openedFolder" :folder="openedFolder" />
   <template v-else>
     <ScreenHeader :title="title" :subtitle="about">
       <button type="button" class="flex h-8 items-center gap-1.5 rounded-lg border border-line px-3 text-[13px] font-medium hover:bg-rail disabled:opacity-45" :disabled="state.isRunningPlan" @click="choose"><FolderPlus :size="14" />{{ tr('Choose folder', 'Pilih folder') }}</button>
@@ -120,11 +132,6 @@ const showsFolders = computed(() => filter.value === 'all' || filter.value === '
       <p class="mb-4 text-dim">{{ tr('No folder is chosen, so there is nothing to show. Choose one above.', 'Belum ada folder yang dipilih, jadi belum ada yang bisa ditampilkan. Pilih dulu di atas.') }}</p>
       <SearchScope />
     </template>
-    <template v-else-if="state.work && isEmpty">
-      <PullNotice />
-      <PullList />
-      <p class="max-w-[520px] text-dim">{{ tr('Nothing changed in Desktop, Documents or Downloads in the last 30 days, and no git project has an open worktree. Do you keep work somewhere else? Choose the folder above.', 'Tidak ada yang berubah di Desktop, Documents, atau Downloads dalam 30 hari terakhir, dan tidak ada proyek git yang punya worktree terbuka. Simpan kerjaan di tempat lain? Pilih foldernya di atas.') }}</p>
-    </template>
     <template v-else-if="state.work">
       <ToolCards v-model="filter" :cards="cards" class="mb-6" />
       <SplitView>
@@ -135,12 +142,14 @@ const showsFolders = computed(() => filter.value === 'all' || filter.value === '
             <template #tick><PlanTick :item="planItemOf(item)" :name="displayName(item)" :blocker="blocker(item)" /></template>
           </WorkRow>
         </section>
+        <PlacesList v-if="filter === 'folders'" @add="choose" />
+        <p v-if="filter === 'all' && isEmpty" class="max-w-[520px] text-dim">{{ tr('Nothing changed in Desktop, Documents or Downloads in the last 30 days, and no git project has an open worktree. Click Folders to look through them, or choose another folder above.', 'Tidak ada yang berubah di Desktop, Documents, atau Downloads dalam 30 hari terakhir, dan tidak ada proyek git yang punya worktree terbuka. Klik kartu Folder untuk melihat isinya, atau pilih folder lain di atas.') }}</p>
         <ChosenFolders v-if="showsFolders && hasChosen" />
         <template v-else-if="showsFolders">
           <FolderRows :title="tr('Folders that changed lately', 'Folder yang baru berubah')" :remark="tr('last 30 days', '30 hari terakhir')" :note="tr('Folders in Desktop, Documents and Downloads with files that changed lately. Prune cannot know which ones you still need, so nothing is ticked. Click one to look inside or mark it as finished.', 'Folder di Desktop, Documents, dan Downloads yang isinya baru berubah. Prune tidak tahu mana yang masih kamu butuhkan, jadi tidak ada yang dicentang. Klik satu untuk melihat isinya atau menandainya selesai.')" :folders="openFolders" />
           <FolderRows :title="tr('Finished', 'Selesai')" :remark="counted(finishedFolders.length, 'folder', 'folder')" :note="progresses.finished.note()" :folders="finishedFolders" />
         </template>
-        <template #panel><SidePanel :title="tr('What you picked', 'Yang kamu pilih')" v-bind="panel" /></template>
+        <template #panel><SidePanel v-if="filter === 'folders'" :title="tr('In all these folders', 'Isi semua folder')" v-bind="placesPanel" /><SidePanel v-else :title="tr('What you picked', 'Yang kamu pilih')" v-bind="panel" /></template>
       </SplitView>
     </template>
   </template>

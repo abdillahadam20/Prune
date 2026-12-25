@@ -9,6 +9,8 @@ struct PlanItem: Identifiable, Equatable {
         /// Not finished: the user picks it, and chooses between the Trash and deleting for good.
         case task(WorkItem)
         case folder(FolderWork)
+        /// Ticked by hand while looking through a folder.
+        case file(FolderEntry)
         case cache(CacheKind)
         case app(OpenApp)
         case uninstall(InstalledApp)
@@ -18,6 +20,9 @@ struct PlanItem: Identifiable, Equatable {
     /// Disk space, or memory for an app.
     let bytes: Int64
 
+    /// The same as another file that was there when it was ticked.
+    var isCopy: Bool { if case .file(let entry) = target { entry.twin != nil } else { false } }
+    var isFile: Bool { if case .file = target { true } else { false } }
     var isApp: Bool { if case .app = target { true } else { false } }
     var isWorktree: Bool { if case .worktree = target { true } else { false } }
     var isCache: Bool { if case .cache = target { true } else { false } }
@@ -29,7 +34,7 @@ struct PlanItem: Identifiable, Equatable {
     var isCleanup: Bool { isWorktree || isCache }
     var isOwnWork: Bool {
         switch target {
-        case .task, .folder: true
+        case .task, .folder, .file: true
         default: false
         }
     }
@@ -46,6 +51,7 @@ struct PlanItem: Identifiable, Equatable {
         case .worktree(let item): "worktree:" + item.worktree.path
         case .task(let item): "task:" + item.worktree.path
         case .folder(let folder): (folder.isLoose ? "loose:" : "folder:") + folder.url.path
+        case .file(let entry): "file:" + entry.id
         case .cache(let kind): "cache:" + kind.rawValue
         case .app(let app): "app:\(app.pid)"
         case .uninstall(let app): "uninstall:" + app.url.path
@@ -56,6 +62,7 @@ struct PlanItem: Identifiable, Equatable {
         switch target {
         case .worktree(let item), .task(let item): item.displayName
         case .folder(let folder): folder.name
+        case .file(let entry): entry.name
         case .cache(let kind): kind.name
         case .app(let app): app.name
         case .uninstall(let app): app.name
@@ -134,6 +141,7 @@ private extension ActionOutcome.Reason {
         case .homebrewRefused(let command): tr("Homebrew could not do it. In the Terminal: ", "Homebrew tidak bisa melakukannya. Di Terminal: ") + command
         case .cancelled: tr("you cancelled, nothing changed", "kamu batalkan, tidak ada yang diubah")
         case .finderNotAllowed: tr("allow Prune to use Finder in System Settings, Privacy & Security, Automation", "izinkan Prune memakai Finder di Pengaturan Sistem, Privasi & Keamanan, Otomatisasi")
+        case .twinGone: tr("the other copy is gone or changed, so this one stays", "kembarannya sudah tidak ada atau berubah, jadi yang ini disimpan")
         case .notResponding: tr("the app does not respond", "app tidak merespons")
         }
     }

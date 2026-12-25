@@ -1,4 +1,4 @@
-export type Tint = 'ink' | 'dim' | 'faint' | 'track' | 'green' | 'amber' | 'red' | 'blue' | 'violet'
+export type Tint = 'ink' | 'dim' | 'faint' | 'track' | 'green' | 'amber' | 'red' | 'blue' | 'violet' | 'teal' | 'brown'
 
 /** A colour of the theme for a style, lighter when `strength` is below 1. */
 export const color = (tint: Tint, strength = 1) =>

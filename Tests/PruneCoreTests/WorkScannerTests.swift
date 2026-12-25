@@ -21,7 +21,8 @@ struct Sandbox {
                         "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null",
                         // Its upkeep in the background would count as a program using the folder.
                         "-c", "maintenance.auto=false", "-c", "gc.auto=0"]
-        return try Shell.git(identity + args, in: folder(path))
+        // The person at the keyboard, so without the limits the app sets itself.
+        return try Shell.run("/usr/bin/git", identity + args, in: folder(path), environment: ["GIT_TERMINAL_PROMPT": "0"])
     }
 
     func write(_ path: String, _ text: String = "x") throws {

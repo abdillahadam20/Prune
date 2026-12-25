@@ -5,6 +5,9 @@ import type { Reading } from '../../api'
 import { ago, gigabytes, memory, tr } from '../../language'
 import { scanSystem, state } from '../../state'
 import { scanWords } from './scan'
+import { season } from '../../season'
+import FallingSnow from '../season/FallingSnow.vue'
+import ScoreHat from '../season/ScoreHat.vue'
 import MiniGraph from './MiniGraph.vue'
 
 const props = defineProps<{ reading: Reading }>()
@@ -43,23 +46,28 @@ const scanned = computed(() => !state.scannedAt ? '' : now.value - state.scanned
 </script>
 
 <template>
-  <div class="flex flex-col gap-5 wide:flex-row wide:items-center wide:gap-11">
+  <div class="relative isolate flex flex-col gap-5 wide:flex-row wide:items-center wide:gap-11">
+    <FallingSnow v-if="season === 'christmas'" />
     <div class="flex items-center gap-6 wide:gap-11">
-      <strong class="text-[84px] leading-none tracking-[-0.04em] tabular-nums wide:text-[104px]" :aria-label="tr(`Score ${reading.health.value} out of 100`, `Skor ${reading.health.value} dari 100`)">{{ reading.health.value }}</strong>
-      <div class="max-w-[480px]">
+      <strong data-dry class="relative text-[84px] leading-none tracking-[-0.04em] tabular-nums wide:text-[104px]" :aria-label="tr(`Score ${reading.health.value} out of 100`, `Skor ${reading.health.value} dari 100`)">{{ reading.health.value }}
+        <!-- Sized to the digits, so they fit in a narrow window too. -->
+        <ScoreHat v-if="season" :season="season" class="-top-[0.36em] -left-[0.12em] w-[0.73em]" />
+        <svg v-if="season === 'christmas'" viewBox="0 0 146 18" preserveAspectRatio="none" aria-hidden="true" class="pointer-events-none absolute -bottom-[0.02em] -left-3 h-[0.17em] w-[calc(100%+24px)] overflow-visible"><path d="M0 17C15 15 29 2 53 6C70 10 85 0 105 5C123 9 134 16 146 17Z" fill="#fff" stroke="var(--snow-edge)" stroke-width="1.2" vector-effect="non-scaling-stroke" /></svg>
+      </strong>
+      <div data-dry class="max-w-[480px]">
         <h1 class="text-[26px] leading-tight font-bold tracking-tight wide:text-[30px]">{{ headline }}</h1>
         <p class="mt-2 text-[15px] text-dim">{{ explanation }}</p>
         <!-- Right under what it found, where the eye already is. -->
         <div class="mt-4 flex h-[42px] items-center gap-3.5 text-sm text-dim">
           <template v-if="state.scanStep"><LoaderCircle :size="16" class="animate-spin" />{{ scanWords[state.scanStep].title() }}</template>
           <template v-else>
-            <button type="button" :disabled="state.isRunningPlan" :title="tr('Looks at everything again. Nothing is deleted.', 'Memeriksa semuanya lagi. Tidak ada yang dihapus.')" class="flex h-[42px] shrink-0 items-center gap-2 rounded-[11px] bg-brand px-5 text-[15px] font-semibold text-white hover:bg-brand/90 disabled:opacity-45" @click="scanSystem"><RotateCw :size="17" />{{ tr('Scan system', 'Pindai sistem') }}</button>
+            <button type="button" data-tour="scan" :disabled="state.isRunningPlan" :title="tr('Looks at everything again. Nothing is deleted.', 'Memeriksa semuanya lagi. Tidak ada yang dihapus.')" class="flex h-[42px] shrink-0 items-center gap-2 rounded-[11px] bg-brand px-5 text-[15px] font-semibold text-white hover:bg-brand/90 disabled:opacity-45" @click="scanSystem"><RotateCw :size="17" />{{ tr('Scan system', 'Pindai sistem') }}</button>
             <span :class="{ 'text-amber': state.scanFailed }">{{ state.scanFailed ? tr('The scan did not finish. Try again.', 'Pemindaian tidak selesai. Coba lagi.') : scanned }}</span>
           </template>
         </div>
       </div>
     </div>
-    <div class="flex gap-[18px] wide:ml-auto">
+    <div data-dry class="flex gap-[18px] wide:ml-auto">
       <MiniGraph label="CPU" :value="cpu ? `${Math.round(cpu.share * 100)}%` : '…'" :points="state.cpuHistory" class="text-blue" />
       <MiniGraph :label="tr('Memory', 'Memori')" :value="`${memory(usage.memoryUsed)} ${of} ${memory(usage.memoryTotal, 0)} GB`" :points="state.memoryHistory.map(({ at, used }) => ({ at, share: used / usage.memoryTotal }))" class="text-green" />
       <div v-for="meter in meters" :key="meter.name" class="w-40">

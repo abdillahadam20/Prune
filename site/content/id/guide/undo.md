@@ -9,6 +9,7 @@ section: More
 | --- | --- |
 | Hapus pekerjaan selesai | Tidak. Foldernya dihapus dan tidak masuk Trash. Commit-nya aman di versi utama. |
 | Hapus pekerjaan yang belum selesai, atau folder tanpa git | Bisa, kalau kamu pilih Trash dan belum mengosongkannya. Branch pekerjaannya tetap disimpan. |
+| Hapus file atau folder yang kamu centang sendiri | Bisa, kalau kamu pilih Trash dan belum mengosongkannya. |
 | Hapus cache | Tidak, tapi alat pemiliknya akan membangunnya lagi. |
 | Tutup app | Bisa. Buka lagi app-nya. |
 | Uninstall app | Bisa, sampai kamu mengosongkan Trash. Ruang disknya baru kembali setelah itu. |

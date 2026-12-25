@@ -8,6 +8,7 @@ struct ToolCard<ID: Hashable>: Identifiable {
     let note: String
     var value: String? = nil
     var isEnabled = true
+    var tourStop: TourStop? = nil
 }
 
 struct ToolCards<ID: Hashable>: View {
@@ -83,6 +84,7 @@ private struct ToolCardView<ID: Hashable>: View {
                 .contentShape(RoundedRectangle(cornerRadius: 13))
             }
             .buttonStyle(RowStyle())
+            .tourStop(card.tourStop)
             .disabled(!card.isEnabled)
             .onHover { isHovered = $0 && card.isEnabled }
             .accessibilityAddTraits(isSelected ? .isSelected : [])

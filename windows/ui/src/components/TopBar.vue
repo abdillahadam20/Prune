@@ -1,17 +1,21 @@
 <script setup lang="ts">
-import { ArrowDown, CircleArrowDown, LoaderCircle, MessageSquare, Settings, Sparkles } from 'lucide-vue-next'
+import { ArrowDown, CircleArrowDown, LoaderCircle, MessageSquare, Settings, Signpost, Sparkles } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 import { isGivingFeedback } from '../feedback'
 import { git, gitRepos, openGit } from '../git'
 import { gigabytes, memory, tr } from '../language'
 import { go, state, type Section } from '../state'
 import { check, install, updates } from '../updates'
+import { dressesUp, season } from '../season'
+import { chooseGlass, glass } from '../theme'
+import { showTour } from '../tour'
 import { sections } from '../wording'
 import AskDialog from './AskDialog.vue'
 import FeedbackDialog from './FeedbackDialog.vue'
 import LanguageSwitch from './LanguageSwitch.vue'
 import NewsDialog from './NewsDialog.vue'
 import PruneMark from './PruneMark.vue'
+import NotchLights from './season/NotchLights.vue'
 import ThemeSwitch from './ThemeSwitch.vue'
 import UpdateRow from './UpdateRow.vue'
 
@@ -45,8 +49,11 @@ function open(section: Section) {
 
 <template>
   <header class="relative z-30 flex h-[60px] shrink-0 items-center justify-between border-b border-line bg-surface pr-6 pl-5">
-    <div class="flex items-center gap-2 text-base font-bold"><PruneMark class="h-[26px]" />Prune</div>
-    <nav :aria-label="tr('Sections', 'Menu')" class="absolute top-0 left-1/2 flex h-12 -translate-x-1/2 items-center gap-0.5 rounded-b-[19px] border-x-2 border-b-2 border-notch-edge bg-notch px-[21px]">
+    <div class="flex items-center gap-2 text-base font-bold"><PruneMark :is-tree="season === 'christmas'" class="h-[26px]" />Prune
+      <!-- A narrow window has no room for it beside the notch. -->
+      <span v-if="season" class="ml-1 hidden text-[13px] font-medium whitespace-nowrap wide:inline" :class="season === 'christmas' ? 'text-red' : 'text-amber'">{{ season === 'christmas' ? tr('Merry Christmas', 'Selamat Natal') : tr('Happy New Year', 'Selamat Tahun Baru') }}</span>
+    </div>
+    <nav data-tour="menu" :aria-label="tr('Sections', 'Menu')" class="absolute top-0 left-1/2 flex h-12 -translate-x-1/2 items-center gap-0.5 rounded-b-[19px] border-x-2 border-b-2 border-notch-edge bg-notch px-[21px]">
       <!-- The flared ends, as on the notch of a laptop. -->
       <svg v-for="side in ['right-full', 'left-full -scale-x-100']" :key="side" width="15" height="15" viewBox="0 0 15 15" class="absolute top-0 text-notch" :class="side" aria-hidden="true"><path d="M0 0H15V15Q15 0 0 0Z" fill="currentColor" /></svg>
       <button v-for="id in shown" :key="id" type="button" :title="sections[id].title()" :aria-label="sections[id].title()" :aria-current="state.section === id ? 'page' : undefined"
@@ -54,6 +61,7 @@ function open(section: Section) {
         :class="state.section === id ? 'bg-notch-green px-[15px] text-white' : 'w-[42px] text-notch-icon hover:text-white'" @click="open(id)">
         <component :is="sections[id].icon" :size="17" :stroke-width="1.9" /><span v-if="state.section === id">{{ sections[id].title() }}</span>
       </button>
+      <NotchLights v-if="season" :key="season" :season="season" />
     </nav>
     <div class="flex items-center gap-[18px]">
       <div v-for="meter in meters" :key="meter.name" class="hidden w-[110px] text-xs wide:block">
@@ -69,13 +77,17 @@ function open(section: Section) {
       </button>
       </div>
       <div class="relative" @keydown.escape="showsSettings = false">
-        <button type="button" :title="tr('Settings', 'Pengaturan')" :aria-label="tr('Settings', 'Pengaturan')" :aria-expanded="showsSettings" class="relative grid size-8 place-items-center rounded-lg hover:bg-rail" @click="showsSettings = !showsSettings"><Settings :size="18" :stroke-width="1.75" /></button>
+        <button type="button" :title="tr('Settings', 'Pengaturan')" :aria-label="tr('Settings', 'Pengaturan')" data-tour="settings" :aria-expanded="showsSettings" class="relative grid size-8 place-items-center rounded-lg hover:bg-rail" @click="showsSettings = !showsSettings"><Settings :size="18" :stroke-width="1.75" /></button>
         <template v-if="showsSettings">
           <div class="fixed inset-0" @click="showsSettings = false" />
-          <div class="absolute top-full right-0 mt-2 w-[280px] space-y-3.5 rounded-xl border border-line bg-surface p-[18px] text-[13px] shadow-xl">
+          <div class="absolute top-full right-0 mt-2 w-[280px] space-y-3.5 rounded-xl border border-line bg-solid p-[18px] text-[13px] shadow-xl">
             <UpdateRow />
             <button type="button" class="flex h-5 w-full items-center gap-2" @click="showsNews = true; showsSettings = false"><Sparkles :size="14" class="shrink-0" />{{ tr('What’s new', 'Yang baru') }}</button>
-            <ThemeSwitch /><LanguageSwitch />
+            <button type="button" :disabled="state.isRunningPlan" class="flex h-5 w-full items-center gap-2 disabled:opacity-45" @click="showsSettings = false; showTour(0)"><Signpost :size="14" class="shrink-0" />{{ tr('Take the tour', 'Lihat tur singkat') }}</button>
+            <ThemeSwitch />
+            <label class="flex h-5 items-center gap-2"><input type="checkbox" :checked="glass" class="size-4 accent-brand" @change="chooseGlass(!glass)">{{ tr('Glass look', 'Efek kaca') }}</label>
+            <label class="flex h-5 items-center gap-2" :title="tr('Lights and snow around Christmas and New Year.', 'Lampu dan salju di sekitar Natal dan Tahun Baru.')"><input v-model="dressesUp" type="checkbox" class="size-4 accent-brand">{{ tr('Holiday decorations', 'Hiasan musiman') }}</label>
+            <LanguageSwitch />
           </div>
         </template>
       </div>

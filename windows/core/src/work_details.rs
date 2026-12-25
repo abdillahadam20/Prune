@@ -2,7 +2,7 @@
 
 use crate::paths;
 use crate::processes;
-use crate::shell::git;
+use crate::shell::{git, git_status};
 use crate::work::{self, WorkItem, WorkState};
 use crate::working_copy::{parse_status, ChangedFile};
 use serde::Serialize;
@@ -34,7 +34,7 @@ pub fn details(item: &WorkItem) -> WorkDetails {
     let folder = &item.worktree.path;
     let exists = folder.exists();
     let files = if exists {
-        git(&["status", "--porcelain", "-z"], folder).map(|status| parse_status(&status))
+        git_status(&["-z"], folder).map(|status| parse_status(&status))
     } else {
         Some(vec![])
     };

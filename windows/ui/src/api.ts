@@ -66,7 +66,24 @@ export interface WorkDetails {
 export interface ChosenFolder { path: string; /** False when it was moved, deleted, or sits on a disk that is not connected. */ isReachable: boolean; repos: string[]; folders: FolderWork[] }
 /** A git app or editor on this PC that can open a folder. */
 export interface Tool { id: string; name: string }
-export interface Work { repos: string[]; items: WorkItem[]; folders: FolderWork[]; chosen: ChosenFolder[]; /** At least one task is of a project on GitHub. */ hasGithub: boolean }
+export interface Work { repos: string[]; items: WorkItem[]; folders: FolderWork[]; chosen: ChosenFolder[]; /** Folders to look through. */ places: string[]; /** At least one task is of a project on GitHub. */ hasGithub: boolean }
+
+export type FolderKind = 'folder' | 'installer' | 'video' | 'picture' | 'document' | 'archive' | 'other'
+/** Why entries are shown together. Each one is only in the first group that fits. */
+export type FolderGroup = 'installer' | 'twin' | 'unpacked' | 'screenshot' | 'untouched' | 'rest'
+/** One file or folder lying directly in a folder the user opened. */
+export interface FolderEntry {
+  path: string; kind: FolderKind; group: FolderGroup; bytes: number
+  /** When it was made here or last changed, in seconds. */
+  touchedAt: number
+  /** Null for a file. */
+  fileCount: number | null
+  /** The one that stays, when this is a copy. */
+  twin: string | null
+  /** Why it cannot be ticked. */
+  blocker: 'project' | 'system' | 'cloud' | 'unreadable' | null
+}
+export interface FolderContents { path: string; isReadable: boolean; entries: FolderEntry[] }
 
 export interface Cleanable {
   worktrees: { path: string; bytes: number }[]
@@ -79,7 +96,7 @@ export interface DiskFolder { path: string; kind: DiskKind; parts: DiskPart[]; i
 export interface DiskContents { parts: DiskPart[]; isReadable: boolean }
 
 export type Reason = 'alreadyGone' | 'programsUnknown' | 'changedSinceScan' | 'inUseOrEmpty' | 'filesOpen' | 'gitRefused' | 'notPermitted'
-  | 'alreadyClosed' | 'offLimits' | 'programRunning' | 'notResponding' | 'stillOpen' | 'stillRunning' | 'notRemoved' | 'notStarted'
+  | 'alreadyClosed' | 'offLimits' | 'programRunning' | 'notResponding' | 'stillOpen' | 'stillRunning' | 'notRemoved' | 'notStarted' | 'twinGone'
 export type Outcome =
   | { kind: 'done'; freed: number; note: { kind: 'branchKept' } | { kind: 'entriesKept' | 'leftoversMoved' | 'leftoversKept' | 'helpersRunning'; count: number } | null }
   | { kind: 'skipped' | 'failed'; reason: Reason }
@@ -209,9 +226,15 @@ export type FeedbackKind = 'broken' | 'idea' | 'other'
 export const sendFeedback = (note: { kind: FeedbackKind; text: string; email: string; stars: number | null }) => ask<'sent' | 'offline' | 'refused'>('send_feedback', { note })
 export const openFeedback = (isIndonesian: boolean) => ask<null>('open_feedback', { isIndonesian })
 export const openAppSettings = () => ask<null>('open_app_settings')
+/** Reads only. A folder may be read when the last scan or a folder read before named it. */
+export const readFolder = (path: string) => ask<FolderContents>('read_folder', { path })
+/** In File Explorer, which never starts the file. `inside` opens the folder itself. */
+export const showEntry = (path: string, inside: boolean) => ask<null>('show_entry', { path, inside })
+/** Width and height in four bytes each, then the pixels. Empty without a picture. */
+export const readThumbnail = (path: string, isLarge: boolean) => ask<ArrayBuffer>('read_thumbnail', { path, isLarge })
 /** Deletes, closes apps and starts uninstallers. Only the plan calls this, after the question. */
-export const runPlan = (worktrees: string[], tasks: string[], folders: string[], isPermanent: boolean, caches: string[], close: { pid: number; startedAt: number }[], uninstall: { id: string; leftovers: string[] }[]) =>
-  ask<Ran[]>('run_plan', { chosen: { worktrees, tasks, folders, isPermanent, caches, close, uninstall } })
+export const runPlan = (worktrees: string[], tasks: string[], folders: string[], files: { path: string; bytes: number; touchedAt: number }[], isPermanent: boolean, caches: string[], close: { pid: number; startedAt: number }[], uninstall: { id: string; leftovers: string[] }[]) =>
+  ask<Ran[]>('run_plan', { chosen: { worktrees, tasks, folders, files, isPermanent, caches, close, uninstall } })
 
 /** Reads only. A project may be read only when the last scan found it. */
 export const gitLines = (repo: string) => ask<BranchLine[]>('git_lines', { repo })

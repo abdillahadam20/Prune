@@ -2,7 +2,7 @@
 //! Changes nothing and never goes online.
 
 use crate::history::{parse_diff, DiffLine};
-use crate::shell::{git, git_output, git_succeeds};
+use crate::shell::{git, git_output, git_status, git_succeeds};
 use crate::web_page::WebPage;
 use crate::work;
 use serde::Serialize;
@@ -70,8 +70,7 @@ pub struct WorkingCopy {
 
 pub fn read(folder: &Path) -> Option<WorkingCopy> {
     // Without renames, both halves of one show up as a file each, and each can be ticked.
-    let list = ["status", "--porcelain", "-z", "--untracked-files=all", "--no-renames"];
-    let status = git(&list, folder)?;
+    let status = git_status(&["-z", "--untracked-files=all", "--no-renames"], folder)?;
     let branch = text(&["symbolic-ref", "--quiet", "--short", "HEAD"], folder);
     let remote = branch.as_deref().and_then(|branch| remote_name(branch, folder));
     let main = work::base_refs(folder).first().map(|name| name.strip_prefix("origin/").unwrap_or(name).to_string());
@@ -120,7 +119,7 @@ pub fn diff(file: &ChangedFile, folder: &Path) -> Option<Vec<DiffLine>> {
     if size >= 2_000_000 {
         return None;
     }
-    let options = ["-c", "color.ui=false", "--literal-pathspecs", "diff", "--no-ext-diff", "--no-textconv", "--no-renames"];
+    let options = ["-c", "color.ui=false", "--literal-pathspecs", "diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--ignore-submodules=dirty"];
     let mut arguments = options.to_vec();
     arguments.extend(["HEAD", "--", file.path.as_str()]);
     let tracked = git_output(&arguments, folder).unwrap_or_default();

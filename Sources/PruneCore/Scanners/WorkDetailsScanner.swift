@@ -6,7 +6,7 @@ public enum WorkDetailsScanner {
         guard FileManager.default.fileExists(atPath: folder.path) else {
             return WorkDetails(commits: commits(of: item), files: [], programs: [], createdAt: nil)
         }
-        let status = try? Shell.git(["status", "--porcelain", "-z"], in: folder)
+        let status = try? Shell.gitStatus(["-z"], in: folder)
         return WorkDetails(commits: commits(of: item), files: status.map(parse(status:)),
                            programs: ProcessScanner.programs(in: folder.path, among: ProcessScanner.all()),
                            createdAt: try? folder.resourceValues(forKeys: [.creationDateKey]).creationDate)

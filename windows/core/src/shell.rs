@@ -14,42 +14,86 @@ pub fn command(program: &str) -> Command {
     command
 }
 
-fn run_git(arguments: &[&str], folder: &Path, environment: &[(&str, &str)]) -> Option<Output> {
-    let mut command = command("git");
-    command
+/// Reads a project without starting any program the project itself names. A `.git` folder can come out of
+/// someone else's zip, and Prune looks at every project it finds without being asked.
+fn run_git(arguments: &[&str], folder: &Path) -> Option<Output> {
+    // Only these hold files on disk against git's own copy, and so send them through filters.
+    let reads_files = arguments.iter().any(|word| ["status", "diff", "remove"].contains(word));
+    let filters = if reads_files { filter_guards(folder)? } else { vec![] };
+    start_git(&filters, arguments, folder)
+}
+
+fn start_git(guards: &[String], arguments: &[&str], folder: &Path) -> Option<Output> {
+    command("git")
         // Without this, Git for Windows stops at paths over 260 characters, which node_modules is full of.
         .args(["-c", "core.longpaths=true"])
+        .args(["-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-c", "log.showSignature=false"])
+        .args(guards)
         .args(arguments)
         .current_dir(folder)
         // Git must never take the index lock behind the user's back or wait for a password.
         .env("GIT_OPTIONAL_LOCKS", "0")
-        .env("GIT_TERMINAL_PROMPT", "0");
-    for (name, value) in environment {
-        command.env(name, value);
+        .env("GIT_TERMINAL_PROMPT", "0")
+        // Nor go online: a project can name the program that git would fetch missing files with.
+        .env("GIT_NO_LAZY_FETCH", "1")
+        .env("GIT_ALLOW_PROTOCOL", "none")
+        .output().ok()
+}
+
+/// Switches off the filters a project brings along. Those the user set up for the whole PC, such as Git LFS, stay.
+/// None when git cannot tell which there are.
+fn filter_guards(folder: &Path) -> Option<Vec<String>> {
+    let wanted = r"^(filter\..*\.(clean|smudge|process)|lfs\.extension\..*)$";
+    let found = start_git(&[], &["config", "-z", "--show-scope", "--name-only", "--get-regexp", wanted], folder)?;
+    // 1 means there are none.
+    if !matches!(found.status.code(), Some(0 | 1)) { return None }
+    let text = String::from_utf8(found.stdout).ok()?;
+    let words: Vec<&str> = text.split('\0').collect();
+    let settings: Vec<(bool, &str)> = words.as_chunks::<2>().0.iter().map(|[scope, key]| (["local", "worktree"].contains(scope), *key)).collect();
+    // An extension of the project's own would run through the user's LFS filter, so then none is used.
+    let has_extension = settings.iter().any(|(is_own, key)| *is_own && key.starts_with("lfs."));
+    let mut names: Vec<&str> = settings.iter().filter(|(is_own, _)| *is_own || has_extension)
+        .filter_map(|(_, key)| Some(key.strip_prefix("filter.")?.rsplit_once('.')?.0)).collect();
+    names.sort_unstable();
+    names.dedup();
+    // Git would read such a name as another setting.
+    if names.iter().any(|name| name.contains('=')) { return None }
+    Some(names.iter().flat_map(|name| ["clean=", "smudge=", "process=", "required=false"].map(|part| format!("filter.{name}.{part}")))
+        .flat_map(|setting| ["-c".to_string(), setting]).collect())
+}
+
+/// `git status --porcelain`, also for the projects inside this one. Git would look into those itself, with their settings.
+pub fn git_status(options: &[&str], folder: &Path) -> Option<String> { status_at(options, folder, 0) }
+
+fn status_at(options: &[&str], folder: &Path, depth: usize) -> Option<String> {
+    let mut status = git(&[&["status", "--porcelain", "--ignore-submodules=dirty"], options].concat(), folder)?;
+    if !folder.join(".gitmodules").exists() { return Some(status) }
+    let end = if options.contains(&"-z") { '\0' } else { '\n' };
+    for line in git(&["ls-files", "--stage", "-z"], folder)?.split('\0').filter(|line| line.starts_with("160000 ")) {
+        let Some((_, path)) = line.split_once('\t') else { continue };
+        let inner = folder.join(path);
+        if !inner.join(".git").exists() { continue }
+        // Deeper than anyone nests them, so perhaps made to go on forever. Not looked at means changed.
+        let is_changed = depth >= 5 || !status_at(&[], &inner, depth + 1)?.is_empty();
+        if is_changed && !status.split(end).any(|entry| entry.get(3..) == Some(path)) { status.push_str(&format!(" M {path}{end}")) }
     }
-    command.output().ok()
+    Some(status)
 }
 
 /// What git printed, or None when it failed or is not installed.
 pub fn git(arguments: &[&str], folder: &Path) -> Option<String> {
-    let output = run_git(arguments, folder, &[])?;
-    output.status.success().then(|| String::from_utf8_lossy(&output.stdout).into_owned())
-}
-
-/// What git printed with settings of its own, such as not letting a partial clone fetch what it is missing.
-pub fn git_with(arguments: &[&str], folder: &Path, environment: &[(&str, &str)]) -> Option<String> {
-    let output = run_git(arguments, folder, environment)?;
+    let output = run_git(arguments, folder)?;
     output.status.success().then(|| String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
 /// What git printed even when it failed: `diff --no-index` answers "different" with exit status 1.
 pub fn git_output(arguments: &[&str], folder: &Path) -> Option<String> {
-    run_git(arguments, folder, &[]).map(|output| String::from_utf8_lossy(&output.stdout).into_owned())
+    run_git(arguments, folder).map(|output| String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
 /// For git commands that answer yes or no through their exit status.
 pub fn git_succeeds(arguments: &[&str], folder: &Path) -> bool {
-    run_git(arguments, folder, &[]).is_some_and(|output| output.status.success())
+    run_git(arguments, folder).is_some_and(|output| output.status.success())
 }
 
 pub fn has_git() -> bool {

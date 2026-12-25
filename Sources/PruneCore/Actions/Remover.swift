@@ -48,6 +48,20 @@ public enum Remover {
         return remove([folder.url], move ?? way.move)
     }
 
+    /// A single file or folder the user ticked while looking through a folder.
+    public static func remove(_ entry: FolderEntry, _ way: Way, home: URL = FileManager.default.homeDirectoryForCurrentUser,
+                              move: Move? = nil) -> ActionOutcome {
+        guard FileManager.default.fileExists(atPath: entry.url.path) else { return .skipped(.alreadyGone) }
+        guard let now = FolderContentsScanner.again(entry, home: home) else { return .skipped(.changedSinceScan) }
+        guard now.blocker == nil else { return .skipped(.offLimits) }
+        guard now.kind == entry.kind, now.bytes == entry.bytes, now.changedAt == entry.changedAt, now.fileCount == entry.fileCount
+        else { return .skipped(.changedSinceScan) }
+        // It was offered because the other one stays, so that one must still be there.
+        if let twin = entry.twin, !FolderContentsScanner.areTwins(entry.url, twin) { return .skipped(.twinGone) }
+        if entry.kind == .folder, ProcessScanner.main(in: entry.url.path, among: ProcessScanner.all()) != nil { return .skipped(.programRunning) }
+        return remove([entry.url], move ?? way.move)
+    }
+
     private static func remove(_ urls: [URL], _ move: Move) -> ActionOutcome {
         var freed: Int64 = 0
         var kept = 0

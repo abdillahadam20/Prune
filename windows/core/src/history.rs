@@ -2,7 +2,7 @@
 //! projects work alike.
 
 use crate::branches::{self, Branch};
-use crate::shell::{git_succeeds, git_with};
+use crate::shell::{self, git_succeeds};
 use crate::web_page::WebPage;
 use crate::work::base_refs;
 use serde::Serialize;
@@ -116,8 +116,7 @@ pub enum DiffKind {
 fn git(arguments: &[&str], repo: &Path) -> Option<String> {
     let mut all = SETTINGS.to_vec();
     all.extend_from_slice(arguments);
-    // A partial clone would download what is missing.
-    git_with(&all, repo, &[("GIT_NO_LAZY_FETCH", "1")])
+    shell::git(&all, repo)
 }
 
 const LINE: &str = "--format=%H%x1f%P%x1f%ct%x1f%an%x1f%D%x1f%s";

@@ -4,8 +4,7 @@ import Foundation
 public enum WorkingCopyScanner {
     public static func read(_ folder: URL) -> WorkingCopy? {
         // Without renames, both halves of one show up as a file each, and each can be ticked.
-        let list = ["status", "--porcelain", "-z", "--untracked-files=all", "--no-renames"]
-        guard let status = try? Shell.git(list, in: folder) else { return nil }
+        guard let status = try? Shell.gitStatus(["-z", "--untracked-files=all", "--no-renames"], in: folder) else { return nil }
         let branch = text(["symbolic-ref", "--quiet", "--short", "HEAD"], folder)
         let remote = branch.flatMap { remoteName(of: $0, in: folder) }
         let main = WorktreeInspector.baseRefs(ofRepo: folder).first.map { $0.hasPrefix("origin/") ? String($0.dropFirst(7)) : $0 }
@@ -28,11 +27,11 @@ public enum WorkingCopyScanner {
     public static func diff(of file: WorkDetails.ChangedFile, in folder: URL) -> [DiffLine]? {
         let size = (try? FileManager.default.attributesOfItem(atPath: folder.appendingPathComponent(file.path).path)[.size] as? Int) ?? 0
         guard size < 2_000_000 else { return nil }
-        let options = ["-c", "color.ui=false", "--literal-pathspecs", "diff", "--no-ext-diff", "--no-textconv", "--no-renames"]
+        let options = ["-c", "color.ui=false", "--literal-pathspecs", "diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--ignore-submodules=dirty"]
         let tracked = (try? Shell.git(options + ["HEAD", "--", file.path], in: folder)) ?? ""
         if !tracked.isEmpty { return HistoryScanner.parse(diff: tracked) }
         // Git does not know the file yet, so hold it against nothing. "Different" is exit status 1 here.
-        let new = try? Shell.execute("/usr/bin/git", options + ["--no-index", "--", "/dev/null", file.path], in: folder, environment: Shell.gitEnvironment)
+        let new = try? Shell.executeGit(options + ["--no-index", "--", "/dev/null", file.path], in: folder)
         return HistoryScanner.parse(diff: new?.stdout ?? "")
     }
 

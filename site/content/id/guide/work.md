@@ -7,7 +7,7 @@ section: Screens
 
 Pekerjaan di sini adalah worktree git: salinan kedua sebuah proyek, dibuat supaya seseorang, sering kali agen AI, bisa mengerjakan satu hal tanpa menyentuh yang lain.
 
-Pekerjaan tanpa git juga muncul. **Folder yang baru berubah** mendaftar folder di Desktop, Documents, dan Downloads yang file-nya berubah dalam 30 hari terakhir. Klik satu folder untuk melihat file apa saja yang berubah, atau membuka file terbarunya. Prune tidak bisa tahu kapan pekerjaan itu selesai, jadi Prune tidak pernah mencentang folder ini sendiri.
+Pekerjaan tanpa git juga muncul. **Folder yang baru berubah** mendaftar folder di Desktop, Documents, dan Downloads yang file-nya berubah dalam 30 hari terakhir. Klik satu folder untuk melihat isinya. Prune tidak bisa tahu kapan pekerjaan itu selesai, jadi Prune tidak pernah mencentang folder ini sendiri.
 
 | Kelompok | Artinya |
 | --- | --- |
@@ -22,6 +22,21 @@ Klik **Pilih folder** lalu tentukan folder mana pun, termasuk di disk eksternal.
 Folder pilihanmu lalu menggantikan tiga tempat yang biasa. Proyek git tetap dicari di seluruh folder home kamu, kecuali kamu klik **Cek folder saya saja** di bagian bawah. Untuk kembali, klik **Keluarkan dari daftar** di samping masing-masing folder. Foldernya sendiri tetap di tempatnya.
 
 Sudah selesai dengan sebuah folder? Buka foldernya lalu klik **Tandai selesai**. Folder itu pindah ke kelompoknya sendiri, dan kembali kalau ada file di dalamnya yang berubah.
+
+## Merapikan isi folder
+
+Klik kartu **Folder** di bagian atas, lalu pilih Downloads, Documents, Desktop, atau folder yang kamu tambahkan sendiri. Prune mengelompokkan isinya, jadi kamu tidak perlu mengecek file satu per satu.
+
+| Kelompok | Kenapa ada di situ |
+| --- | --- |
+| Installer | Biasanya tidak dibutuhkan lagi setelah app-nya terpasang. |
+| File kembar | Isinya sama persis dengan file lain di folder itu. Satu tetap disimpan. |
+| Arsip yang sudah dibuka | Folder dengan nama yang sama ada di sebelahnya. |
+| Tangkapan layar lama | Umurnya lebih dari 30 hari. |
+| Lama tidak dibuka | Lebih dari 6 bulan tidak dibuka atau diubah. Di Windows hanya perubahan yang dihitung. |
+| Sisanya | Lihat sendiri dulu. Kelompok ini tidak punya tombol centang semua. |
+
+Tidak ada yang dicentang otomatis. Centang satu kelompok, atau buka dulu dan pilih satu per satu, sebagai grid bergambar atau daftar. Setelah itu kamu pilih: ke Trash atau hapus permanen. Proyek git, folder bawaan sistem, dan file yang hanya ada di iCloud atau OneDrive tetap terlihat, tapi tidak bisa dicentang.
 
 ## Melihat isi pekerjaan
 

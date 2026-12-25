@@ -38,3 +38,9 @@ With Homebrew you can also run `brew upgrade --cask prune`.
 ## The first time you open it
 
 Prune asks where it may look for your work and scans nothing before you answer. **Find it for me** searches your home folder. **I choose the folders** looks for work only in the folders you pick. You can switch later at the bottom of the Work screen, once you have chosen a folder.
+
+After the first scan, a short tour points out the parts you will use most. You can skip it, or open it again from the settings.
+
+## Change the look
+
+Open the settings, the gear at the top right, and pick light, dark or the same as your system. **Glass look** makes the cards see-through. On the Mac your wallpaper shines softly through too. If words become hard to read, turn it off in the same place. **Holiday decorations** are the lights and snow around Christmas and New Year.

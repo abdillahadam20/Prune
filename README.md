@@ -54,6 +54,7 @@ Download [Prune-Setup.exe](https://github.com/abdillahadam20/Prune/releases/late
 ## What it does
 
 - **Work:** every git worktree on your Mac, grouped into in progress, merged and safe to remove, and needs a look. Folders without git that you changed in the last 30 days are listed too. Finished tasks start ticked. Anything else you tick yourself, and you choose between the Trash and deleting it for good. You can also choose which folders to check, open a task in your git app or editor, and see its pull request. Git shows what changed in any project, lets you commit and push it and start a pull request, and lists the commits on every branch.
+- **Folders:** what is in Downloads or any other folder, put into groups with a reason: installers, copies of the same file, archives you already opened, old screenshots, files untouched for months. As a grid or a list, and never ticked for you.
 - **Clean:** merged worktrees and regenerable caches (`~/Library/Caches`, Gradle, npm, pnpm and others).
 - **Optimize:** memory over the last five minutes, swap, and apps that are open but unused. Apps are asked to quit like Cmd-Q, never forced, and a terminal that is running something is left alone.
 - **Uninstall:** apps with no sign of use for three months, together with the files they leave behind. Apps installed by Homebrew are removed through `brew uninstall`, except the ones with parts of their own elsewhere on the Mac. Where an app needs your Mac's password, macOS asks for it in its own window; command line formulae are not listed.

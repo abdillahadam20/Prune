@@ -14,8 +14,9 @@ public struct ShellResult: Sendable {
 }
 
 public enum Shell {
-    /// Git must never take the index lock behind the user's back or wait for a password.
-    static let gitEnvironment = ["GIT_OPTIONAL_LOCKS": "0", "GIT_TERMINAL_PROMPT": "0"]
+    /// Git must never take the index lock behind the user's back, wait for a password, or go online:
+    /// a project can name the program that git would fetch missing files with.
+    static let gitEnvironment = ["GIT_OPTIONAL_LOCKS": "0", "GIT_TERMINAL_PROMPT": "0", "GIT_NO_LAZY_FETCH": "1", "GIT_ALLOW_PROTOCOL": "none"]
 
     /// Written by one thread, read after it is done.
     private final class Collected: @unchecked Sendable { var data = Data() }
@@ -77,13 +78,63 @@ public enum Shell {
         return result.stdout
     }
 
+    /// Reads a project without starting any program the project itself names. A `.git` folder can come out of
+    /// someone else's zip, and Prune looks at every project it finds without being asked.
     public static func git(_ arguments: [String], in directory: URL) throws -> String {
-        try run("/usr/bin/git", arguments, in: directory, environment: gitEnvironment)
+        try run("/usr/bin/git", guarded(arguments, in: directory), in: directory, environment: gitEnvironment)
     }
 
     /// For git commands that answer yes or no through their exit status.
     public static func gitSucceeds(_ arguments: [String], in directory: URL) -> Bool {
-        (try? execute("/usr/bin/git", arguments, in: directory, environment: gitEnvironment).status) == 0
+        (try? executeGit(arguments, in: directory).status) == 0
+    }
+
+    /// For git commands whose answer counts even when they fail.
+    static func executeGit(_ arguments: [String], in directory: URL) throws -> ShellResult {
+        try execute("/usr/bin/git", guarded(arguments, in: directory), in: directory, environment: gitEnvironment)
+    }
+
+    /// `git status --porcelain`, also for the projects inside this one. Git would look into those itself, with their settings.
+    static func gitStatus(_ options: [String] = [], in folder: URL, depth: Int = 0) throws -> String {
+        var status = try git(["status", "--porcelain", "--ignore-submodules=dirty"] + options, in: folder)
+        guard FileManager.default.fileExists(atPath: folder.appendingPathComponent(".gitmodules").path) else { return status }
+        let end = options.contains("-z") ? "\0" : "\n"
+        for line in try git(["ls-files", "--stage", "-z"], in: folder).split(separator: "\0") where line.hasPrefix("160000 ") {
+            guard let path = line.split(separator: "\t", maxSplits: 1).last.map(String.init) else { continue }
+            let inner = folder.appendingPathComponent(path)
+            guard FileManager.default.fileExists(atPath: inner.appendingPathComponent(".git").path) else { continue }
+            // Deeper than anyone nests them, so perhaps made to go on forever. Not looked at means changed.
+            let isChanged = try depth >= 5 || !gitStatus(in: inner, depth: depth + 1).isEmpty
+            if isChanged, !status.components(separatedBy: end).contains(where: { $0.dropFirst(3) == path }) { status += " M \(path)\(end)" }
+        }
+        return status
+    }
+
+    private static let guards = ["-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-c", "log.showSignature=false"]
+
+    private static func guarded(_ arguments: [String], in directory: URL) throws -> [String] {
+        // Only these hold files on disk against git's own copy, and so send them through filters.
+        guard arguments.contains(where: ["status", "diff", "remove"].contains) else { return guards + arguments }
+        return guards + (try filterGuards(in: directory)) + arguments
+    }
+
+    /// Switches off the filters a project brings along. Those the user set up for the whole Mac, such as Git LFS, stay.
+    private static func filterGuards(in directory: URL) throws -> [String] {
+        let wanted = #"^(filter\..*\.(clean|smudge|process)|lfs\.extension\..*)$"#
+        let found = try execute("/usr/bin/git", ["config", "-z", "--show-scope", "--name-only", "--get-regexp", wanted], in: directory, environment: gitEnvironment)
+        // 1 means there are none.
+        guard found.status == 0 || found.status == 1 else { throw ShellError(command: "git config", status: found.status, stderr: found.stderr) }
+        let words = found.stdout.split(separator: "\0", omittingEmptySubsequences: false).map(String.init)
+        let settings = stride(from: 0, to: words.count - 1, by: 2).map { (isOwn: ["local", "worktree"].contains(words[$0]), key: words[$0 + 1]) }
+        // An extension of the project's own would run through the user's LFS filter, so then none is used.
+        let hasExtension = settings.contains { $0.isOwn && $0.key.hasPrefix("lfs.") }
+        let names = Set(settings.filter { ($0.isOwn || hasExtension) && $0.key.hasPrefix("filter.") }
+            .map { $0.key.dropFirst("filter.".count).split(separator: ".", omittingEmptySubsequences: false).dropLast().joined(separator: ".") })
+        return try names.sorted().flatMap { name -> [String] in
+            // Git would read such a name as another setting.
+            guard !name.contains("=") else { throw ShellError(command: "git config", status: 1, stderr: "a filter with an unusual name") }
+            return ["clean=", "smudge=", "process=", "required=false"].flatMap { ["-c", "filter.\(name).\($0)"] }
+        }
     }
 }
 

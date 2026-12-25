@@ -67,6 +67,11 @@ public enum AppUpdater {
         if let result { throw result }
     }
 
+    private static func isSignedByUs(_ app: URL) -> Bool {
+        let ours = #"-R=identifier "io.github.abdillahadam20.prune" and certificate leaf = H"41ac90748daafa80e6ebae19317ea343c279cfef""#
+        return (try? Shell.run("/usr/bin/codesign", ["--verify", "--strict", ours, app.path], timeout: 60)) != nil
+    }
+
     static func checkPlace(of app: URL) throws(Problem) {
         let path = app.path
         guard app.pathExtension == "app", !path.hasPrefix("/Volumes/"), !path.contains("/AppTranslocation/") else { throw .notInstalled }
@@ -97,6 +102,8 @@ public enum AppUpdater {
               id == NSDictionary(contentsOf: app.appendingPathComponent("Contents/Info.plist"))?["CFBundleIdentifier"] as? String,
               (try? Shell.run("/usr/bin/codesign", ["--verify", "--deep", "--strict", new.path], timeout: 60)) != nil
         else { throw .damaged }
+        // Someone who got into the GitHub account still does not have the certificate. A copy built from source has none either.
+        if isSignedByUs(app), !isSignedByUs(new) { throw .damaged }
         do { _ = try files.replaceItemAt(app, withItemAt: new, options: .usingNewMetadataOnly) } catch { throw .notPermitted }
     }
 }

@@ -6,14 +6,15 @@ struct WorkView: View {
     @Environment(AppState.self) private var state
 
     @Environment(\.layout) private var layout
+    /// Kept here so that coming back from a folder shows the same list.
     @State private var filter: WorkFilter = .all
 
     // The header scrolls with the list, so both keep the same width when a scroll bar takes space.
     var body: some View {
         if let opened = state.openWork.first(where: { $0.worktree.path == state.openedWork }) {
             WorkDetailView(item: opened)
-        } else if let opened = state.allFolders.first(where: { $0.url.path == state.openedWork }) {
-            FolderDetailView(folder: opened)
+        } else if let folder = state.browser.path.last {
+            FolderContentsView(folder: folder)
         } else if let opened = state.chosenRepos.first(where: { $0.worktree.path == state.openedWork }) {
             WorkDetailView(item: opened)
         } else {
@@ -51,7 +52,7 @@ struct WorkView: View {
                     SplitView {
                         filteredContent
                     } right: {
-                        WorkSidePanel()
+                        if filter == .folders { PlacesSidePanel() } else { WorkSidePanel() }
                     }
                     .padding(.horizontal, layout.gutter)
                 }
@@ -63,7 +64,6 @@ struct WorkView: View {
     private var isSpecialCase: Bool {
         state.work == nil
             || (!state.searchesHome && state.chosenRoots.isEmpty)
-            || (state.openWork.isEmpty && state.folders.isEmpty && state.chosenRoots.isEmpty)
     }
 
     private var title: String {
@@ -97,14 +97,14 @@ struct WorkView: View {
             Text(tr("No folder is chosen, so there is nothing to show. Choose one above.", "Belum ada folder yang dipilih, jadi belum ada yang bisa ditampilkan. Pilih dulu di atas."))
                 .foregroundStyle(Theme.dim)
             SearchScope()
-        } else {
-            PullRequestNotice()
-            PullRequestList()
-            Text(tr("Nothing changed in Desktop, Documents or Downloads in the last 30 days, and no git project has an open worktree. Do you keep work somewhere else? Choose the folder above.",
-                    "Tidak ada yang berubah di Desktop, Documents, atau Downloads dalam 30 hari terakhir, dan tidak ada proyek git yang punya worktree terbuka. Simpan kerjaan di tempat lain? Pilih foldernya di atas."))
-                .foregroundStyle(Theme.dim)
-                .frame(maxWidth: 520, alignment: .leading)
         }
+    }
+
+    private var nothingLately: some View {
+        Text(tr("Nothing changed in Desktop, Documents or Downloads in the last 30 days, and no git project has an open worktree. Click Folders to look through them, or choose another folder above.",
+                "Tidak ada yang berubah di Desktop, Documents, atau Downloads dalam 30 hari terakhir, dan tidak ada proyek git yang punya worktree terbuka. Klik kartu Folder untuk melihat isinya, atau pilih folder lain di atas."))
+            .foregroundStyle(Theme.dim)
+            .frame(maxWidth: 520, alignment: .leading)
     }
 
     @ViewBuilder private var filteredContent: some View {
@@ -119,13 +119,14 @@ struct WorkView: View {
                         WorkGroupView(category: category, items: rows)
                     }
                 }
+                if state.openWork.isEmpty, state.folders.isEmpty, state.chosenRoots.isEmpty { nothingLately }
                 folders
             case .active, .needsCheck, .done:
                 if let category = filter.category {
                     WorkGroupView(category: category, items: state.openWork.filter { $0.category() == category })
                 }
             case .folders:
-                folders
+                PlacesView()
             case .pullRequests:
                 PullRequestNotice()
                 PullRequestList()

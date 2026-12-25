@@ -13,6 +13,8 @@
   --color-selected: #e6e5e0;
   --color-track: #e0e0db;
   /* The window, dialogs, and boxes that lie on a tinted card. */
+  /* Dialogs and menus, which must hide what is under them with the glass look too. */
+  --color-solid: #ffffff;
   --color-surface: #ffffff;
   /* The chosen part of a switch, which lies on `selected`. */
   --color-raised: #ffffff;
@@ -32,17 +34,22 @@
   --color-red: #c4432b;
   --color-blue: #2f6fde;
   --color-violet: #7a5ad6;
+  --color-teal: #17808c;
+  --color-brown: #96573a;
   --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
 }
 
 /* The dark colours of the Mac app. */
-:root { color-scheme: light; }
+:root { color-scheme: light; --snow: #86b3d3; --snow-edge: #bccfdc; }
 :root[data-theme="dark"] {
   color-scheme: dark;
+  --snow: #fff;
+  --snow-edge: #fff;
   --color-ink: #ecece8;
   --color-dim: #a3a5ab;
   --color-faint: #74767c;
   --color-line: #34363b;
+  --color-solid: #1b1c1f;
   --color-surface: #1b1c1f;
   --color-raised: #53565e;
   --color-rail: #25272b;
@@ -58,7 +65,38 @@
   --color-red: #ee7a62;
   --color-blue: #6fa0f5;
   --color-violet: #a68cf0;
+  --color-teal: #4fb9c6;
+  --color-brown: #cf9474;
 }
+
+/* The glass look, on top of light or dark. Windows shows the web page and not the desktop through it, so the colours behind it are painted. */
+:root[data-glass] {
+  --color-dim: #4b4f57;
+  --color-line: rgb(0 0 0 / 0.09);
+  --color-surface: rgb(255 255 255 / 0.62);
+  --color-rail: rgb(255 255 255 / 0.42);
+  --color-paper: rgb(255 255 255 / 0.5);
+  --color-selected: rgb(0 0 0 / 0.1);
+  --color-track: rgb(0 0 0 / 0.11);
+  --pane: rgb(255 255 255 / 0.38);
+  --shine: rgb(255 255 255 / 0.85);
+  --wall: radial-gradient(circle at 12% 88%, #a9d9bf, transparent 42%), radial-gradient(circle at 92% 12%, #c3d5f8, transparent 42%), radial-gradient(circle at 62% 98%, #ddcef9, transparent 38%), radial-gradient(circle at 98% 78%, #f7d2c2, transparent 36%), linear-gradient(135deg, #e2f1fa, #e8f6ec 55%, #fbefe5);
+}
+:root[data-glass][data-theme="dark"] {
+  --color-dim: #c4c8ce;
+  --color-line: rgb(255 255 255 / 0.14);
+  --color-surface: rgb(255 255 255 / 0.1);
+  --color-rail: rgb(255 255 255 / 0.07);
+  --color-paper: rgb(255 255 255 / 0.08);
+  --color-selected: rgb(255 255 255 / 0.16);
+  --color-track: rgb(255 255 255 / 0.18);
+  --pane: rgb(255 255 255 / 0.05);
+  --shine: rgb(255 255 255 / 0.22);
+  --wall: radial-gradient(circle at 12% 88%, #2b4d3b, transparent 42%), radial-gradient(circle at 92% 12%, #3d4c69, transparent 42%), radial-gradient(circle at 62% 98%, #463d61, transparent 38%), radial-gradient(circle at 98% 78%, #5c4038, transparent 36%), linear-gradient(135deg, #151d27, #1a2a27 55%, #251f2d);
+}
+:root[data-glass] body { background: var(--wall); }
+:root[data-glass] .pane { box-shadow: inset 0 0 0 1px var(--shine); }
+:root[data-glass] .pane:not(.bg-brand) { background-image: linear-gradient(var(--pane), var(--pane)); }
 
 html, body, #app { height: 100%; }
 body { color: var(--color-ink); background: var(--color-surface); overflow: hidden; cursor: default; }

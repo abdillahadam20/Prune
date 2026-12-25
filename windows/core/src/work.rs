@@ -3,7 +3,7 @@
 use crate::paths;
 use crate::processes::{self, RunningProcess};
 use crate::pull_requests::PullRequest;
-use crate::shell::{git, git_succeeds};
+use crate::shell::{git, git_status, git_succeeds};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -220,7 +220,7 @@ fn made_commits(branch: &str, repo: &Path) -> Option<bool> {
 }
 
 fn uncommitted_files(folder: &Path) -> Option<usize> {
-    Some(git(&["status", "--porcelain"], folder)?.lines().filter(|line| !line.is_empty()).count())
+    Some(git_status(&[], folder)?.lines().filter(|line| !line.is_empty()).count())
 }
 
 /// Folders and files a build or install brings back.

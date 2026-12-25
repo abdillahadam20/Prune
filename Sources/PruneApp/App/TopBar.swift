@@ -23,7 +23,7 @@ struct TopBar: View {
     var body: some View {
         GeometryReader { box in
             ZStack(alignment: .top) {
-                Theme.surface
+                (Glass.isOn ? Theme.pane : Theme.solid)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .allowsHitTesting(false)
                     .sheet(isPresented: $showsUpdate, onDismiss: { updates.isAsking = false }) { updateQuestion }
@@ -76,12 +76,20 @@ struct TopBar: View {
             }
         }
         .frame(height: 60)
+        // The lights hang a little over the screen below.
+        .zIndex(1)
     }
 
     private var brand: some View {
         HStack(spacing: 8) {
-            PruneMark().frame(height: 26)
+            PruneMark(isTree: state.season == .christmas).frame(height: 26)
             Text("Prune").font(.system(size: 16, weight: .bold)).foregroundStyle(Theme.ink)
+            // A narrow window has no room for it beside the notch.
+            if let season = state.season, !layout.isCompact {
+                Text(season == .christmas ? tr("Merry Christmas", "Selamat Natal") : tr("Happy New Year", "Selamat Tahun Baru"))
+                    .font(.system(size: 13, weight: .medium)).foregroundStyle(season == .christmas ? Theme.red : Theme.amber)
+                    .lineLimit(1).padding(.leading, 6)
+            }
         }
         .padding(.leading, 88)
         .allowsHitTesting(false)
@@ -98,10 +106,12 @@ struct TopBar: View {
         .background {
             NotchShape().fill(Theme.notch).overlay { if scheme == .dark { NotchShape().stroke(Theme.notchEdge, lineWidth: 2).clipShape(NotchShape()) } }.allowsHitTesting(false)
         }
+        .overlay(alignment: .top) { if let season = state.season { NotchLights(season: season) } }
         .background(GeometryReader { box in
             Color.clear.preference(key: NotchWidthKey.self, value: box.size.width)
         })
         .animation(.easeInOut(duration: 0.2), value: state.section)
+        .tourStop(.menu)
     }
 
     private func maxRightWidth(for windowWidth: CGFloat) -> CGFloat {
@@ -187,9 +197,10 @@ struct TopBar: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(RowStyle())
+        .tourStop(.settings)
         .help(tr("Settings", "Pengaturan"))
         .accessibilityLabel(tr("Settings", "Pengaturan"))
-        .popover(isPresented: $showsSettings, arrowEdge: .bottom) { SettingsPanel { wantsNews = true; showsSettings = false } }
+        .popover(isPresented: $showsSettings, arrowEdge: .bottom) { SettingsPanel(onNews: { wantsNews = true; showsSettings = false }, onTour: { showsSettings = false; state.showTour(.menu) }) }
     }
 
     @ViewBuilder private var updateQuestion: some View {
