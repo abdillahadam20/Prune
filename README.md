@@ -15,7 +15,8 @@
   <a href="https://github.com/abdillahadam20/Prune/releases/latest/download/Prune.dmg"><b>Mac</b></a> &nbsp;&nbsp;
   <a href="https://github.com/abdillahadam20/Prune/releases/latest/download/Prune-Setup.exe"><b>Windows</b></a> &nbsp;&nbsp;
   <a href="https://getprune.web.id/guide"><b>Guide</b></a> &nbsp;&nbsp;
-  <a href="https://getprune.web.id/feedback"><b>Feedback</b></a>
+  <a href="https://getprune.web.id/feedback"><b>Feedback</b></a> &nbsp;&nbsp;
+  <a href="https://github.com/sponsors/abdillahadam20"><b>Sponsor</b></a>
 </p>
 
 Prune finds what fills up your Mac or Windows PC: caches that rebuild themselves, apps you never open, apps sitting idle in memory, and the git worktrees your AI coding agents left behind. You see the list first, and nothing goes until you confirm.
@@ -125,6 +126,10 @@ Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before openin
 - Design: `design/figcraft/` holds the FigCraft file and a PNG for each screen
 
 Found a security problem? See [SECURITY.md](SECURITY.md) and do not open a public issue.
+
+## Support Prune
+
+Prune is free and stays free. If it saved you some space, you can chip in through [GitHub Sponsors](https://github.com/sponsors/abdillahadam20), or [Saweria](https://saweria.co/adamabdillah20) if you are in Indonesia. A star or a bug report helps just as much.
 
 ## License
 
