@@ -23,7 +23,7 @@ struct OverviewView: View {
                     GeometryReader { box in
                         let room = max(box.size.width - 14, 0)
                         HStack(spacing: 14) {
-                            CleanHomeCard().frame(width: room * 7 / 12, height: box.size.height)
+                            CleanHomeCard().frame(width: room * 7 / 12, height: box.size.height).tourStop(.clean)
                             DiskHomeCard().frame(width: room * 5 / 12, height: box.size.height)
                         }
                     }
@@ -71,6 +71,7 @@ private struct ScanStatus: View {
                 }
                 .buttonStyle(RowStyle())
                 .fixedSize()
+                .tourStop(.scan)
                 .help(tr("Looks at everything again. Nothing is deleted.", "Memeriksa semuanya lagi. Tidak ada yang dihapus."))
                 .disabled(state.isRunningPlan)
                 if let date = state.scannedAt {

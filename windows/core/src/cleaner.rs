@@ -2,6 +2,7 @@
 
 use crate::caches::{Cache, Places};
 use crate::folder_size::FolderSize;
+use crate::folder_contents::{self, FolderEntry, Guard, Kind};
 use crate::folders::{self, FolderWork};
 use crate::shell::{git, git_succeeds};
 use crate::work::{inspect_repo, now, WorkCategory, WorkItem, WorkState};
@@ -29,6 +30,8 @@ pub enum Note { BranchKept, EntriesKept { count: usize }, LeftoversMoved { count
 pub enum Reason {
     AlreadyGone, ProgramsUnknown, ChangedSinceScan, InUseOrEmpty, FilesOpen, GitRefused, NotPermitted,
     AlreadyClosed, OffLimits, ProgramRunning, NotResponding, StillOpen, StillRunning, NotRemoved, NotStarted,
+    /// The file it was a copy of is gone or different now.
+    TwinGone,
 }
 
 /// Looks at the worktree again first: the scan the user saw may be minutes old.
@@ -110,6 +113,26 @@ pub fn remove_folder(work: &FolderWork, way: Way) -> Outcome {
     }
     if freed == 0 && kept > 0 { return Outcome::Failed { reason: Reason::NotPermitted } }
     Outcome::Done { freed, note: (kept > 0).then_some(Note::EntriesKept { count: kept }) }
+}
+
+/// Removes one file or folder the user ticked while looking through a folder.
+pub fn remove_entry(entry: &FolderEntry, way: Way, guard: &Guard) -> Outcome {
+    let path = &entry.path;
+    if std::fs::symlink_metadata(path).is_err() { return Outcome::Skipped { reason: Reason::AlreadyGone } }
+    let Some(now) = folder_contents::again(entry, guard) else { return Outcome::Skipped { reason: Reason::ChangedSinceScan } };
+    if now.blocker.is_some() { return Outcome::Skipped { reason: Reason::OffLimits } }
+    if !folder_contents::is_unchanged(entry, &now) { return Outcome::Skipped { reason: Reason::ChangedSinceScan } }
+    // It was offered because the other one stays, so that one must still be there.
+    if entry.twin.as_ref().is_some_and(|twin| !folder_contents::are_twins(path, twin)) { return Outcome::Skipped { reason: Reason::TwinGone } }
+    if entry.kind == Kind::Folder {
+        let Some(open) = processes::all() else { return Outcome::Skipped { reason: Reason::ProgramsUnknown } };
+        if processes::is_busy(path, &open) { return Outcome::Skipped { reason: Reason::StillRunning } }
+        if !is_free(path) { return Outcome::Skipped { reason: Reason::FilesOpen } }
+    }
+    let before = FolderSize::measure(path).freeable();
+    if remove(path, way) { return Outcome::Done { freed: before, note: None } }
+    let freed = (before - FolderSize::measure(path).freeable()).max(0);
+    if freed == 0 { Outcome::Failed { reason: Reason::NotPermitted } } else { Outcome::Done { freed, note: Some(Note::LeftoversKept { count: 1 }) } }
 }
 
 fn remove(path: &Path, way: Way) -> bool {

@@ -38,8 +38,9 @@ struct RootView: View {
         VStack(spacing: 0) {
             TopBar()
             content.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            if showsPlan { PlanBar() }
+            if showsPlan { PlanBar().tourStop(.plan) }
         }
+        .showsTour()
     }
 
     @ViewBuilder private var content: some View {

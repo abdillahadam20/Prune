@@ -92,6 +92,8 @@ extension FolderEntry {
         switch blocker {
         case .project: tr("Part of a git project. Prune only deletes those as a whole task.", "Bagian dari proyek git. Prune hanya menghapusnya sebagai satu pekerjaan utuh.")
         case .system: tr("Belongs to macOS, so it stays.", "Bawaan macOS, jadi tidak bisa dihapus dari sini.")
+        case .cloud: tr("Only in iCloud. It takes no space here, and deleting it would remove it from your other devices too.", "Hanya ada di iCloud. Tidak memakan ruang di sini, dan kalau dihapus ikut hilang di perangkatmu yang lain.")
+        case .unreadable: tr("Prune cannot read all of it, so it stays.", "Tidak semua isinya bisa dibaca, jadi tidak bisa dihapus dari sini.")
         case nil: nil
         }
     }

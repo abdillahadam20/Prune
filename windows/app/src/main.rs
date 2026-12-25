@@ -1,6 +1,7 @@
 // No console window behind the app.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod browse;
 mod browser;
 mod device;
 mod disk;
@@ -18,6 +19,8 @@ use prune_core::folder_size::FolderSize;
 use prune_core::folders::{self, ChosenFolder, FolderWork};
 use prune_core::pull_requests::is_on_github;
 use prune_core::{apps, disk_map, health, paths, processes, uninstaller, usage, work};
+use browse::{Browsed, ChosenFile};
+use prune_core::folder_contents::Guard;
 use installed::Installed;
 use optimize::{Activity, AppRun};
 use serde::{Deserialize, Serialize};
@@ -47,6 +50,8 @@ struct Work {
     folders: Vec<FolderWork>,
     /// The folders the user chose, in their order.
     chosen: Vec<ChosenFolder>,
+    /// Folders to look through: the usual ones, unless the user said not to look there, and those they chose.
+    places: Vec<PathBuf>,
     /// At least one task is of a project on GitHub.
     has_github: bool,
 }
@@ -58,6 +63,8 @@ pub struct Scan {
     pub items: Vec<work::WorkItem>,
     /// Those in the chosen folders too.
     pub folders: Vec<FolderWork>,
+    /// Folders the user may look through.
+    pub places: Vec<PathBuf>,
     /// Projects in the folders the user chose. Listed too, so their size is wanted.
     pub chosen_repos: Vec<PathBuf>,
     /// Pages of the user's own pull requests, from GitHub's last answer.
@@ -94,21 +101,23 @@ fn read_usage() -> Option<Reading> {
 async fn scan_work(scanned: State<'_, Scanned>, searches_home: bool, chosen: Vec<PathBuf>) -> Result<Work, String> {
     let home = std::env::home_dir().ok_or("no home folder")?;
     let now = work::now();
-    let (scan, folders, chosen, has_github) = spawn_blocking(move || {
+    let (scan, folders, chosen, places, has_github) = spawn_blocking(move || {
         let roots = chosen;
         let off_limits = folders::off_limits();
         let looked: Vec<PathBuf> = searches_home.then_some(home).into_iter().chain(roots.iter().cloned()).collect();
         let scan = work::scan(&looked);
         let folders = if searches_home { folders::recent(&folders::places(), &scan.repos, now) } else { vec![] };
+        let mut places: Vec<PathBuf> = if searches_home { folders::places().into_iter().map(|place| place.path).collect() } else { vec![] };
+        for root in &roots { if !places.iter().any(|place| paths::key(place) == paths::key(root)) { places.push(root.clone()) } }
         let chosen: Vec<ChosenFolder> = roots.iter().map(|root| folders::chosen(root, &scan.repos, &off_limits, now)).collect();
         let projects: HashSet<_> = scan.items.iter().filter(|item| !item.worktree.is_main).map(|item| &item.repo).collect();
         let has_github = projects.into_iter().any(|repo| is_on_github(repo));
-        (scan, folders, chosen, has_github)
+        (scan, folders, chosen, places, has_github)
     }).await.map_err(|error| error.to_string())?;
     let mut last = scanned.read()?;
-    *last = Scan { repos: scan.repos.clone(), items: scan.items.clone(), folders: folders.iter().chain(chosen.iter().flat_map(|found| &found.folders)).cloned().collect(), chosen_repos: chosen.iter().flat_map(|found| found.repos.iter().cloned()).collect(), own_pages: std::mem::take(&mut last.own_pages) };
+    *last = Scan { repos: scan.repos.clone(), items: scan.items.clone(), folders: folders.iter().chain(chosen.iter().flat_map(|found| &found.folders)).cloned().collect(), places: places.clone(), chosen_repos: chosen.iter().flat_map(|found| found.repos.iter().cloned()).collect(), own_pages: std::mem::take(&mut last.own_pages) };
     let items = scan.items.into_iter().map(|item| Row { category: item.category(now), item }).collect();
-    Ok(Work { repos: scan.repos, items, folders, chosen, has_github })
+    Ok(Work { repos: scan.repos, items, folders, chosen, places, has_github })
 }
 
 /// How much the tasks of the last scan and the known caches take. Only reads.
@@ -135,10 +144,12 @@ async fn scan_clean(scanned: State<'_, Scanned>) -> Result<Cleanable, String> {
 #[serde(rename_all = "camelCase")]
 struct Chosen {
     worktrees: Vec<PathBuf>,
-    /// Not finished. `is_permanent` counts for these and for `folders`.
+    /// Not finished. `is_permanent` counts for these, for `folders` and for `files`.
     tasks: Vec<PathBuf>,
     /// Without git.
     folders: Vec<PathBuf>,
+    /// Ticked while looking through a folder.
+    files: Vec<ChosenFile>,
     is_permanent: bool,
     caches: Vec<String>,
     close: Vec<AppRun>,
@@ -156,11 +167,13 @@ struct ChosenApp {
 #[tauri::command]
 async fn run_plan(
     chosen: Chosen,
-    scanned: State<'_, Scanned>, activity: State<'_, Arc<Activity>>, installed: State<'_, Installed>,
+    scanned: State<'_, Scanned>, activity: State<'_, Arc<Activity>>, installed: State<'_, Installed>, browsed: State<'_, Browsed>,
 ) -> Result<Vec<Ran>, String> {
-    let Chosen { worktrees, tasks, folders, is_permanent, caches, close, uninstall } = chosen;
+    let Chosen { worktrees, tasks, folders, files, is_permanent, caches, close, uninstall } = chosen;
     let (items, known_folders) = { let scan = scanned.read()?; (scan.items.clone(), scan.folders.clone()) };
     let places = Places::of_this_user().ok_or("no home folder")?;
+    let files = browsed.chosen(&files);
+    let guard = Guard::of_this_user().ok_or("no home folder")?;
     let close: Vec<_> = close.iter().filter_map(|run| activity.find(run)).collect();
     let uninstall: Vec<_> = uninstall.into_iter().filter_map(|chosen| Some((installed.find(&chosen.id)?, chosen.leftovers))).collect();
     let app_places = disk_map::Places::of_this_user().ok_or("no home folder")?;
@@ -185,6 +198,7 @@ async fn run_plan(
             let Some(folder) = known_folders.iter().find(|folder| paths::key(&folder.path) == paths::key(&path)) else { continue };
             results.push(Ran { id: format!("folder:{}", path.to_string_lossy()), outcome: cleaner::remove_folder(folder, way) });
         }
+        for file in files { results.push(Ran { id: format!("file:{}", file.path.to_string_lossy()), outcome: cleaner::remove_entry(&file, way, &guard) }) }
         for id in caches {
             let Some(cache) = caches::find(&id) else { continue };
             results.push(Ran { outcome: cleaner::clean(cache, &places), id });
@@ -199,11 +213,13 @@ fn main() {
         .manage(Activity::watch())
         .manage(disk::Listed::default())
         .manage(Installed::default())
+        .manage(Browsed::default())
         .manage(startup::Startup::default())
         .manage(update::Found::default())
         .invoke_handler(tauri::generate_handler![
             read_usage, scan_work, scan_clean, run_plan, optimize::open_apps, optimize::open_startup_list, optimize::open_app_icon, installed::scan_installed, installed::installed_icon, installed::open_app_settings, browser::open_feedback, browser::send_feedback,
             tasks::work_details, tasks::load_pull_requests, tasks::forget_pull_requests, tasks::open_pull_request, tasks::open_work, tasks::tools, tasks::open_with, tasks::choose_folders,
+            browse::read_folder, browse::show_entry, browse::read_thumbnail,
             startup::scan_startup, startup::startup_icon, startup::open_startup_item, device::read_device, device::read_disk_states,
             disk::read_drives, disk::read_disk_map, disk::read_disk_contents,
             git::git_lines, git::git_history, git::git_commit, git::git_open_commit, git::git_commit_diff, git::git_working_copy, git::git_file_diff, git::git_branches,

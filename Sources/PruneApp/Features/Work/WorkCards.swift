@@ -92,7 +92,7 @@ struct WorkCards: View {
                      value: "\(counts.done)", isEnabled: counts.done > 0),
             ToolCard(id: WorkFilter.folders, symbol: "folder",
                      title: tr("Folders", "Folder"), note: tr("look inside, tidy up", "lihat dan rapikan isinya"),
-                     value: "\(counts.places)", isEnabled: counts.places > 0),
+                     value: "\(counts.places)", isEnabled: counts.places > 0, tourStop: .folders),
         ]
         if counts.showsPullRequests {
             cards.append(

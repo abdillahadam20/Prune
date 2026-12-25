@@ -38,3 +38,5 @@ Kalau memakai Homebrew, kamu juga bisa menjalankan `brew upgrade --cask prune`.
 ## Saat pertama kali dibuka
 
 Prune menanyakan di mana ia boleh mencari pekerjaanmu, dan belum memindai apa pun sebelum kamu menjawab. **Carikan otomatis** mencari di folder home kamu. **Saya pilih foldernya** hanya mencari pekerjaan di folder yang kamu pilih. Kamu bisa menggantinya nanti di bagian bawah layar Pekerjaan, setelah memilih folder.
+
+Setelah pemindaian pertama, tur singkat menunjukkan bagian yang paling sering dipakai. Kamu bisa melewatinya, atau membukanya lagi dari pengaturan.

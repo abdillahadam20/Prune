@@ -20,6 +20,8 @@ struct PlanItem: Identifiable, Equatable {
     /// Disk space, or memory for an app.
     let bytes: Int64
 
+    /// The same as another file that was there when it was ticked.
+    var isCopy: Bool { if case .file(let entry) = target { entry.twin != nil } else { false } }
     var isFile: Bool { if case .file = target { true } else { false } }
     var isApp: Bool { if case .app = target { true } else { false } }
     var isWorktree: Bool { if case .worktree = target { true } else { false } }

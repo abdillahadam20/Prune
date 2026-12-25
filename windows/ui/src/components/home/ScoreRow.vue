@@ -53,7 +53,7 @@ const scanned = computed(() => !state.scannedAt ? '' : now.value - state.scanned
         <div class="mt-4 flex h-[42px] items-center gap-3.5 text-sm text-dim">
           <template v-if="state.scanStep"><LoaderCircle :size="16" class="animate-spin" />{{ scanWords[state.scanStep].title() }}</template>
           <template v-else>
-            <button type="button" :disabled="state.isRunningPlan" :title="tr('Looks at everything again. Nothing is deleted.', 'Memeriksa semuanya lagi. Tidak ada yang dihapus.')" class="flex h-[42px] shrink-0 items-center gap-2 rounded-[11px] bg-brand px-5 text-[15px] font-semibold text-white hover:bg-brand/90 disabled:opacity-45" @click="scanSystem"><RotateCw :size="17" />{{ tr('Scan system', 'Pindai sistem') }}</button>
+            <button type="button" data-tour="scan" :disabled="state.isRunningPlan" :title="tr('Looks at everything again. Nothing is deleted.', 'Memeriksa semuanya lagi. Tidak ada yang dihapus.')" class="flex h-[42px] shrink-0 items-center gap-2 rounded-[11px] bg-brand px-5 text-[15px] font-semibold text-white hover:bg-brand/90 disabled:opacity-45" @click="scanSystem"><RotateCw :size="17" />{{ tr('Scan system', 'Pindai sistem') }}</button>
             <span :class="{ 'text-amber': state.scanFailed }">{{ state.scanFailed ? tr('The scan did not finish. Try again.', 'Pemindaian tidak selesai. Coba lagi.') : scanned }}</span>
           </template>
         </div>

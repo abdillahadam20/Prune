@@ -143,7 +143,21 @@ final class AppState {
     /// The scan on launch. The first one ever shows every step.
     func scanOnLaunch() async {
         guard hasStarted else { return }
-        if isFirstScan { await scanSystem() } else { await scanWork() }
+        guard isFirstScan else { return await scanWork() }
+        isFirstScan = false
+        await scanSystem()
+        // Not over a screen the user went to meanwhile.
+        if section == .overview { showTour(.menu) }
+    }
+
+    /// Set while the tour runs.
+    private(set) var tour: TourStop?
+
+    /// The next stop of the tour, or the end of it.
+    func showTour(_ stop: TourStop?) {
+        tour = stop
+        let section = stop?.section ?? .overview
+        if self.section != section || openedWork != nil || !browser.path.isEmpty { go(to: section) }
     }
 
     // MARK: Folders the user chose
@@ -514,7 +528,9 @@ final class AppState {
             for await (id, outcome) in group { outcomes[id] = outcome }
         }
         // Before the caches, so an app's cache goes to the Trash with it.
-        for item in items.filter(\.isUninstall) + items.filter(\.isCleanup) + items.filter(\.isOwnWork) {
+        // Copies before the file they are a copy of, which has to be there for them to go.
+        let copies = items.filter(\.isCopy)
+        for item in items.filter(\.isUninstall) + items.filter(\.isCleanup) + copies + items.filter({ $0.isOwnWork && !$0.isCopy }) {
             outcomes[item.id] = await Task.detached(priority: .userInitiated) {
                 switch item.target {
                 case .worktree(let work): Cleaner.removeWorktree(work)

@@ -6,6 +6,16 @@ updated: "2026-12-25"
 
 Prune tells you when there is a new version. You can also check with the gear at the top right.
 
+## 0.4.0
+
+Prune now helps with ordinary folders too, on the Mac and on Windows. Please update, because this version also closes a security hole.
+
+- **Look through any folder.** Open Work, then Folders. What is in Downloads, Documents, Desktop or a folder of your own is put into groups, each with a reason: installers, copies of the same file, archives you already opened, old screenshots, and files nobody touched for months.
+- **Grid or list.** See files as pictures or as rows, by size, age or name, and look at one large before you decide.
+- **You decide.** Nothing is ticked for you. What you tick goes to the Trash or Recycle Bin, or is deleted for good if you choose that.
+- **A short tour** for new users. You can open it again from the settings.
+- **Security.** A git project can name programs in its own settings, and git would start them while Prune scanned that project. Prune now reads projects without starting them. On the Mac, an update is also only installed when it is signed with the same certificate as the version you have.
+
 ## 0.3.1
 
 Fixes for Uninstall on the Mac. Nothing changes on Windows.

@@ -48,6 +48,9 @@ export const stamp = (seconds: number) => new Date(seconds * 1000).toLocaleStrin
 /** "12 March 2024". */
 export const date = (seconds: number) => new Date(seconds * 1000).toLocaleDateString(locale(), { dateStyle: 'long' })
 
+/** "March 2024". */
+export const month = (seconds: number) => new Date(seconds * 1000).toLocaleDateString(locale(), { month: 'long', year: 'numeric' })
+
 /** "3 days ago", "3 hari lalu". */
 export function ago(seconds: number) {
   const passed = Math.max(Date.now() / 1000 - seconds, 0)

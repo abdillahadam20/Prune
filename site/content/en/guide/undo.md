@@ -9,6 +9,7 @@ section: More
 | --- | --- |
 | Delete a finished task | No. The folder is removed and does not go to the Trash. Its commits are safe in the main version. |
 | Delete a task that is not finished, or a folder without git | Yes, if you choose the Trash and have not emptied it. The branch of a task stays either way. |
+| Delete a file or folder you ticked yourself | Yes, if you choose the Trash and have not emptied it. |
 | Delete a cache | No, but the tool that owns it builds it again. |
 | Quit an app | Yes. Open it again. |
 | Uninstall an app | Yes, until you empty the Trash. The disk space comes back only after you do. |

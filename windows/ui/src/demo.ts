@@ -1,6 +1,6 @@
 import type { Device, DiskState, StartupItem,
   Category, ChosenFolder, Cleanable, CommitDetails, CommitFile, DiffLine, DiskContents, DiskFolder, DiskPart, Drive, BranchLine, GitBranch, GitCommit, GitCopy,
-  FolderWork, GitHistory, GitOutcome, GitRef, GraphRow, InstalledApp, OpenApp, OwnPullRequest, PullProblem, PullRequest, Pulls, Ran, Reading, State, Work, WorkDetails, WorkItem,
+  FolderContents, FolderEntry, FolderWork, GitHistory, GitOutcome, GitRef, GraphRow, InstalledApp, OpenApp, OwnPullRequest, PullProblem, PullRequest, Pulls, Ran, Reading, State, Work, WorkDetails, WorkItem,
 } from './api'
 
 const GB = 1_073_741_824
@@ -43,6 +43,7 @@ const mainOf = (repo: string, hours: number, uncommittedFiles = 0): WorkItem => 
 }
 const work: Work = {
   chosen: [],
+  places: ['Downloads', 'Documents', 'Desktop'].map((name) => `C:\\Users\\dina\\${name}`),
   folders: [
     folder('Documents\\Campaign photos', 2.7, [['selection\\poster-final.psd', 5], ['selection\\poster-draft.psd', 29], ['raw\\DSC_0412.jpg', 77]]),
     folder('Documents\\Thesis', 0.24, [['chapter-3.docx', 22], ['sources.xlsx', 50]]),
@@ -124,8 +125,48 @@ const startup = [
 const device: Device = { model: 'Acer Swift Go 14', processor: 'Intel Core Ultra 7 155H', threads: 22, graphics: ['Intel Arc Graphics'], system: 'Windows 11 Home 25H2' }
 const diskStates: DiskState[] = [{ path: 'C:\\', kind: 'SSD', health: 'good', celsius: 41 }, { path: 'D:\\', kind: 'SSD', health: 'good', celsius: null }]
 
+const removed = new Set<string>()
+const home = 'C:\\Users\\dina'
+type Made = [name: string, kind: FolderEntry['kind'], gigabytes: number, days: number, more?: Partial<FolderEntry>]
+const made: Record<string, Made[]> = {
+  Downloads: [
+    ['GIMP Setup 3.0.exe', 'installer', 0.33, 40], ['Zoom Installer.exe', 'installer', 0.09, 160], ['Blender 4.5.msi', 'installer', 0.36, 88], ['Steam Setup.exe', 'installer', 0.01, 300],
+    ['family video (1).mp4', 'video', 1.4, 20, { twin: `${home}\\Downloads\\family video.mp4` }], ['invoice 0412 (1).pdf', 'document', 0.004, 12, { twin: `${home}\\Downloads\\invoice 0412.pdf` }],
+    ['holiday photos.zip', 'archive', 2.1, 70, { group: 'unpacked' }], ['fonts pack.zip', 'archive', 0.2, 41, { group: 'unpacked' }],
+    ['family video.mp4', 'video', 1.4, 20], ['holiday photos', 'folder', 2.3, 69, { fileCount: 412 }], ['old-website', 'folder', 0.9, 19, { fileCount: 1240, blocker: 'project' }], ['lecture recording.mp4', 'video', 3.2, 260], ['course material', 'folder', 1.8, 310, { fileCount: 96 }],
+    ...['beach', 'market', 'temple', 'coffee', 'street', 'garden'].map((name, index): Made => [`${name}.jpg`, 'picture', 0.006 + index / 900, 5 + index * 3]), ['invoice 0412.pdf', 'document', 0.004, 12], ['notes.txt', 'document', 0.001, 2], ['backup.bak', 'other', 0.7, 400],
+  ],
+  Documents: [['Campaign photos', 'folder', 2.7, 0.2, { fileCount: 188 }], ['Thesis', 'folder', 0.24, 1, { fileCount: 23 }], ['Taxes 2024.pdf', 'document', 0.012, 420], ['Family archive', 'folder', 5.1, 700, { fileCount: 902, blocker: 'cloud' }], ['budget.xlsx', 'document', 0.002, 9]],
+  Desktop: [...[34, 41, 52, 66, 90].map((days, index): Made => [`Screenshot 2026-0${9 - index}-1${index}.png`, 'picture', 0.004, days, { group: 'screenshot' }]), ['screen recording.mp4', 'video', 0.35, 1.3], ['budget 2027.xlsx', 'document', 0.001, 0.4]],
+}
+/** Grouped the way the core does it. */
+const readFolder = ({ path }: { path: string }): FolderContents => {
+  const entries = (made[path.split('\\').pop()!] ?? [['one.jpg', 'picture', 0.4, 30], ['two.jpg', 'picture', 0.3, 31], ['draft.docx', 'document', 0.01, 3]]).map(([name, kind, gigabytes, days, more]): FolderEntry => ({
+    path: `${path}\\${name}`, kind, bytes: gigabytes * GB, touchedAt: Math.floor(Date.now() / 1000 - days * day), fileCount: null, twin: null, blocker: null,
+    group: more?.blocker ? 'rest' : kind === 'installer' ? 'installer' : more?.twin ? 'twin' : days > 180 ? 'untouched' : 'rest', ...more,
+  }))
+  return { path, isReadable: true, entries: entries.filter((entry) => !removed.has(entry.path)).sort((a, b) => b.bytes - a.bytes) }
+}
+/** A made-up landscape in the colours of the name. */
+const thumbnail = ({ path }: { path: string }) => {
+  const [width, height] = [192, 144]
+  const seed = [...path].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 997, 7)
+  if (/\.(pdf|docx|xlsx|txt)$/.test(path)) return new ArrayBuffer(0)
+  const bytes = new Uint8ClampedArray(8 + width * height * 4)
+  new DataView(bytes.buffer).setUint32(0, width, true)
+  new DataView(bytes.buffer).setUint32(4, height, true)
+  for (let at = 0; at < width * height; at++) {
+    const [x, y] = [at % width, Math.floor(at / width)]
+    const hill = 80 + 18 * Math.sin(x / 23 + seed) + 9 * Math.sin(x / 9 + seed * 2)
+    const isSun = Math.hypot(x - 40 - seed % 110, y - 38) < 15
+    const tone = isSun ? [255, 236, 190] : y > hill + 26 ? [40 + seed % 60, 88 + seed % 40, 78] : y > hill ? [86 + seed % 70, 128 + seed % 30, 100] : [236 - y / 2 - seed % 60, 178 + y / 3, 196 + seed % 50]
+    bytes.set([...tone, 255], 8 + at * 4)
+  }
+  return bytes.buffer
+}
+
 /** Deletes nothing: it only answers what the core would say. */
-const run = ({ chosen: { worktrees, tasks, folders, caches, close, uninstall } }: { chosen: { worktrees: string[]; tasks: string[]; folders: string[]; caches: string[]; close: { pid: number }[]; uninstall: { id: string; leftovers: string[] }[] } }): Ran[] => [
+const run = ({ chosen: { worktrees, tasks, folders, files, caches, close, uninstall } }: { chosen: { worktrees: string[]; tasks: string[]; folders: string[]; files: { path: string; bytes: number }[]; caches: string[]; close: { pid: number }[]; uninstall: { id: string; leftovers: string[] }[] } }): Ran[] => [
   ...installed.flatMap((app) => uninstall.filter(({ id }) => id === app.id).map(({ leftovers }) => ({ ...app, leftovers }))).map((app): Ran => ({ id: `uninstall:${app.id}`, outcome: app.name === 'Blender'
     ? { kind: 'skipped', reason: 'notRemoved' } : { kind: 'done', freed: app.appBytes, note: app.leftovers.length ? { kind: 'leftoversMoved', count: app.leftovers.length } : null } })),
   ...apps.filter((app) => close.some(({ pid }) => pid === app.pid)).map((app): Ran => app.name === 'Microsoft Word'
@@ -136,6 +177,7 @@ const run = ({ chosen: { worktrees, tasks, folders, caches, close, uninstall } }
     : { id: item.path, outcome: { kind: 'done', freed: item.bytes, note: null } }),
   ...clean.worktrees.filter((item) => tasks.includes(item.path)).map((item): Ran => ({ id: `task:${item.path}`, outcome: { kind: 'done', freed: item.bytes, note: { kind: 'branchKept' } } })),
   ...[...work.folders, ...chosenFolders].filter((item) => folders.includes(item.path)).map((item): Ran => ({ id: `folder:${item.path}`, outcome: { kind: 'done', freed: item.bytes, note: null } })),
+  ...files.map((file, index): Ran => (removed.add(file.path), { id: `file:${file.path}`, outcome: index === 1 && files.length > 3 ? { kind: 'skipped', reason: 'twinGone' } : { kind: 'done', freed: file.bytes, note: null } })),
   ...clean.caches.filter((item) => caches.includes(item.id)).map((item): Ran => ({ id: item.id, outcome: { kind: 'done', freed: item.bytes, note: null } })),
 ]
 
@@ -457,12 +499,12 @@ const icon = () => (new URLSearchParams(location.search).has('icons')
 export const answers: Record<string, unknown> = {
   read_usage: readUsage, scan_work: async ({ searchesHome, chosen }: { searchesHome: boolean; chosen: string[] }) => {
     await new Promise((done) => setTimeout(done, pause))
-    return { ...work, folders: searchesHome ? work.folders : [], items: searchesHome || chosen.length ? work.items : [], chosen: chosen.map(readChosen) }
+    return { ...work, folders: searchesHome ? work.folders : [], items: searchesHome || chosen.length ? work.items : [], chosen: chosen.map(readChosen), places: [...(searchesHome ? work.places : []), ...chosen] }
   },
   // `?folders=none` stands for cancelling.
   choose_folders: () => (new URLSearchParams(location.search).get('folders') === 'none' ? [] : [clients]),
   tools: [{ id: 'fork', name: 'Fork' }, { id: 'vscode', name: 'VS Code' }], open_with: null,
-  scan_clean: slowly(clean), run_plan: run,
+  scan_clean: slowly(clean), run_plan: run, read_folder: readFolder, show_entry: null, read_thumbnail: thumbnail,
   work_details: workDetails, load_pull_requests: pullsWith(true), forget_pull_requests: pullsWith(false), open_pull_request: null, open_work: null,
   read_drives: drives, read_disk_map: ({ drive }: { drive: string | null }) => slowly(drive ? dataMap : map)(), read_disk_contents: diskContents,
   git_lines: gitLines, git_history: gitHistory, git_open_commit: null, git_commit: gitCommit, git_commit_diff: gitCommitDiff,

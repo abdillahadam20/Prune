@@ -55,10 +55,11 @@ public enum FolderContentsScanner {
             entry.changedAt = max(changed, inside.newest)
             entry.touchedAt = max(entry.touchedAt, inside.newest)
             entry.isInCloud = inside.isInCloud
-            if entry.blocker == nil, inside.holdsProject { entry.blocker = .project }
+            if entry.blocker == nil { entry.blocker = inside.holdsProject ? .project : inside.isUnreadable ? .unreadable : nil }
         } else {
             entry.isInCloud = isInCloud(url)
         }
+        if entry.blocker == nil, entry.isInCloud { entry.blocker = .cloud }
         return entry
     }
 
@@ -66,6 +67,7 @@ public enum FolderContentsScanner {
         var files = 0
         var newest = Date.distantPast
         var holdsProject = false
+        var isUnreadable = false
         var isInCloud = false
     }
 
@@ -82,8 +84,8 @@ public enum FolderContentsScanner {
             if kind == FTS_DP { continue }
             let path = String(cString: entry.pointee.fts_path)
             if kind == FTS_D, OffLimits.contains(path: path) { fts_set(tree, entry, FTS_SKIP); continue }
-            // A folder that cannot be read may hold a project: unknown is not "safe".
-            if path.hasSuffix("/.git") || kind == FTS_DNR || kind == FTS_ERR { found.holdsProject = true }
+            if path.hasSuffix("/.git") { found.holdsProject = true }
+            if kind == FTS_DNR || kind == FTS_ERR { found.isUnreadable = true }
             guard kind != FTS_D, let info = entry.pointee.fts_statp?.pointee, kind != FTS_NS else { continue }
             if info.st_flags & UInt32(SF_DATALESS) != 0 { found.isInCloud = true }
             guard !path.hasSuffix("/.DS_Store") else { continue }

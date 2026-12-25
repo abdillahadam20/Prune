@@ -2,6 +2,12 @@ import { tr } from './language'
 
 /** What changed for the user in each version, newest first. The website says the same. */
 export const news = () => [
+  { version: '0.4.0', lines: [
+    tr('Look through Downloads or any other folder. Prune sorts what is in it: installers, copies of the same file, old screenshots and more.', 'Rapikan Downloads atau folder mana pun. Isinya dikelompokkan: installer, file kembar, tangkapan layar lama, dan lainnya.'),
+    tr('See files as pictures in a grid or as a list, and look at one large before you decide.', 'File bisa dilihat sebagai grid bergambar atau daftar, dan ditampilkan besar dulu sebelum kamu memutuskan.'),
+    tr('A short tour for new users. You find it in the settings.', 'Tur singkat untuk yang baru memakai Prune. Bisa dibuka lagi dari pengaturan.'),
+    tr('Safer: Prune reads git projects without starting programs that their settings name.', 'Lebih aman: Prune membaca proyek git tanpa menjalankan program yang disebut di pengaturan proyeknya.'),
+  ] },
   { version: '0.3.1', lines: [tr('Small fixes for the Mac. Nothing changes on Windows.', 'Perbaikan kecil untuk Mac. Di Windows tidak ada yang berubah.')] },
   { version: '0.3.0', lines: [
     tr('Dark mode. You find it in the settings; light stays the standard.', 'Mode gelap. Pilihannya ada di pengaturan, dan bawaannya tetap terang.'),

@@ -247,7 +247,7 @@ fn is_plain_folder(path: &Path) -> bool {
     meta.is_dir() && !is_link(&meta)
 }
 
-fn children(folder: &Path) -> Vec<PathBuf> {
+pub(crate) fn children(folder: &Path) -> Vec<PathBuf> {
     let Ok(entries) = std::fs::read_dir(folder) else { return vec![] };
     let mut names: Vec<PathBuf> = entries.flatten().filter(|entry| !entry.metadata().is_ok_and(|meta| is_hidden(&meta))).map(|entry| entry.path())
         .filter(|path| !path.file_name().is_some_and(|name| name.to_string_lossy().starts_with('.')))

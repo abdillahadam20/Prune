@@ -38,3 +38,5 @@ With Homebrew you can also run `brew upgrade --cask prune`.
 ## The first time you open it
 
 Prune asks where it may look for your work and scans nothing before you answer. **Find it for me** searches your home folder. **I choose the folders** looks for work only in the folders you pick. You can switch later at the bottom of the Work screen, once you have chosen a folder.
+
+After the first scan, a short tour points out the parts you will use most. You can skip it, or open it again from the settings.

@@ -24,6 +24,10 @@ public struct FolderEntry: Equatable, Sendable, Identifiable {
         case project
         /// It belongs to macOS, or is a folder every Mac has.
         case system
+        /// It, or something in it, is only in iCloud. It takes no space here, and deleting it would delete it everywhere.
+        case cloud
+        /// Part of it cannot be read, so nobody can tell what would go along.
+        case unreadable
     }
 
     public var url: URL

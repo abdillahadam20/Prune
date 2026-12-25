@@ -93,6 +93,7 @@ const reasons: Record<Reason, () => string> = {
   stillRunning: () => tr('Still running. Close it first, then try again', 'Masih berjalan. Tutup dulu, lalu coba lagi'),
   notRemoved: () => tr('Its uninstaller ended without removing it, so nothing else was touched', 'Uninstaller-nya selesai tanpa menghapus app ini, jadi yang lain tidak disentuh'),
   notStarted: () => tr('Its uninstaller did not start', 'Uninstaller-nya tidak bisa dijalankan'),
+  twinGone: () => tr('The file it is a copy of is gone or changed, so this one was kept', 'File kembarannya sudah tidak ada atau berubah, jadi yang ini tidak dihapus'),
   stillOpen: () => tr('Still open, it may be waiting for your answer', 'Masih terbuka, mungkin menunggu jawaban kamu'),
 }
 

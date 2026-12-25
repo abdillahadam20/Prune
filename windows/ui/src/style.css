@@ -32,6 +32,8 @@
   --color-red: #c4432b;
   --color-blue: #2f6fde;
   --color-violet: #7a5ad6;
+  --color-teal: #17808c;
+  --color-brown: #96573a;
   --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
 }
 
@@ -58,6 +60,8 @@
   --color-red: #ee7a62;
   --color-blue: #6fa0f5;
   --color-violet: #a68cf0;
+  --color-teal: #4fb9c6;
+  --color-brown: #cf9474;
 }
 
 html, body, #app { height: 100%; }

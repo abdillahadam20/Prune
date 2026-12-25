@@ -6,6 +6,16 @@ updated: "2026-12-25"
 
 Prune memberi tahu sendiri kalau ada versi baru. Kamu juga bisa mengeceknya lewat ikon gerigi di kanan atas.
 
+## 0.4.0
+
+Prune sekarang juga membantu merapikan folder biasa, di Mac dan Windows. Sebaiknya perbarui, karena versi ini juga menutup celah keamanan.
+
+- **Rapikan folder mana pun.** Buka Pekerjaan, lalu Folder. Isi Downloads, Documents, Desktop, atau folder pilihanmu dikelompokkan beserta alasannya: installer, file kembar, arsip yang sudah dibuka, tangkapan layar lama, dan file yang berbulan-bulan tidak disentuh.
+- **Grid atau daftar.** Lihat file sebagai gambar atau baris, urutkan menurut ukuran, umur, atau nama, dan tampilkan besar dulu sebelum memutuskan.
+- **Kamu yang memilih.** Tidak ada yang dicentang otomatis. Yang kamu centang masuk Trash atau Recycle Bin, atau dihapus permanen kalau itu pilihanmu.
+- **Tur singkat** untuk yang baru memakai Prune. Bisa dibuka lagi dari pengaturan.
+- **Keamanan.** Proyek git bisa menyebut program di pengaturannya sendiri, dan git menjalankannya saat Prune memindai proyek itu. Sekarang Prune membaca proyek tanpa menjalankannya. Di Mac, pembaruan juga hanya dipasang kalau sertifikatnya sama dengan versi yang kamu pakai.
+
 ## 0.3.1
 
 Perbaikan untuk Uninstall di Mac. Di Windows tidak ada yang berubah.

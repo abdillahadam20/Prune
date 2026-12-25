@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { ArrowDown, CircleArrowDown, LoaderCircle, MessageSquare, Settings, Sparkles } from 'lucide-vue-next'
+import { ArrowDown, CircleArrowDown, LoaderCircle, MessageSquare, Settings, Signpost, Sparkles } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 import { isGivingFeedback } from '../feedback'
 import { git, gitRepos, openGit } from '../git'
 import { gigabytes, memory, tr } from '../language'
 import { go, state, type Section } from '../state'
 import { check, install, updates } from '../updates'
+import { showTour } from '../tour'
 import { sections } from '../wording'
 import AskDialog from './AskDialog.vue'
 import FeedbackDialog from './FeedbackDialog.vue'
@@ -46,7 +47,7 @@ function open(section: Section) {
 <template>
   <header class="relative z-30 flex h-[60px] shrink-0 items-center justify-between border-b border-line bg-surface pr-6 pl-5">
     <div class="flex items-center gap-2 text-base font-bold"><PruneMark class="h-[26px]" />Prune</div>
-    <nav :aria-label="tr('Sections', 'Menu')" class="absolute top-0 left-1/2 flex h-12 -translate-x-1/2 items-center gap-0.5 rounded-b-[19px] border-x-2 border-b-2 border-notch-edge bg-notch px-[21px]">
+    <nav data-tour="menu" :aria-label="tr('Sections', 'Menu')" class="absolute top-0 left-1/2 flex h-12 -translate-x-1/2 items-center gap-0.5 rounded-b-[19px] border-x-2 border-b-2 border-notch-edge bg-notch px-[21px]">
       <!-- The flared ends, as on the notch of a laptop. -->
       <svg v-for="side in ['right-full', 'left-full -scale-x-100']" :key="side" width="15" height="15" viewBox="0 0 15 15" class="absolute top-0 text-notch" :class="side" aria-hidden="true"><path d="M0 0H15V15Q15 0 0 0Z" fill="currentColor" /></svg>
       <button v-for="id in shown" :key="id" type="button" :title="sections[id].title()" :aria-label="sections[id].title()" :aria-current="state.section === id ? 'page' : undefined"
@@ -69,12 +70,13 @@ function open(section: Section) {
       </button>
       </div>
       <div class="relative" @keydown.escape="showsSettings = false">
-        <button type="button" :title="tr('Settings', 'Pengaturan')" :aria-label="tr('Settings', 'Pengaturan')" :aria-expanded="showsSettings" class="relative grid size-8 place-items-center rounded-lg hover:bg-rail" @click="showsSettings = !showsSettings"><Settings :size="18" :stroke-width="1.75" /></button>
+        <button type="button" :title="tr('Settings', 'Pengaturan')" :aria-label="tr('Settings', 'Pengaturan')" data-tour="settings" :aria-expanded="showsSettings" class="relative grid size-8 place-items-center rounded-lg hover:bg-rail" @click="showsSettings = !showsSettings"><Settings :size="18" :stroke-width="1.75" /></button>
         <template v-if="showsSettings">
           <div class="fixed inset-0" @click="showsSettings = false" />
           <div class="absolute top-full right-0 mt-2 w-[280px] space-y-3.5 rounded-xl border border-line bg-surface p-[18px] text-[13px] shadow-xl">
             <UpdateRow />
             <button type="button" class="flex h-5 w-full items-center gap-2" @click="showsNews = true; showsSettings = false"><Sparkles :size="14" class="shrink-0" />{{ tr('What’s new', 'Yang baru') }}</button>
+            <button type="button" :disabled="state.isRunningPlan" class="flex h-5 w-full items-center gap-2 disabled:opacity-45" @click="showsSettings = false; showTour(0)"><Signpost :size="14" class="shrink-0" />{{ tr('Take the tour', 'Lihat tur singkat') }}</button>
             <ThemeSwitch /><LanguageSwitch />
           </div>
         </template>

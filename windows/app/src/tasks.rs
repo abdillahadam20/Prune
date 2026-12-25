@@ -130,9 +130,9 @@ pub async fn choose_folders(title: String, button: String) -> Result<Vec<PathBuf
 }
 
 #[cfg(windows)]
-pub use on_windows::file_window;
+pub use on_windows::{file_window, folder_window};
 #[cfg(windows)]
-use on_windows::{folder_window, terminal};
+use on_windows::terminal;
 #[cfg(windows)]
 mod on_windows {
     use super::{Command, Path};
@@ -167,7 +167,7 @@ fn opened(words: &[&str], path: &Path) -> Command {
     open
 }
 #[cfg(not(windows))]
-fn folder_window(path: &Path) -> Command { opened(&[], path) }
+pub fn folder_window(path: &Path) -> Command { opened(&[], path) }
 #[cfg(not(windows))]
 pub fn file_window(path: &Path) -> Command { opened(&["-R"], path) }
 #[cfg(not(windows))]

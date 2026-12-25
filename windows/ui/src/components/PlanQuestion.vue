@@ -12,6 +12,8 @@ defineEmits<{ cancel: []; confirm: [isPermanent: boolean] }>()
 /** The Recycle Bin unless the user says otherwise, because this work may exist nowhere else. */
 const isPermanent = ref(false)
 const openTasks = computed(() => props.items.filter((item) => item.isOpenTask))
+const ownWork = computed(() => openTasks.value.filter((item) => !item.file))
+const files = computed(() => openTasks.value.filter((item) => item.file))
 const looseNames = computed(() => openTasks.value.filter((item) => item.folder?.isLoose).map((item) => folderName(item.path)).join(', '))
 /** What makes each kind of picked work worth a second look. */
 const cautions = computed(() => [
@@ -30,7 +32,7 @@ const groups = computed(() => [
     note: tr('The copy and its branch are deleted for good. They do not go to the Recycle Bin.', 'Salinan dan branch-nya dihapus permanen, tidak masuk ke Recycle Bin.'),
   },
   {
-    title: tr('Temporary files', 'File sementara'), items: props.items.filter((item) => !item.work && !item.folder && isDisk(item)), isUninstall: false,
+    title: tr('Temporary files', 'File sementara'), items: props.items.filter((item) => !item.work && !item.isOpenTask && isDisk(item)), isUninstall: false,
     note: tr('Deleted for good, not to the Recycle Bin. Apps make them again when they need them.', 'Dihapus permanen, tidak masuk ke Recycle Bin. App membuatnya lagi saat butuh.'),
   },
   {
@@ -73,12 +75,17 @@ const action = computed(() => deleted.value.length ? tr('Delete now', 'Hapus sek
   <AskDialog :icon="deleted.length + binned.length ? Trash2 : uninstalls.length ? PackageX : Power" :title="title" :action="action" :is-destructive="isDestructive" @cancel="$emit('cancel')" @confirm="$emit('confirm', isPermanent)">
     <div class="mt-3.5 max-h-[460px] space-y-[18px] overflow-y-auto">
       <section v-if="openTasks.length">
-        <h3 class="border-b border-line pb-2 text-[13px] font-semibold text-ink">{{ tr('Your work, picked by you', 'Pekerjaan yang kamu pilih sendiri') }}</h3>
-        <div v-for="item in openTasks" :key="item.id" class="mt-2">
+        <h3 v-if="ownWork.length" class="border-b border-line pb-2 text-[13px] font-semibold text-ink">{{ tr('Your work, picked by you', 'Pekerjaan yang kamu pilih sendiri') }}</h3>
+        <div v-for="item in ownWork" :key="item.id" class="mt-2">
           <div class="flex justify-between gap-3"><span class="truncate text-ink">{{ item.name }}</span><span class="shrink-0 tabular-nums">{{ gigabytes(item.bytes) }}</span></div>
           <p class="text-[12.5px] text-amber">{{ item.work ? reason(item.work) : item.path }}</p>
         </div>
         <p v-for="caution in cautions" :key="caution" class="mt-2 text-[12.5px]">{{ caution }}</p>
+        <template v-if="files.length">
+          <h3 class="border-b border-line pb-2 text-[13px] font-semibold text-ink" :class="{ 'mt-[18px]': ownWork.length }">{{ tr('Files and folders you ticked', 'File dan folder yang kamu centang') }}</h3>
+          <div v-for="item in files" :key="item.id" class="mt-2 flex justify-between gap-3" :title="item.path"><span class="truncate text-ink">{{ item.name }}</span><span class="shrink-0 tabular-nums">{{ gigabytes(item.bytes) }}</span></div>
+          <p class="mt-2 text-[12.5px]">{{ tr('Folders go with everything in them. Files here may exist nowhere else.', 'Folder terhapus beserta seluruh isinya. File di sini bisa jadi tidak ada di tempat lain.') }}</p>
+        </template>
         <label v-for="way in ways" :key="String(way.value)" class="mt-2 flex gap-2.5 rounded-[10px] p-3" :class="isPermanent === way.value ? 'bg-accent/8' : 'bg-paper'">
           <input v-model="isPermanent" type="radio" name="way" :value="way.value" class="mt-0.5 size-4 shrink-0 accent-brand" />
           <span><span class="block font-semibold text-ink">{{ way.name }}</span><span class="block text-[12.5px]">{{ way.note }}</span></span>

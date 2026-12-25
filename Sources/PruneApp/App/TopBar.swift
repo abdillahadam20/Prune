@@ -102,6 +102,7 @@ struct TopBar: View {
             Color.clear.preference(key: NotchWidthKey.self, value: box.size.width)
         })
         .animation(.easeInOut(duration: 0.2), value: state.section)
+        .tourStop(.menu)
     }
 
     private func maxRightWidth(for windowWidth: CGFloat) -> CGFloat {
@@ -187,9 +188,10 @@ struct TopBar: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(RowStyle())
+        .tourStop(.settings)
         .help(tr("Settings", "Pengaturan"))
         .accessibilityLabel(tr("Settings", "Pengaturan"))
-        .popover(isPresented: $showsSettings, arrowEdge: .bottom) { SettingsPanel { wantsNews = true; showsSettings = false } }
+        .popover(isPresented: $showsSettings, arrowEdge: .bottom) { SettingsPanel(onNews: { wantsNews = true; showsSettings = false }, onTour: { showsSettings = false; state.showTour(.menu) }) }
     }
 
     @ViewBuilder private var updateQuestion: some View {
