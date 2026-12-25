@@ -1,0 +1,19 @@
+# Tells the Homebrew tap about a new version as soon as it is published.
+# The tap also looks by itself on a schedule, so a missing or expired token only makes it slower.
+name: Homebrew
+
+on:
+  release:
+    types: [published]
+
+permissions: {}
+
+jobs:
+  tap:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.TAP_TOKEN }}
+        run: |
+          [[ -n "$GH_TOKEN" ]] || { echo "::warning::No TAP_TOKEN. The tap updates on its own schedule."; exit 0; }
+          gh workflow run update.yml --repo abdillahadam20/homebrew-tap
