@@ -7,6 +7,10 @@ public struct ReleaseNotes: Equatable, Sendable, Identifiable {
     /// The newest version first. A new version gets its lines at the top, before it is released.
     public static var all: [ReleaseNotes] {
         [
+            ReleaseNotes(version: "0.4.1", lines: [
+                tr("Fixed: the glass look only showed after opening Prune again. It now changes right away.",
+                   "Perbaikan: tampilan kaca baru terlihat setelah Prune dibuka ulang. Sekarang langsung berubah."),
+            ]),
             ReleaseNotes(version: "0.4.0", lines: [
                 tr("Look through Downloads or any other folder. Prune sorts what is in it: installers, copies of the same file, old screenshots and more.",
                    "Rapikan Downloads atau folder mana pun. Isinya dikelompokkan: installer, file kembar, tangkapan layar lama, dan lainnya."),

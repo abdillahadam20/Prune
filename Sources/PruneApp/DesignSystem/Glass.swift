@@ -14,8 +14,11 @@ enum Glass {
 
 /// What the window lies on: plain, or the blurred desktop with a veil so words stay easy to read.
 struct WindowBackground: View {
+    /// Passed in, because SwiftUI does not draw a view again when nothing it was given has changed.
+    let isGlass: Bool
+
     var body: some View {
-        if Glass.isOn { DesktopBlur().overlay(Theme.veil) } else { Theme.solid }
+        if isGlass { DesktopBlur().overlay(Theme.veil) } else { Theme.solid }
     }
 }
 

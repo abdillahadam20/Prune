@@ -2,6 +2,7 @@ import { tr } from './language'
 
 /** What changed for the user in each version, newest first. The website says the same. */
 export const news = () => [
+  { version: '0.4.1', lines: [tr('A small fix for the Mac. Nothing changes on Windows.', 'Perbaikan kecil untuk Mac. Di Windows tidak ada yang berubah.')] },
   { version: '0.4.0', lines: [
     tr('Look through Downloads or any other folder. Prune sorts what is in it: installers, copies of the same file, old screenshots and more.', 'Rapikan Downloads atau folder mana pun. Isinya dikelompokkan: installer, file kembar, tangkapan layar lama, dan lainnya.'),
     tr('See files as pictures in a grid or as a list, and look at one large before you decide.', 'File bisa dilihat sebagai grid bergambar atau daftar, dan ditampilkan besar dulu sebelum kamu memutuskan.'),

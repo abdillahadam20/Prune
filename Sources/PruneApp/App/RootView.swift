@@ -14,7 +14,7 @@ struct RootView: View {
             // Texts are plain strings and colours are asked for once, so a new language or look needs new views. The tasks below keep running.
             .id("\(state.language) \(state.isGlass)")
         }
-        .background { WindowBackground() }
+        .background { WindowBackground(isGlass: state.isGlass) }
         .overlay(alignment: .top) {
             if !state.hasStarted { TitleBar().frame(height: TitleBar.height) }
         }
