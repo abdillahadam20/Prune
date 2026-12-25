@@ -8,8 +8,7 @@ public enum HistoryScanner {
     private static func git(_ arguments: [String], in repo: URL) throws -> String {
         // The user's own diff tools and colours would garble the output. A partial clone would download what is missing.
         let settings = ["-c", "color.ui=false", "-c", "log.showSignature=false", "-c", "core.quotePath=false"]
-        return try Shell.run("/usr/bin/git", settings + arguments, in: repo,
-                             environment: Shell.gitEnvironment.merging(["GIT_NO_LAZY_FETCH": "1"]) { $1 })
+        return try Shell.git(settings + arguments, in: repo)
     }
 
     private static let line = "--format=%H%x1f%P%x1f%ct%x1f%an%x1f%D%x1f%s"

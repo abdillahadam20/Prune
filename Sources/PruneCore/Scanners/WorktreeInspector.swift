@@ -62,7 +62,7 @@ public enum WorktreeInspector {
     }
 
     static func uncommittedFiles(in folder: URL) -> Int? {
-        guard let status = try? Shell.git(["status", "--porcelain"], in: folder) else { return nil }
+        guard let status = try? Shell.gitStatus(in: folder) else { return nil }
         return status.split(separator: "\n").count
     }
 

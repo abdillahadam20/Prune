@@ -25,7 +25,7 @@ jobs:
     # Empty when a push only changed the notes of an older version.
     outputs: { version: "${{ steps.version.outputs.version }}" }
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with: { persist-credentials: false, fetch-depth: 0 }
       - id: version
         env:
@@ -59,7 +59,7 @@ jobs:
     # Holds the certificate, and gives it to main only.
     environment: release
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with: { persist-credentials: false, fetch-depth: 0 }
       - run: ./scripts/test.sh
       - name: Unlock the certificate
@@ -84,7 +84,7 @@ jobs:
         run: codesign --verify --deep --strict -R='identifier "io.github.abdillahadam20.prune" and certificate leaf = H"41ac90748daafa80e6ebae19317ea343c279cfef"' dist/Prune.app
       - if: always()
         run: security delete-keychain "$RUNNER_TEMP/release.keychain-db" || true
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with: { name: mac, path: dist/Prune.dmg, if-no-files-found: error, retention-days: 7 }
 
   windows:
@@ -95,9 +95,9 @@ jobs:
     timeout-minutes: 45
     defaults: { run: { shell: bash } }
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with: { persist-credentials: false }
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with: { node-version: 24 }
       - run: cargo test --locked --no-fail-fast -p prune-core
         working-directory: windows
@@ -107,7 +107,7 @@ jobs:
         working-directory: windows/app
       # The app looks for exactly this name when it updates.
       - run: cp "windows/target/release/bundle/nsis/Prune_${VERSION}_x64-setup.exe" Prune-Setup.exe
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with: { name: windows, path: Prune-Setup.exe, if-no-files-found: error, retention-days: 7 }
 
   draft:
@@ -117,9 +117,9 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with: { persist-credentials: false }
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with: { path: files, merge-multiple: true }
       - env: { GH_TOKEN: "${{ github.token }}" }
         run: |
