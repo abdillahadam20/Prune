@@ -7,7 +7,7 @@ section: Screens
 
 A task here is a git worktree: a second copy of a project, made so that someone, often an AI agent, can work on one thing without touching the rest.
 
-Work without git shows up too. **Folders you worked on** lists folders in Desktop, Documents and Downloads where a file changed in the last 30 days. Click one to see which files changed, or to open the latest one. Prune cannot know when that work is finished, so it never ticks these folders for you.
+Work without git shows up too. **Folders that changed lately** lists folders in Desktop, Documents and Downloads where a file changed in the last 30 days. Click one to see which files changed, or to open the latest one. Prune cannot know when that work is finished, so it never ticks these folders for you.
 
 | Group | What it means |
 | --- | --- |

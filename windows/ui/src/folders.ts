@@ -23,10 +23,10 @@ export function setFinished(folder: FolderWork, isFinished: boolean) {
   localStorage.setItem('finishedFolders', JSON.stringify(finished))
 }
 
-export const progresses: Record<Progress, { title: () => string; tint: string }> = {
-  active: { title: () => tr('In progress', 'Sedang dikerjakan'), tint: 'text-blue bg-blue/12' },
-  untouched: { title: () => tr('Untouched for a month', 'Lama tidak disentuh'), tint: 'text-amber bg-amber/12' },
-  finished: { title: () => tr('Finished', 'Selesai'), tint: 'text-green bg-green/12' },
+export const progresses: Record<Progress, { title: () => string; note: () => string; tint: string }> = {
+  active: { title: () => tr('In progress', 'Sedang dikerjakan'), note: () => tr('Changed in the last 30 days.', 'Berubah dalam 30 hari terakhir.'), tint: 'text-blue bg-blue/12' },
+  untouched: { title: () => tr('Untouched for a month', 'Lama tidak disentuh'), note: () => tr('Nothing changed here for over 30 days. Look inside before you delete anything.', 'Lebih dari 30 hari tidak ada yang berubah. Lihat isinya dulu sebelum menghapus.'), tint: 'text-amber bg-amber/12' },
+  finished: { title: () => tr('Finished', 'Selesai'), note: () => tr('You marked these as finished. Tick the ones that may go. If a file changes, the folder goes back to in progress.', 'Kamu sudah menandainya selesai. Centang yang boleh dihapus. Kalau ada file yang berubah, foldernya kembali ke sedang dikerjakan.'), tint: 'text-green bg-green/12' },
 }
 
 export const nameOf = (folder: FolderWork) => folder.isLoose
