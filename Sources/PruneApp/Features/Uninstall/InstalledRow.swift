@@ -40,7 +40,8 @@ struct InstalledRow: View {
                 Text(ByteFormat.gigabytes(app.bytes)).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.ink)
                     .frame(width: 62, alignment: .trailing)
                 if app.blocker == .needsPermission {
-                    Button(tr("Allow…", "Beri izin…"), action: openAppManagement).buttonStyle(QuietButtonStyle())
+                    // As wide as the other button, so the sizes stay in line.
+                    Button(action: openAppManagement) { Text("Uninstall").hidden().overlay { Text(tr("Allow", "Beri izin")) } }.buttonStyle(QuietButtonStyle())
                         .accessibilityLabel(tr("Allow Prune to uninstall \(app.name)", "Izinkan Prune meng-uninstall \(app.name)"))
                 } else {
                     Button("Uninstall", action: onUninstall).buttonStyle(QuietButtonStyle())

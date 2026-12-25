@@ -15,10 +15,10 @@ The row says when something is different:
 
 | The row says | What it means |
 | --- | --- |
-| still open | Prune first quits the app the normal way, so save your work there. If it stays open, it is not uninstalled. |
+| still open | Prune first quits the app the normal way, so save your work there. If it stays open, it is not uninstalled. When another program uses it, Prune tells you which one to close. |
 | from Homebrew | Homebrew uninstalls it and deletes the app for good. The files it leaves behind go to the Trash. |
 | asks for your password | macOS shows its own password window. Prune never sees what you type. |
-| needs permission | Turn on Prune under App Management in Privacy & Security, then open Prune again. |
+| needs permission | Click **Allow** and turn on Prune under App Management in Privacy & Security, then open Prune again. |
 | Copy brew command | Prune cannot do this one. Paste the command into your terminal. |
 
 You can sort the list by size, name or install date.

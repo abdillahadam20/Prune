@@ -1,12 +1,22 @@
 ---
 title: What's new
 description: What changed in each version of Prune, for Mac and Windows.
-updated: "2026-12-24"
+updated: "2026-12-25"
 ---
 
 Prune tells you when there is a new version. You can also check with the gear at the top right.
 
+## 0.3.1
+
+Fixes for Uninstall on the Mac. Nothing changes on Windows.
+
+- **Scrolling.** Lists can be scrolled while Prune is busy uninstalling or cleaning up.
+- **Apps in use.** When another program keeps an app from being uninstalled, Prune says which one, and no longer waits half a minute first.
+- **Permission.** An app that needs permission has an **Allow** button that opens the right settings.
+
 ## 0.3.0
+
+25 December 2026
 
 Much of this version came from the first person who tried Prune on Windows.
 

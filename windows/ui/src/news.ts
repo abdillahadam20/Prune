@@ -2,6 +2,7 @@ import { tr } from './language'
 
 /** What changed for the user in each version, newest first. The website says the same. */
 export const news = () => [
+  { version: '0.3.1', lines: [tr('Small fixes for the Mac. Nothing changes on Windows.', 'Perbaikan kecil untuk Mac. Di Windows tidak ada yang berubah.')] },
   { version: '0.3.0', lines: [
     tr('Dark mode. You find it in the settings; light stays the standard.', 'Mode gelap. Pilihannya ada di pengaturan, dan bawaannya tetap terang.'),
     tr('Every disk of your PC shows up, with how much is free.', 'Semua disk di PC kamu tampil, lengkap dengan sisa ruangnya.'),

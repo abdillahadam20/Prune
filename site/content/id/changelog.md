@@ -1,12 +1,22 @@
 ---
 title: Yang baru
 description: Apa saja yang berubah di tiap versi Prune, untuk Mac dan Windows.
-updated: "2026-12-24"
+updated: "2026-12-25"
 ---
 
 Prune memberi tahu sendiri kalau ada versi baru. Kamu juga bisa mengeceknya lewat ikon gerigi di kanan atas.
 
+## 0.3.1
+
+Perbaikan untuk Uninstall di Mac. Di Windows tidak ada yang berubah.
+
+- **Scroll.** Daftar tetap bisa di-scroll selama Prune sedang meng-uninstall atau membersihkan.
+- **App yang sedang dipakai.** Kalau uninstall tertahan program lain, Prune menyebut programnya, dan tidak lagi menunggu setengah menit dulu.
+- **Izin.** App yang butuh izin macOS punya tombol **Beri izin** yang langsung membuka pengaturannya.
+
 ## 0.3.0
+
+25 Desember 2026
 
 Banyak dari versi ini berasal dari orang pertama yang mencoba Prune di Windows.
 
