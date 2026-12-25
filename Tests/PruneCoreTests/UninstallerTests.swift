@@ -85,15 +85,17 @@ private func uninstall(_ app: InstalledApp, _ box: Sandbox) -> ActionOutcome {
     #expect(signing.terminationStatus == 0)
     let program = Process()
     program.executableURL = binary
-    program.arguments = ["60"]
+    // Longer than a busy build machine needs to get to the end of this test.
+    program.arguments = ["600"]
     try program.run()
     defer { program.terminate() }
     #expect(uninstall(app, box) == .skipped(.stillRunning))
     // Not an app that can be asked to quit, so it is left running.
     #expect(find(box).first?.isRunning == true)
     // This test started it, so the answer names a program, and comes long before the patience is over.
-    guard case .usedBy(let name) = await AppQuitter.quitAll(of: app.url, patienceWithOthers: .milliseconds(300)) else {
-        Issue.record("Should say which program uses it")
+    let reason = await AppQuitter.quitAll(of: app.url, patienceWithOthers: .milliseconds(300))
+    guard case .usedBy(let name) = reason else {
+        Issue.record("Should say which program uses it, not \(String(describing: reason))")
         return
     }
     #expect(!name.isEmpty && program.isRunning)
