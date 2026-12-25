@@ -1,10 +1,17 @@
 ---
 title: What's new
 description: What changed in each version of Prune, for Mac and Windows.
-updated: "2026-12-25"
+updated: "2026-12-26"
 ---
 
 Prune tells you when there is a new version. You can also check with the gear at the top right.
+
+## 0.4.1
+
+A small fix for the glass look.
+
+- **Glass look on the Mac.** It only showed after opening Prune again. Now the window changes as soon as you switch it on or off.
+- **Snow.** On the Mac and Windows, the Christmas snow keeps falling while you use Prune. It rests when you go to another app.
 
 ## 0.4.0
 

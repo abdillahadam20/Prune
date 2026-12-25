@@ -213,60 +213,175 @@ extension View {
     }
 }
 
-/// Falls for a few seconds and then hangs still, so an open window costs nothing.
-private struct FallingSnow: View {
-    private static let seconds = 10.0
+/// Drawn once and then moved by macOS itself, so Prune has no work with it while it falls.
+private struct FallingSnow: NSViewRepresentable {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var start = Date()
-    @State private var isStill = false
+    @Environment(\.controlActiveState) private var window
+    @Environment(\.colorScheme) private var scheme
     let dry: [CGRect]
 
+    func makeNSView(context: Context) -> SnowView { SnowView() }
+
+    func updateNSView(_ view: SnowView, context: Context) {
+        view.show(dry: dry, isDark: scheme == .dark)
+        // Only while someone uses Prune: it rests behind other apps.
+        view.isFalling = !reduceMotion && window != .inactive
+    }
+}
+
+final class SnowView: NSView {
     private struct Flake {
-        let x, y, speed, radius, opacity: Double
+        let x, y, radius, opacity: Double
         let isStar: Bool
     }
 
-    /// The same flakes every time.
-    private static let flakes: [Flake] = {
+    /// Points a second. The near flakes fall faster.
+    private static let speeds = [10.0, 15, 21]
+    /// The same flakes every time, one list for each speed.
+    private static let flakes: [[Flake]] = {
         var seed = 23.0
         func next() -> Double {
             seed = (seed * 16807).truncatingRemainder(dividingBy: 2_147_483_647)
             return seed / 2_147_483_647
         }
-        return (0..<170).map { Flake(x: next(), y: next(), speed: 9 + next() * 14, radius: 1.4 + next() * 2.2, opacity: 0.4 + next() * 0.5, isStar: $0.isMultiple(of: 5)) }
+        return speeds.indices.map { _ in
+            (0..<57).map { Flake(x: next(), y: next(), radius: 1.4 + next() * 2.2, opacity: 0.4 + next() * 0.5, isStar: $0.isMultiple(of: 5)) }
+        }
     }()
 
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: isStill || reduceMotion)) { timeline in
-            let passed = reduceMotion ? 0 : isStill ? Self.seconds : min(timeline.date.timeIntervalSince(start), Self.seconds)
-            Canvas { context, size in
-                for flake in Self.flakes { draw(flake, after: passed, in: size, context) }
+    private let sky = CALayer()
+    private let sheets = SnowView.speeds.map { _ in CALayer() }
+    private var dry: [CGRect] = []
+    private var isDark = false
+    private var drawn = CGSize.zero
+
+    var isFalling = false {
+        didSet {
+            guard isFalling != oldValue else { return }
+            // Stops the clock of the snow and later lets it go on from the same moment.
+            let now = CACurrentMediaTime()
+            if isFalling {
+                let stopped = sky.timeOffset
+                sky.speed = 1
+                sky.timeOffset = 0
+                sky.beginTime = 0
+                sky.beginTime = sky.convertTime(now, from: nil) - stopped
+            } else {
+                let stopped = sky.convertTime(now, from: nil)
+                sky.speed = 0
+                sky.timeOffset = stopped
             }
         }
-        .task {
-            try? await Task.sleep(for: .seconds(Self.seconds))
-            isStill = true
-        }
-        .isDecoration()
     }
 
-    private func draw(_ flake: Flake, after passed: Double, in size: CGSize, _ context: GraphicsContext) {
-        let x = flake.x * size.width
-        let y = (flake.y * size.height + flake.speed * passed).truncatingRemainder(dividingBy: max(size.height, 1))
-        // How far from the nearest words, up to where a flake is fully there.
-        let distance = dry.map { hypot(max($0.minX - x, x - $0.maxX, 0), max($0.minY - y, y - $0.maxY, 0)) }.min() ?? 12
-        guard distance > 0 else { return }
-        let color = Color(light: 0x86B3D3, dark: 0xFFFFFF).opacity(flake.opacity * min(distance / 12, 1))
-        guard flake.isStar else {
-            context.fill(Path(ellipseIn: CGRect(x: x - flake.radius, y: y - flake.radius, width: 2 * flake.radius, height: 2 * flake.radius)), with: .color(color))
-            return
+    init() {
+        super.init(frame: .zero)
+        wantsLayer = true
+        sky.masksToBounds = true
+        sky.speed = 0
+        sheets.forEach(sky.addSublayer)
+        layer?.addSublayer(sky)
+    }
+
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+    override var isFlipped: Bool { true }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    func show(dry: [CGRect], isDark: Bool) {
+        if isDark != self.isDark {
+            self.isDark = isDark
+            drawSnow()
         }
-        for arm in 0..<3 {
-            let angle = Double(arm) * .pi / 3 + 0.3, reach = flake.radius * 2.4
-            var line = Path()
-            line.move(to: CGPoint(x: x - cos(angle) * reach, y: y - sin(angle) * reach))
-            line.addLine(to: CGPoint(x: x + cos(angle) * reach, y: y + sin(angle) * reach))
-            context.stroke(line, with: .color(color), style: StrokeStyle(lineWidth: 1.4, lineCap: .round))
+        // The words change every few seconds. That must not start the fall again.
+        if dry != self.dry {
+            self.dry = dry
+            drawOpenSky()
+        }
+    }
+
+    override func layout() {
+        super.layout()
+        guard bounds.size != drawn else { return }
+        drawn = bounds.size
+        drawSnow()
+        drawOpenSky()
+    }
+
+    private func drawSnow() {
+        let size = drawn
+        guard size.width > 1, size.height > 1 else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+        sky.frame = CGRect(origin: .zero, size: size)
+        for (index, sheet) in sheets.enumerated() {
+            // Two skies on top of each other: when the lower one has left, the upper one is where it was.
+            sheet.frame = CGRect(x: 0, y: -size.height, width: size.width, height: 2 * size.height)
+            sheet.contents = picture(Self.flakes[index], size: size)
+            let fall = CABasicAnimation(keyPath: "position.y")
+            fall.byValue = size.height
+            fall.duration = size.height / Self.speeds[index]
+            fall.repeatCount = .infinity
+            fall.isRemovedOnCompletion = false
+            fall.preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 30)
+            sheet.add(fall, forKey: "fall")
+        }
+    }
+
+    private func drawOpenSky() {
+        let size = drawn
+        guard size.width > 1, size.height > 1 else { return }
+        let mask = CALayer()
+        mask.frame = CGRect(origin: .zero, size: size)
+        mask.contents = openSky(size: size)
+        sky.mask = mask
+    }
+
+    private func picture(_ flakes: [Flake], size: CGSize) -> CGImage? {
+        let scale = 2.0
+        guard let context = CGContext(data: nil, width: Int(size.width * scale), height: Int(size.height * 2 * scale), bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        context.scaleBy(x: scale, y: scale)
+        context.setLineWidth(1.4)
+        context.setLineCap(.round)
+        let snow = isDark ? CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1) : CGColor(srgbRed: 0x86 / 255, green: 0xB3 / 255, blue: 0xD3 / 255, alpha: 1)
+        context.setFillColor(snow)
+        context.setStrokeColor(snow)
+        // One sky more on each side, so a flake on the seam is whole.
+        for flake in flakes {
+            context.setAlpha(flake.opacity)
+            for sky in -1...2 {
+                let x = flake.x * size.width, y = (flake.y + Double(sky)) * size.height
+                guard flake.isStar else {
+                    context.fillEllipse(in: CGRect(x: x - flake.radius, y: y - flake.radius, width: 2 * flake.radius, height: 2 * flake.radius))
+                    continue
+                }
+                for arm in 0..<3 {
+                    let angle = Double(arm) * .pi / 3 + 0.3, reach = flake.radius * 2.4
+                    context.move(to: CGPoint(x: x - cos(angle) * reach, y: y - sin(angle) * reach))
+                    context.addLine(to: CGPoint(x: x + cos(angle) * reach, y: y + sin(angle) * reach))
+                }
+                context.strokePath()
+            }
+        }
+        return context.makeImage()
+    }
+
+    /// Lets the snow through, except near words: a flake fades away over 12 points before it reaches them.
+    private func openSky(size: CGSize) -> CGImage? {
+        let step = 3.0, wide = Int(size.width / step) + 1, high = Int(size.height / step) + 1
+        var pixels = [UInt8](repeating: 0, count: wide * high * 4)
+        for row in 0..<high {
+            for column in 0..<wide {
+                let x = Double(column) * step, y = Double(row) * step
+                let distance = dry.map { hypot(max($0.minX - x, x - $0.maxX, 0), max($0.minY - y, y - $0.maxY, 0)) }.min() ?? 12
+                pixels[(row * wide + column) * 4 + 3] = UInt8(min(distance / 12, 1) * 255)
+            }
+        }
+        return CGDataProvider(data: Data(pixels) as CFData).flatMap {
+            CGImage(width: wide, height: high, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: wide * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                    bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue), provider: $0, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
         }
     }
 }
