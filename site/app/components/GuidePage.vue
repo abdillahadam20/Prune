@@ -12,7 +12,8 @@ const next = computed(() => (here.value >= 0 ? entries.value[here.value + 1] : u
 </script>
 
 <template>
-  <div class="wrap grid gap-10 pt-[72px] pb-[110px] md:grid-cols-[220px_minmax(0,1fr)] md:gap-[72px]">
+  <!-- minmax(0, 1fr) on phones too: a long command scrolls in its own box and does not widen the page. -->
+  <div class="wrap grid grid-cols-[minmax(0,1fr)] gap-10 pt-[72px] pb-[110px] md:grid-cols-[220px_minmax(0,1fr)] md:gap-[72px]">
     <GuideContents :pages="topics" :current="path" />
     <article class="max-w-[780px]">
       <h1 class="text-[clamp(38px,5vw,62px)]">{{ title }}</h1>

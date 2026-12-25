@@ -5,7 +5,8 @@
 set -eu
 cd "$(dirname "$0")/.."
 
-VERSION="${VERSION:-0.1.0}"
+# Both apps carry the same number, so an app someone builds does not offer an update to the version it already is.
+VERSION="${VERSION:-$(sed -n 's/^version = "\(.*\)"/\1/p' windows/Cargo.toml)}"
 APP="dist/Prune.app"
 
 # Building both at once needs Xcode, so each gets its own build and lipo joins them.
