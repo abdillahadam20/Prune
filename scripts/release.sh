@@ -6,7 +6,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 
-VERSION="${VERSION:-0.1.0}"
+VERSION="${VERSION:-$(sed -n 's/^version = "\(.*\)"/\1/p' windows/Cargo.toml)}"
 # The same certificate for every release, or macOS takes each update for a new app and asks for
 # every permission again. It is self-made and lives only in the maintainer's keychain.
 SIGN_IDENTITY="${SIGN_IDENTITY:-Prune Code Signing}"

@@ -2,5 +2,17 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nuxtjs",
   "installCommand": "npx --yes pnpm@12.9.1 install --frozen-lockfile",
-  "buildCommand": "npx nuxt generate"
+  "buildCommand": "npx nuxt generate",
+  "redirects": [
+    {
+      "source": "/guide/build",
+      "destination": "https://github.com/abdillahadam20/Prune#build-from-source",
+      "permanent": true
+    },
+    {
+      "source": "/id/guide/build",
+      "destination": "https://github.com/abdillahadam20/Prune#build-from-source",
+      "permanent": true
+    }
+  ]
 }

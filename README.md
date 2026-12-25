@@ -77,9 +77,15 @@ Everything runs on your Mac. No account, no server, no telemetry. Once a day Pru
 
 ## Build from source
 
+You do not need this to use Prune: [the website](https://getprune.web.id) has the finished app. This is for reading the code, changing it, or running an app you built yourself.
+
+### Mac
+
 Requires macOS 14 or later and Swift 6 (Xcode or the Command Line Tools).
 
 ```sh
+git clone https://github.com/abdillahadam20/Prune.git
+cd Prune
 swift build
 ./scripts/test.sh                       # tests; works without Xcode
 swift run prune worktrees [folder]     # scan for worktrees (default: home)
@@ -91,6 +97,22 @@ swift run PruneApp                      # open the app
 ```
 
 Drag `dist/Prune.app` to Applications to use it like any other app. A build you make yourself is not signed with a Developer ID, so macOS asks for its permissions again after each rebuild.
+
+### Windows
+
+Requires [Rust](https://rustup.rs) with the C++ Build Tools it asks for, [Node.js](https://nodejs.org) 24 and [pnpm](https://pnpm.io). In PowerShell:
+
+```powershell
+git clone https://github.com/abdillahadam20/Prune.git
+cd Prune\windows
+pnpm --dir ui install
+cd app
+..\ui\node_modules\.bin\tauri build
+```
+
+The installer is then in `windows\target\release\bundle\nsis`.
+
+When a newer version is released, an app you built offers it too. Installing it replaces your own build.
 
 The Windows app lives in `windows/`: a Rust core, a Tauri shell and Vue screens. [Its plan](windows/PLAN.md) explains how it is put together.
 
