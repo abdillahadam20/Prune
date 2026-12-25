@@ -220,60 +220,6 @@ private struct FolderRows: View {
     }
 }
 
-struct FolderDetailView: View {
-    @Environment(AppState.self) private var state
-    @Environment(\.layout) private var layout
-    let folder: FolderWork
-
-    private var progress: FolderProgress { state.progress(of: folder) }
-
-    private var advice: String {
-        progress == .finished
-            ? tr("You marked it as finished. If a file changes, it goes back to in progress. Prune never ticks it for you: add it to the plan if it may go.",
-                 "Kamu sudah menandainya selesai. Kalau ada file yang berubah, statusnya kembali ke sedang dikerjakan. Prune tidak pernah mencentangnya sendiri: masukkan ke rencana kalau boleh dihapus.")
-            : tr("Only you know when this is finished, so Prune never ticks it for you. In the plan you choose the Trash or deleting for good.",
-                 "Hanya kamu yang tahu kapan ini selesai, jadi Prune tidak pernah mencentangnya sendiri. Di rencana, kamu pilih ke Trash atau hapus permanen.")
-    }
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 28) {
-                VStack(alignment: .leading, spacing: 18) {
-                    BackLink(title: tr("All work", "Semua pekerjaan")) { state.openedWork = nil }
-                    DetailHeader(pill: progress.title, symbol: progress == .finished ? "checkmark" : folder.symbol, tint: progress.tint,
-                                 title: folder.name, subtitle: folder.subtitle,
-                                 statement: folder.files.isEmpty
-                                    ? tr("No file changed in the last 30 days.", "Tidak ada file yang berubah dalam 30 hari terakhir.")
-                                    : counted(folder.files.count, "file", "file") + tr(" changed in the last 30 days.", " berubah dalam 30 hari terakhir."),
-                                 advice: advice)
-                }
-                FactGrid {
-                    Fact("folder", "Folder", (folder.url.path as NSString).abbreviatingWithTildeInPath)
-                    Fact("internaldrive", tr("Size", "Ukuran"), ByteFormat.gigabytes(folder.bytes))
-                    Fact("clock", tr("Last change", "Terakhir berubah"), ago(folder.latest.changedAt))
-                }
-                HStack(spacing: 12) {
-                    ActionButton(title: tr("Show in Finder", "Tampilkan di Finder"), symbol: "folder", action: folder.showInFinder)
-                    ActionButton(title: tr("Open latest file", "Buka file terakhir"), symbol: "doc") {
-                        NSWorkspace.shared.open(folder.url.appendingPathComponent(folder.latest.path))
-                    }
-                    ActionButton(title: progress == .finished ? tr("Not finished", "Belum selesai") : tr("Mark as finished", "Tandai selesai"),
-                                 symbol: progress == .finished ? "arrow.uturn.backward" : "checkmark", prominent: progress != .finished) {
-                        state.setFinished(folder, progress != .finished)
-                    }
-                    PlanButton(item: state.planItem(folder))
-                }
-                DetailList(title: folder.files.isEmpty ? tr("Last changed file", "File yang terakhir berubah") : tr("Changed recently", "Baru berubah"),
-                           lines: (folder.files.isEmpty ? [folder.latest] : folder.files).map { .init(text: $0.path, note: ago($0.changedAt)) })
-            }
-            .padding(.horizontal, layout.gutter)
-            .padding(.top, 30)
-            .padding(.bottom, 48)
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-}
-
 extension FolderWork {
     var name: String {
         isLoose ? tr("Loose files in \(url.lastPathComponent)", "File lepas di \(url.lastPathComponent)") : url.lastPathComponent

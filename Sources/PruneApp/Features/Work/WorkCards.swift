@@ -21,6 +21,8 @@ private struct WorkCardCounts: Equatable {
     let needsCheck: Int
     let done: Int
     let folders: Int
+    /// Folders to look through.
+    let places: Int
     let showsPullRequests: Bool
     let pullRequests: Int?
 
@@ -30,7 +32,7 @@ private struct WorkCardCounts: Equatable {
         case .active: active > 0
         case .needsCheck: needsCheck > 0
         case .done: done > 0
-        case .folders: folders > 0
+        case .folders: places > 0
         case .pullRequests: showsPullRequests && (pullRequests.map { $0 > 0 } ?? true)
         }
     }
@@ -55,6 +57,7 @@ struct WorkCards: View {
             needsCheck: needsCheck,
             done: done,
             folders: folders,
+            places: state.places.count,
             showsPullRequests: state.showsPullRequests,
             pullRequests: state.ownPullRequests?.count
         )
@@ -88,8 +91,8 @@ struct WorkCards: View {
                      title: tr("Finished", "Selesai"), note: tr("safe to delete", "aman dihapus"),
                      value: "\(counts.done)", isEnabled: counts.done > 0),
             ToolCard(id: WorkFilter.folders, symbol: "folder",
-                     title: tr("Folders", "Folder"), note: tr("without git", "tanpa git"),
-                     value: "\(counts.folders)", isEnabled: counts.folders > 0),
+                     title: tr("Folders", "Folder"), note: tr("look inside, tidy up", "lihat dan rapikan isinya"),
+                     value: "\(counts.places)", isEnabled: counts.places > 0),
         ]
         if counts.showsPullRequests {
             cards.append(

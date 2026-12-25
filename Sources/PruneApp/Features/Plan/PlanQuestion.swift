@@ -49,7 +49,10 @@ struct PlanQuestion: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     if !own.isEmpty {
-                        group(tr("Your work, picked by you", "Pekerjaan yang kamu pilih sendiri"), own, ownNote)
+                        group(tr("Your work, picked by you", "Pekerjaan yang kamu pilih sendiri"), own.filter { !$0.isFile }, ownNote)
+                        group(tr("Files and folders you ticked", "File dan folder yang kamu centang"), own.filter(\.isFile),
+                              tr("Folders go with everything in them. Files here may exist nowhere else.",
+                                 "Folder terhapus beserta seluruh isinya. File di sini bisa jadi tidak ada di tempat lain."))
                         VStack(spacing: 8) {
                             choice(.trash, tr("Move to the Trash", "Pindahkan ke Trash"),
                                    tr("You can put it back. The space is free once you empty the Trash.", "Masih bisa dikembalikan. Ruang disk kembali setelah Trash dikosongkan."))

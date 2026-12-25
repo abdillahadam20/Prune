@@ -204,7 +204,7 @@ private struct CleanRow: View {
         switch item.target {
         case .worktree: Theme.green
         case .cache(let kind): kind == .apps ? Theme.amber : Theme.blue
-        case .app, .uninstall, .task, .folder: Theme.green
+        case .app, .uninstall, .task, .folder, .file: Theme.green
         }
     }
 
@@ -232,7 +232,7 @@ private struct CleanRow: View {
                             .overlay(alignment: .leading) { Capsule().fill(tint).frame(width: max(70 * share, 2)) }
                             .frame(width: 70, height: 6)
                     }
-                case .app, .uninstall, .task, .folder:
+                case .app, .uninstall, .task, .folder, .file:
                     EmptyView()
                 }
                 Text(ByteFormat.gigabytes(item.bytes)).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.ink)

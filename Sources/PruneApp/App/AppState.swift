@@ -94,19 +94,31 @@ final class AppState {
 
     func open(_ item: WorkItem) {
         openedWork = item.worktree.path
+        browser.close()
         section = .work
     }
 
     func open(_ folder: FolderWork) {
-        openedWork = folder.url.path
+        openedWork = nil
         section = .work
+        browser.open(folder.url)
     }
 
     func go(to section: Section) {
         openedWork = nil
         openedDiskFolder = nil
+        browser.close()
         if section == .git, git.repo == nil, let first = gitRepos.first { git.open(repo: first, folder: first) }
         self.section = section
+    }
+
+    let browser = FolderBrowser()
+
+    /// Folders to look through: the usual places, unless the user said not to look there, and the ones they chose.
+    var places: [URL] {
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        let usual = searchesHome ? ["Downloads", "Documents", "Desktop"].map { home.appendingPathComponent($0) } : []
+        return usual + chosenRoots.filter { root in !usual.contains { $0.path == root.path } }
     }
 
     /// Recently used folders that are not under git.
@@ -181,6 +193,8 @@ final class AppState {
         // Its tasks came from this folder alone.
         if !searchesHome { Task { await rescanWork() } }
     }
+
+    func folderWork(at url: URL) -> FolderWork? { allFolders.first { $0.url.path == url.path } }
 
     private func refreshChosen(_ roots: [URL]) async {
         for root in roots {
@@ -445,15 +459,33 @@ final class AppState {
 
     func planItem(_ folder: FolderWork) -> PlanItem { PlanItem(target: .folder(folder), bytes: folder.bytes) }
 
-    var planItems: [PlanItem] { (cleanItems + ownItems + appItems + uninstallItems).filter(isPlanned) }
+    func planItem(_ entry: FolderEntry) -> PlanItem { PlanItem(target: .file(entry), bytes: entry.bytes) }
+
+    /// Files and folders ticked while looking through a folder, except those that already go along with something else.
+    var fileItems: [PlanItem] {
+        let ticked = browser.ticked.values.sorted { $0.bytes == $1.bytes ? $0.id < $1.id : $0.bytes > $1.bytes }
+        guard !ticked.isEmpty else { return [] }
+        let picked = allFolders.filter { isPlanned(planItem($0)) }
+        let whole = picked.filter { !$0.isLoose }.map(\.url.path) + ticked.filter { $0.kind == .folder }.map(\.id)
+        let loose = Set(picked.filter(\.isLoose).map(\.url.path))
+        return ticked.filter { entry in
+            !whole.contains { entry.id.hasPrefix($0 + "/") } && !picked.contains { !$0.isLoose && $0.url.path == entry.id }
+                && !(entry.kind != .folder && loose.contains(entry.url.deletingLastPathComponent().path))
+        }.map(planItem)
+    }
+
+    var planItems: [PlanItem] { (cleanItems + ownItems + appItems + uninstallItems).filter(isPlanned) + fileItems }
 
     func isPlanned(_ item: PlanItem) -> Bool {
         if case .app(let app) = item.target { return app.program == nil && tickedApps.contains(item.id) }
+        if case .file(let entry) = item.target { return browser.isTicked(entry) }
         return item.startsTicked ? !unticked.contains(item.id) : tickedApps.contains(item.id)
     }
 
     func toggle(_ item: PlanItem) {
-        if !item.startsTicked {
+        if case .file(let entry) = item.target {
+            browser.toggle(entry)
+        } else if !item.startsTicked {
             if tickedApps.remove(item.id) == nil { tickedApps.insert(item.id) }
         } else if unticked.remove(item.id) == nil { unticked.insert(item.id) }
     }
@@ -488,6 +520,7 @@ final class AppState {
                 case .worktree(let work): Cleaner.removeWorktree(work)
                 case .task(let work): Remover.remove(work, way)
                 case .folder(let folder): Remover.remove(folder, way)
+                case .file(let entry): Remover.remove(entry, way)
                 case .cache(let kind): Cleaner.clean(kind, openApps: openApps)
                 case .uninstall(let app): await Uninstaller.quitAndUninstall(app)
                 case .app: .skipped(.offLimits)
@@ -506,6 +539,7 @@ final class AppState {
         if diskMap != nil { Task { await mapDisk() } }
         await refreshApps()
         await scanWork()
+        await browser.readAgain()
     }
 
     /// The full scan after a plan takes a while. Until it is done, what is gone must not look like it is still there.
@@ -519,6 +553,7 @@ final class AppState {
             let isGone = { (folder: FolderWork) in folder.url == gone.url && folder.isLoose == gone.isLoose }
             folders.removeAll(where: isGone)
             for root in chosen.keys { chosen[root]?.folders.removeAll(where: isGone) }
+        case .file(let entry): browser.remove(entry)
         case .cache(let kind): storage?.cleaned(kind, freed: freed, isComplete: note == nil)
         case .uninstall(let app): installed?.removeAll { $0.url == app.url }
         case .app: break

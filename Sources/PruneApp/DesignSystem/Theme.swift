@@ -28,6 +28,8 @@ enum Theme {
     static let amber = Color(light: 0xB9770E, dark: 0xDFA144)
     static let red = Color(light: 0xC4432B, dark: 0xEE7A62)
     static let blue = Color(light: 0x2F6FDE, dark: 0x6FA0F5)
+    static let teal = Color(light: 0x17808C, dark: 0x4FB9C6)
+    static let brown = Color(light: 0x96573A, dark: 0xCF9474)
     static let violet = Color(light: 0x7A5AD6, dark: 0xA68CF0)
 }
 
