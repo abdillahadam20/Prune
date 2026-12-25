@@ -133,4 +133,6 @@ Prune is free and stays free. If it saved you some space, you can chip in throug
 
 ## License
 
-[MIT](LICENSE)
+Prune is open source under the [MIT License](LICENSE). You may use it, change it and share it, at home or at work, also in something you sell. Keep the copyright notice and the license text with any copy. It comes without a warranty.
+
+Copyright (c) 2026 Adam Abdillah
