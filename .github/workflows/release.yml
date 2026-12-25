@@ -1,8 +1,12 @@
 # Builds the Mac and Windows apps from main and puts both in a draft release.
 # Nobody sees the draft until someone reads it and presses Publish.
+# Starts by itself when the notes of a new version, docs/releases/x.y.z.md, reach main.
 name: Release
 
 on:
+  push:
+    branches: [main]
+    paths: ["docs/releases/*.md"]
   workflow_dispatch:
     inputs:
       version:
@@ -15,18 +19,28 @@ permissions:
 concurrency:
   group: release
 
-env:
-  VERSION: ${{ inputs.version }}
-
 jobs:
   check:
     runs-on: ubuntu-latest
+    # Empty when a push only changed the notes of an older version.
+    outputs: { version: "${{ steps.version.outputs.version }}" }
     steps:
       - uses: actions/checkout@v6
-        with: { persist-credentials: false }
-      - env: { GH_TOKEN: "${{ github.token }}" }
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ASKED: ${{ inputs.version }}
+          BEFORE: ${{ github.event.before }}
         run: |
           fail() { echo "::error::$1"; exit 1; }
+          VERSION="$ASKED"
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            NEW="$(git diff --name-only --no-renames --diff-filter=A "$BEFORE" "$GITHUB_SHA" -- 'docs/releases/*.md')"
+            [ -n "$NEW" ] || { echo "No notes for a new version, so nothing to release."; exit 0; }
+            [ "$(echo "$NEW" | wc -l)" -eq 1 ] || fail "Notes for more than one new version. Start the release by hand."
+            VERSION="$(basename "$NEW" .md)"
+          fi
           [ "$GITHUB_REF" = refs/heads/main ] || fail "Releases are built from main only."
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "Not a version: use numbers such as 0.3.0."
           grep -qxF "version = \"$VERSION\"" windows/Cargo.toml || fail "windows/Cargo.toml has another version."
@@ -34,11 +48,14 @@ jobs:
           grep -qF "version: '$VERSION'" windows/ui/src/news.ts || fail "What's new in the Windows app does not have this version."
           [ -f "docs/releases/$VERSION.md" ] || fail "docs/releases/$VERSION.md is missing."
           if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then fail "v$VERSION is already there."; fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
   mac:
     needs: check
-    runs-on: macos-26
-    timeout-minutes: 45
+    if: needs.check.outputs.version
+    env: { VERSION: "${{ needs.check.outputs.version }}" }
+    runs-on: macos-26-intel
+    timeout-minutes: 60
     # Holds the certificate, and gives it to main only.
     environment: release
     steps:
@@ -72,6 +89,8 @@ jobs:
 
   windows:
     needs: check
+    if: needs.check.outputs.version
+    env: { VERSION: "${{ needs.check.outputs.version }}" }
     runs-on: windows-latest
     timeout-minutes: 45
     defaults: { run: { shell: bash } }
@@ -92,7 +111,8 @@ jobs:
         with: { name: windows, path: Prune-Setup.exe, if-no-files-found: error, retention-days: 7 }
 
   draft:
-    needs: [mac, windows]
+    needs: [check, mac, windows]
+    env: { VERSION: "${{ needs.check.outputs.version }}" }
     runs-on: ubuntu-latest
     permissions:
       contents: write

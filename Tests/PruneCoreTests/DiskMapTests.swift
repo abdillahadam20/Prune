@@ -82,6 +82,7 @@ import Testing
     #expect(isShown { _ in } && isShown { $0.isInternal = true; $0.isRemovable = true })
     #expect(!isShown { $0.isRemovable = true } && !isShown { $0.isLocal = false } && !isShown { $0.isBrowsable = false })
     #expect(!isShown { $0.connection = "Virtual Interface" } && !isShown { $0.connection = nil } && !isShown { $0.total = 0 })
+    #expect(isShown { $0.isStartup = true; $0.connection = "Virtual Interface" })
 }
 
 @Test func findsTheStartupDisk() throws {
