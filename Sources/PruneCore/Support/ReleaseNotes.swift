@@ -10,6 +10,8 @@ public struct ReleaseNotes: Equatable, Sendable, Identifiable {
             ReleaseNotes(version: "0.4.1", lines: [
                 tr("Fixed: the glass look only showed after opening Prune again. It now changes right away.",
                    "Perbaikan: tampilan kaca baru terlihat setelah Prune dibuka ulang. Sekarang langsung berubah."),
+                tr("The Christmas snow keeps falling while you use Prune.",
+                   "Salju Natal terus turun selama kamu memakai Prune."),
             ]),
             ReleaseNotes(version: "0.4.0", lines: [
                 tr("Look through Downloads or any other folder. Prune sorts what is in it: installers, copies of the same file, old screenshots and more.",

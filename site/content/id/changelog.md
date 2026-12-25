@@ -8,9 +8,10 @@ Prune memberi tahu sendiri kalau ada versi baru. Kamu juga bisa mengeceknya lewa
 
 ## 0.4.1
 
-Perbaikan untuk Mac. Di Windows tidak ada yang berubah.
+Perbaikan kecil untuk tampilan kaca.
 
-- **Tampilan kaca.** Sebelumnya baru terlihat setelah Prune dibuka ulang. Sekarang jendelanya langsung berubah begitu kamu menyalakan atau mematikannya.
+- **Tampilan kaca di Mac.** Sebelumnya baru terlihat setelah Prune dibuka ulang. Sekarang jendelanya langsung berubah begitu kamu menyalakan atau mematikannya.
+- **Salju.** Di Mac dan Windows, salju Natal terus turun selama kamu memakai Prune, dan berhenti saat kamu pindah ke app lain.
 
 ## 0.4.0
 
