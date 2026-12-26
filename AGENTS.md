@@ -22,27 +22,46 @@ Prune is a free app that cleans up a computer and tidies git work. One repositor
 | --- | --- |
 | Mac | `swift build` and `./scripts/test.sh` (not `swift test`: it fails without Xcode) |
 | Windows screens | in `windows/ui`: `pnpm install --frozen-lockfile`, then `pnpm build` |
+| Website | in `site`: `pnpm typecheck` and `pnpm generate` |
 | Windows logic | in `windows`: `cargo test -p prune-core` and `cargo clippy -p prune-core --all-targets -- -D warnings` |
 
 Without Rust or a Windows PC, say that this part was not run. GitHub checks it in the pull request.
 
 For anything people can see, look at the real screen, in light and dark and in both languages. The skill `look-at-the-app` says how.
 
-## Never
+## The rules for code
 
-- Delete, move, quit or uninstall anything outside `Sources/PruneCore/Actions` and its Windows counterparts, or without the user's confirmation in the app.
-- Try code that deletes on real files. Use a throwaway folder or repository, as the tests do.
-- Add a network request, analytics or telemetry beyond the exceptions in CONTRIBUTING.md.
-- Let the window hand an address or a command to the Windows side. The window picks from a fixed list, and Rust holds the addresses.
-- Put a password, a key, a certificate, or somebody's name, path or project in the repository. Pictures and tests use made-up data.
+Read `safety.md` before any change to code, and the others when you touch their part. Claude Code loads them by itself; with another agent, open them.
 
-## How it is written
+| Rules | About |
+| --- | --- |
+| [safety.md](.claude/rules/safety.md) | deleting, git, going online, updates |
+| [mac.md](.claude/rules/mac.md) | Swift and SwiftUI |
+| [windows.md](.claude/rules/windows.md) | Rust, Tauri and Vue |
+| [website.md](.claude/rules/website.md) | the website |
+| [words-and-looks.md](.claude/rules/words-and-looks.md) | texts, screens, comments |
 
-- Both apps do the same thing in the same words. A change to one needs the other, or a line in the pull request that says why not.
-- Every text the user sees goes through `tr("English", "Indonesia")`. The Indonesian is casual, with "kamu", and avoids technical words.
-- Code, file names and comments are in English. A comment says why, not what.
-- Colours come from `Theme.swift` and `windows/ui/src/style.css`. Each has a light and a dark value, and some have one for the glass look.
-- Reuse what is there before you add something. No new dependency without an issue.
+The five that matter most:
+
+1. Nothing is deleted, moved, quit or uninstalled without the user's confirmation, and only from the Actions.
+2. Try code that deletes on a throwaway folder, never on real files.
+3. Nothing new goes online, and no telemetry.
+4. No password, key, real name, private path or project in the repository.
+5. Both apps do the same thing in the same words, in English and Indonesian. If not, the pull request says why.
+
+Reuse what is there before you add something, and add no dependency without an issue.
+
+## Skills
+
+| Skill | For |
+| --- | --- |
+| [build-feature](.claude/skills/build-feature/SKILL.md) | adding or changing something |
+| [fix-bug](.claude/skills/fix-bug/SKILL.md) | finding and fixing a bug |
+| [review-change](.claude/skills/review-change/SKILL.md) | safety, correctness and speed before sending |
+| [look-at-the-app](.claude/skills/look-at-the-app/SKILL.md) | seeing it on the Mac and in the Windows screens |
+| [release](.claude/skills/release/SKILL.md) | preparing a new version |
+
+The agent [safety-reviewer](.claude/agents/safety-reviewer.md) looks at risky changes with fresh eyes.
 
 ## Sending a change
 
