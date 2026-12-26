@@ -9,7 +9,7 @@ enum Appearance: String, CaseIterable {
         switch self {
         case .light: tr("Light", "Terang")
         case .dark: tr("Dark", "Gelap")
-        case .system: tr("Like macOS", "Ikut macOS")
+        case .system: tr("System", "Sistem")
         }
     }
 
