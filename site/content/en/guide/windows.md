@@ -28,4 +28,4 @@ Everything else in this guide also applies to Windows. Where it says Trash, read
 
 ## Update Prune
 
-Prune asks GitHub once a day whether there is a new version, and shows a button when there is. Click it to download and install the update. You can turn off the daily check in the settings, the gear at the top right.
+Prune asks GitHub once a day whether there is a new version, and asks whether you want it when there is. Choose **Update** to download and install the update. You can turn off the daily check in the settings, the gear at the top right.

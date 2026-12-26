@@ -64,7 +64,9 @@ final class UpdateState {
                 do {
                     if let update = try await AppUpdater.check(current: version), canLook {
                         step = .found(update)
-                        let isFix = installsFixes && VersionNews.isFix(update.version, after: version)
+                        var isFix = installsFixes && VersionNews.isFix(update.version, after: version)
+                        // Only a release replaces itself unasked: someone's own build would lose their changes.
+                        if isFix { isFix = await AppUpdater.isRelease(Bundle.main.bundleURL) }
                         if isFix, !isWaitingToInstall { Task { await installWhenAway(update, app) } }
                         if reminder.isDue(for: update.version, givesTime: isFix) {
                             while app.isOccupied { try await Task.sleep(for: .seconds(1)) }
@@ -106,7 +108,7 @@ final class UpdateState {
                 while app.isBusy { try? await Task.sleep(for: .milliseconds(300)) }
             }
         } catch { step = .failed(error); return }
-        reopen()
+        await reopen(app)
     }
 
     /// The button stays, for whoever does not want to wait. A minute, so a quick look at another app does not count.
@@ -117,8 +119,8 @@ final class UpdateState {
             try await AppUpdater.install(update, over: Bundle.main.bundleURL) {
                 var seconds = 0
                 while seconds < 60 {
-                    try? await Task.sleep(for: .seconds(1))
-                    seconds = app.isAway && installsFixes && !isBusy ? seconds + 1 : 0
+                    try? await Task.sleep(for: .seconds(5))
+                    seconds = app.isAway && installsFixes && !isBusy ? seconds + 5 : 0
                 }
                 step = .installing(update)
             }
@@ -126,10 +128,12 @@ final class UpdateState {
             if step == .installing(update) { step = .found(update) }
             return
         }
-        reopen(inBackground: true)
+        await reopen(app, inBackground: true)
     }
 
-    private func reopen(inBackground: Bool = false) {
+    private func reopen(_ state: AppState, inBackground: Bool = false) async {
+        // Replacing the app took a few seconds, enough to start something new.
+        while state.isBusy { try? await Task.sleep(for: .milliseconds(300)) }
         let app = Bundle.main.bundleURL
         let helper = Process()
         helper.executableURL = URL(fileURLWithPath: "/bin/sh")

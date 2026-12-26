@@ -2,6 +2,10 @@ import { tr } from './language'
 
 /** What changed for the user in each version, newest first. The website says the same. */
 export const news = () => [
+  { version: '0.5.0', lines: [
+    tr('A softer glass look, with clearer edges around the cards.', 'Tampilan kaca yang lebih lembut, dengan pinggir kartu yang lebih jelas.'),
+    tr('Prune asks when a new version is out. Choose Later, and it asks again after a week.', 'Prune bertanya kalau ada versi baru. Pilih Nanti, dan Prune bertanya lagi seminggu kemudian.'),
+  ] },
   { version: '0.4.1', lines: [tr('The Christmas snow keeps falling while you use Prune.', 'Salju Natal terus turun selama kamu memakai Prune.')] },
   { version: '0.4.0', lines: [
     tr('Look through Downloads or any other folder. Prune sorts what is in it: installers, copies of the same file, old screenshots and more.', 'Rapikan Downloads atau folder mana pun. Isinya dikelompokkan: installer, file kembar, tangkapan layar lama, dan lainnya.'),

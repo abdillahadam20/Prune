@@ -6,6 +6,15 @@ updated: "2026-12-26"
 
 Prune tells you when there is a new version. You can also check with the gear at the top right.
 
+## 0.5.0
+
+A new glass look, and updates that take less work.
+
+- **Glass look.** Only the cards are glass now, over a few soft colours. It looks the same on the Mac and on Windows, and your wallpaper no longer makes words harder to read.
+- **Small fixes install themselves on the Mac.** A version that only fixes things, such as 0.5.1, is installed while you are not using Prune. You can turn this off in the settings.
+- **A question about new versions.** Prune asks whether you want to update. Choose Later, and it asks again after a week.
+- **What's new.** After an update that brings something new, Prune shows once what changed, and how you can support it.
+
 ## 0.4.1
 
 A small fix for the glass look.

@@ -68,6 +68,9 @@ public enum AppUpdater {
         if let result { throw result }
     }
 
+    /// A release, and not a copy someone built.
+    public static func isRelease(_ app: URL) async -> Bool { await Task.detached { isSignedByUs(app) }.value }
+
     private static func isSignedByUs(_ app: URL) -> Bool {
         let ours = #"-R=identifier "io.github.abdillahadam20.prune" and certificate leaf = H"41ac90748daafa80e6ebae19317ea343c279cfef""#
         return (try? Shell.run("/usr/bin/codesign", ["--verify", "--strict", ours, app.path], timeout: 60)) != nil

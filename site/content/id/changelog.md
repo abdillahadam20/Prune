@@ -6,6 +6,15 @@ updated: "2026-12-26"
 
 Prune memberi tahu sendiri kalau ada versi baru. Kamu juga bisa mengeceknya lewat ikon gerigi di kanan atas.
 
+## 0.5.0
+
+Tampilan kaca yang baru, dan pembaruan yang lebih praktis.
+
+- **Tampilan kaca.** Sekarang hanya kartunya yang kaca, di atas beberapa warna lembut. Tampilannya sama di Mac dan Windows, dan wallpaper tidak lagi membuat tulisan susah dibaca.
+- **Perbaikan kecil terpasang sendiri di Mac.** Versi yang isinya hanya perbaikan, misalnya 0.5.1, dipasang saat Prune tidak kamu pakai. Bisa dimatikan di pengaturan.
+- **Pertanyaan soal versi baru.** Prune bertanya apakah kamu mau memperbarui. Pilih Nanti, dan Prune bertanya lagi seminggu kemudian.
+- **Yang baru.** Setelah pembaruan yang membawa hal baru, Prune menampilkan sekali apa yang berubah, dan cara mendukungnya.
+
 ## 0.4.1
 
 Perbaikan kecil untuk tampilan kaca.

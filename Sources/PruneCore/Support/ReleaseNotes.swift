@@ -7,6 +7,14 @@ public struct ReleaseNotes: Equatable, Sendable, Identifiable {
     /// The newest version first. A new version gets its lines at the top, before it is released.
     public static var all: [ReleaseNotes] {
         [
+            ReleaseNotes(version: "0.5.0", lines: [
+                tr("A new glass look: only the cards are glass, over soft colours. Your wallpaper no longer changes how well you can read.",
+                   "Tampilan kaca yang baru: hanya kartunya yang kaca, di atas warna lembut. Wallpaper tidak lagi memengaruhi tulisannya."),
+                tr("Small fixes install themselves while you are not using Prune. You can turn that off in the settings.",
+                   "Perbaikan kecil terpasang sendiri saat Prune tidak kamu pakai. Bisa dimatikan di pengaturan."),
+                tr("Prune asks when a bigger version is out. Choose Later, and it asks again after a week.",
+                   "Prune bertanya kalau ada versi yang lebih besar. Pilih Nanti, dan Prune bertanya lagi seminggu kemudian."),
+            ]),
             ReleaseNotes(version: "0.4.1", lines: [
                 tr("Fixed: the glass look only showed after opening Prune again. It now changes right away.",
                    "Perbaikan: tampilan kaca baru terlihat setelah Prune dibuka ulang. Sekarang langsung berubah."),

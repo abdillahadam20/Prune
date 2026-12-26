@@ -28,4 +28,4 @@ Isi panduan lainnya juga berlaku di Windows. Kalau tertulis Trash, di Windows it
 
 ## Memperbarui Prune
 
-Sekali sehari Prune bertanya ke GitHub apakah ada versi baru, dan menampilkan tombol kalau ada. Klik tombol itu untuk mengunduh dan memasangnya. Cek harian bisa dimatikan di pengaturan, ikon gerigi di kanan atas.
+Sekali sehari Prune bertanya ke GitHub apakah ada versi baru, dan menawarkannya kalau ada. Pilih **Perbarui** untuk mengunduh dan memasangnya. Cek harian bisa dimatikan di pengaturan, ikon gerigi di kanan atas.

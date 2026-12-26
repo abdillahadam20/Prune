@@ -29,7 +29,7 @@ macOS bilang tidak bisa memeriksa Prune, karena Prune belum ditandatangani denga
 
 ## Memperbarui Prune
 
-Sekali sehari Prune bertanya ke GitHub apakah ada versi baru. Kalau ada, tombol hijau muncul di kanan atas, misalnya **Perbarui ke 0.2.0**. Klik kapan pun kamu mau: Prune mengunduh versi baru, memeriksa filenya, lalu terbuka lagi. Pengaturanmu tetap ada, dan tidak ada yang dipasang tanpa klik itu.
+Sekali sehari Prune bertanya ke GitHub apakah ada versi baru. Kalau ada, Prune bertanya apakah kamu mau memasangnya, dan tombol hijau tetap ada di kanan atas, misalnya **Perbarui ke 0.6.0**. Klik kapan pun kamu mau: Prune mengunduh versi baru, memeriksa filenya, lalu terbuka lagi. Pengaturanmu tetap ada. Versi yang isinya hanya perbaikan, misalnya 0.5.1, terpasang sendiri saat Prune tidak kamu pakai. Kalau kamu mau memutuskan sendiri, matikan **Pasang Perbaikan Kecil Otomatis** di pengaturan.
 
 Mau mengecek sekarang juga? Buka pengaturan, ikon gerigi di kanan atas. Cek harian juga bisa dimatikan di situ.
 
@@ -43,4 +43,4 @@ Setelah pemindaian pertama, tur singkat menunjukkan bagian yang paling sering di
 
 ## Ubah tampilan
 
-Buka pengaturan, ikon gerigi di kanan atas, lalu pilih terang, gelap, atau ikut sistem. **Efek kaca** membuat kartunya tembus pandang. Di Mac, wallpaper kamu ikut kelihatan samar di belakangnya. Kalau tulisannya jadi susah dibaca, matikan lagi di tempat yang sama. **Hiasan musiman** adalah lampu dan salju di sekitar Natal dan Tahun Baru.
+Buka pengaturan, ikon gerigi di kanan atas, lalu pilih terang, gelap, atau ikut sistem. **Efek kaca** membuat kartunya tembus pandang. Kalau tulisannya jadi susah dibaca, matikan lagi di tempat yang sama. **Hiasan musiman** adalah lampu dan salju di sekitar Natal dan Tahun Baru.

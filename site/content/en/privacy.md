@@ -1,7 +1,7 @@
 ---
 title: Privacy
 description: What the Prune app and this website know about you, where it goes, and how to say no.
-updated: "2026-12-24"
+updated: "2026-12-26"
 ---
 
 The Prune app has no account, no server of its own and no tracking. This website counts visits only if you allow it. The details are below, for the app first and then for the website.
@@ -15,7 +15,7 @@ It goes online for these things only:
 | When | Who it asks | What they see |
 | --- | --- | --- |
 | Once a day, to look for a new version. You can turn this off in the settings. | GitHub | Your IP address |
-| When you update Prune | GitHub | Your IP address |
+| When Prune is updated. On the Mac, small fixes download by themselves, and you can turn that off in the settings. | GitHub | Your IP address |
 | When you push or get updates on the Git screen | The server your project already uses | What git always sends |
 | When you turn on pull requests | GitHub, through the `gh` tool you signed in to | Your GitHub account and the projects you open |
 | When you look up a program from the At startup list | Google, in your browser | The name of that program and its maker, and your IP address |

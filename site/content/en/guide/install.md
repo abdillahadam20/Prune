@@ -29,7 +29,7 @@ macOS says it cannot check Prune, because it is not signed with a paid Apple dev
 
 ## Update Prune
 
-Once a day Prune asks GitHub whether there is a new version. When there is, a green button appears at the top right, for example **Update to 0.2.0**. Click it whenever it suits you: Prune downloads the new version, checks the file, and opens again. Your settings stay, and nothing is installed without that click.
+Once a day Prune asks GitHub whether there is a new version. When there is, Prune asks whether you want it, and a green button stays at the top right, for example **Update to 0.6.0**. Click it whenever it suits you: Prune downloads the new version, checks the file, and opens again. Your settings stay. A version that only fixes things, such as 0.5.1, installs itself while you are not using Prune. To decide about those too, turn off **Install Small Fixes by Itself** in the settings.
 
 To look right away, open the settings, the gear at the top right. You can turn off the daily check there too.
 
@@ -43,4 +43,4 @@ After the first scan, a short tour points out the parts you will use most. You c
 
 ## Change the look
 
-Open the settings, the gear at the top right, and pick light, dark or the same as your system. **Glass look** makes the cards see-through. On the Mac your wallpaper shines softly through too. If words become hard to read, turn it off in the same place. **Holiday decorations** are the lights and snow around Christmas and New Year.
+Open the settings, the gear at the top right, and pick light, dark or the same as your system. **Glass look** makes the cards see-through. If words become hard to read, turn it off in the same place. **Holiday decorations** are the lights and snow around Christmas and New Year.
