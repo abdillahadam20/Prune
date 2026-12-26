@@ -10,9 +10,8 @@ enum Theme {
     static let solid = Color(light: 0xFFFFFF, dark: 0x1B1C1F)
     /// Buttons, fields, and boxes that lie on a tinted card.
     static var surface: Color { Glass.isOn ? Color(white: 0.62, 0.10) : solid }
-    /// Only with the glass look: over the blurred desktop, over the top bar and cards, and along the edge of a card.
-    static let veil = Color(light: 0xFFFFFF, dark: 0x15171B).opacity(0.3)
-    static let pane = Color(white: 0.38, 0.05)
+    /// Only with the glass look: over a card, and along its edge.
+    static let pane = Color(white: 0.42, 0.06)
     static let shine = Color(white: 0.95, 0.35)
     static var rail: Color { Glass.isOn ? Color(white: 0.42, 0.07) : Color(light: 0xF5F5F2, dark: 0x25272B) }
     static var paper: Color { Glass.isOn ? Color(white: 0.5, 0.08) : Color(light: 0xFAFAF8, dark: 0x212326) }

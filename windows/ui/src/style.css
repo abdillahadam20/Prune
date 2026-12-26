@@ -69,7 +69,7 @@
   --color-brown: #cf9474;
 }
 
-/* The glass look, on top of light or dark. Windows shows the web page and not the desktop through it, so the colours behind it are painted. */
+/* The glass look, on top of light or dark. A few soft colours lie behind the cards, the same as on the Mac. */
 :root[data-glass] {
   --color-dim: #4b4f57;
   --color-line: rgb(0 0 0 / 0.09);
@@ -78,9 +78,9 @@
   --color-paper: rgb(255 255 255 / 0.5);
   --color-selected: rgb(0 0 0 / 0.1);
   --color-track: rgb(0 0 0 / 0.11);
-  --pane: rgb(255 255 255 / 0.38);
-  --shine: rgb(255 255 255 / 0.85);
-  --wall: radial-gradient(circle at 12% 88%, #a9d9bf, transparent 42%), radial-gradient(circle at 92% 12%, #c3d5f8, transparent 42%), radial-gradient(circle at 62% 98%, #ddcef9, transparent 38%), radial-gradient(circle at 98% 78%, #f7d2c2, transparent 36%), linear-gradient(135deg, #e2f1fa, #e8f6ec 55%, #fbefe5);
+  --pane: rgb(255 255 255 / 0.42);
+  --shine: rgb(255 255 255 / 0.95);
+  --tint-1: 79 199 154; --tint-2: 91 157 245; --tint-3: 169 139 242; --tint-4: 255 157 122; --tint-5: 74 168 232;
 }
 :root[data-glass][data-theme="dark"] {
   --color-dim: #c4c8ce;
@@ -90,12 +90,20 @@
   --color-paper: rgb(255 255 255 / 0.08);
   --color-selected: rgb(255 255 255 / 0.16);
   --color-track: rgb(255 255 255 / 0.18);
-  --pane: rgb(255 255 255 / 0.05);
-  --shine: rgb(255 255 255 / 0.22);
-  --wall: radial-gradient(circle at 12% 88%, #2b4d3b, transparent 42%), radial-gradient(circle at 92% 12%, #3d4c69, transparent 42%), radial-gradient(circle at 62% 98%, #463d61, transparent 38%), radial-gradient(circle at 98% 78%, #5c4038, transparent 36%), linear-gradient(135deg, #151d27, #1a2a27 55%, #251f2d);
+  --pane: rgb(255 255 255 / 0.06);
+  --shine: rgb(255 255 255 / 0.35);
+  --tint-1: 44 125 94; --tint-2: 47 92 158; --tint-3: 95 74 156; --tint-4: 150 84 60; --tint-5: 40 98 140;
 }
-:root[data-glass] body { background: var(--wall); }
-:root[data-glass] .pane { box-shadow: inset 0 0 0 1px var(--shine); }
+:root[data-glass] body {
+  background:
+    radial-gradient(circle 40vw at 15% 47%, rgb(var(--tint-1) / 0.42), rgb(var(--tint-1) / 0.2) 50%, transparent),
+    radial-gradient(circle 40vw at 50% 66%, rgb(var(--tint-2) / 0.42), rgb(var(--tint-2) / 0.2) 50%, transparent),
+    radial-gradient(circle 40vw at 87% 41%, rgb(var(--tint-3) / 0.42), rgb(var(--tint-3) / 0.2) 50%, transparent),
+    radial-gradient(circle 40vw at 81% 94%, rgb(var(--tint-4) / 0.42), rgb(var(--tint-4) / 0.2) 50%, transparent),
+    radial-gradient(circle 40vw at 12% 94%, rgb(var(--tint-5) / 0.42), rgb(var(--tint-5) / 0.2) 50%, transparent),
+    var(--color-solid);
+}
+:root[data-glass] .pane { box-shadow: inset 0 0 0 1.5px var(--shine), 0 8px 24px rgb(0 0 0 / 0.12); }
 :root[data-glass] .pane:not(.bg-brand) { background-image: linear-gradient(var(--pane), var(--pane)); }
 
 html, body, #app { height: 100%; }

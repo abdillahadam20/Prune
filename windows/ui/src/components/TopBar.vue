@@ -17,6 +17,8 @@ import NewsDialog from './NewsDialog.vue'
 import PruneMark from './PruneMark.vue'
 import NotchLights from './season/NotchLights.vue'
 import ThemeSwitch from './ThemeSwitch.vue'
+import SupportLinks from './SupportLinks.vue'
+import UpdatedDialog from './UpdatedDialog.vue'
 import UpdateRow from './UpdateRow.vue'
 
 /** The window's top bar: the logo, the section notch, the meters and the two controls at the right. */
@@ -48,7 +50,7 @@ function open(section: Section) {
 </script>
 
 <template>
-  <header class="relative z-30 flex h-[60px] shrink-0 items-center justify-between border-b border-line bg-surface pr-6 pl-5">
+  <header class="relative z-30 flex h-[60px] shrink-0 items-center justify-between border-b border-line bg-solid pr-6 pl-5">
     <div class="flex items-center gap-2 text-base font-bold"><PruneMark :is-tree="season === 'christmas'" class="h-[26px]" />Prune
       <!-- A narrow window has no room for it beside the notch. -->
       <span v-if="season" class="ml-1 hidden text-[13px] font-medium whitespace-nowrap wide:inline" :class="season === 'christmas' ? 'text-red' : 'text-amber'">{{ season === 'christmas' ? tr('Merry Christmas', 'Selamat Natal') : tr('Happy New Year', 'Selamat Tahun Baru') }}</span>
@@ -84,6 +86,7 @@ function open(section: Section) {
             <UpdateRow />
             <button type="button" class="flex h-5 w-full items-center gap-2" @click="showsNews = true; showsSettings = false"><Sparkles :size="14" class="shrink-0" />{{ tr('What’s new', 'Yang baru') }}</button>
             <button type="button" :disabled="state.isRunningPlan" class="flex h-5 w-full items-center gap-2 disabled:opacity-45" @click="showsSettings = false; showTour(0)"><Signpost :size="14" class="shrink-0" />{{ tr('Take the tour', 'Lihat tur singkat') }}</button>
+            <div class="space-y-2"><p>{{ tr('Support Prune', 'Dukung Prune') }}</p><SupportLinks /></div>
             <ThemeSwitch />
             <label class="flex h-5 items-center gap-2"><input type="checkbox" :checked="glass" class="size-4 accent-brand" @change="chooseGlass(!glass)">{{ tr('Glass look', 'Efek kaca') }}</label>
             <label class="flex h-5 items-center gap-2" :title="tr('Lights and snow around Christmas and New Year.', 'Lampu dan salju di sekitar Natal dan Tahun Baru.')"><input v-model="dressesUp" type="checkbox" class="size-4 accent-brand">{{ tr('Holiday decorations', 'Hiasan musiman') }}</label>
@@ -92,9 +95,10 @@ function open(section: Section) {
         </template>
       </div>
     </div>
-    <AskDialog v-if="updates.isAsking && update" :icon="ArrowDown" :title="tr(`Prune ${update.version} is out`, `Prune ${update.version} sudah ada`)" :action="tr('Update', 'Perbarui')" @cancel="updates.isAsking = false" @confirm="install">
+    <AskDialog v-if="updates.isAsking && update" :icon="ArrowDown" :title="tr(`Prune ${update.version} is out`, `Prune ${update.version} sudah ada`)" :action="tr('Update', 'Perbarui')" :cancel="tr('Later', 'Nanti')" @cancel="updates.isAsking = false" @confirm="install">
       {{ tr(`You have ${updates.version}. Prune downloads the new version, closes and opens again. Your settings stay.`, `Kamu memakai ${updates.version}. Prune mengunduh versi baru, menutup, lalu terbuka lagi. Pengaturanmu tetap ada.`) }}
     </AskDialog>
+    <UpdatedDialog v-if="updates.showsNews" @close="updates.showsNews = false" />
     <NewsDialog v-if="showsNews" @close="showsNews = false" />
     <FeedbackDialog v-if="isGivingFeedback" @close="isGivingFeedback = false" />
   </header>

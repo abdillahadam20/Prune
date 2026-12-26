@@ -4,9 +4,11 @@ import SwiftUI
 /// Prune's own question before something happens. Shown with `.sheet`, so macOS keeps the window behind it still.
 struct AskDialog<Content: View>: View {
     @Environment(\.dismiss) private var dismiss
-    let symbol: String
+    /// Nil shows Prune's own logo, for news from Prune itself.
+    let symbol: String?
     let title: String
     let action: String
+    var cancel = tr("Cancel", "Batal")
     /// Red, and Return does not press it: deleting takes a click.
     var isDestructive = false
     var isReady = true
@@ -20,8 +22,9 @@ struct AskDialog<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Image(systemName: symbol)
-                .font(.system(size: 19, weight: .medium)).foregroundStyle(tone)
+            Group {
+                if let symbol { Image(systemName: symbol).font(.system(size: 19, weight: .medium)).foregroundStyle(tone) } else { PruneMark().frame(height: 26) }
+            }
                 .frame(width: 44, height: 44)
                 .background(tone.opacity(0.11), in: RoundedRectangle(cornerRadius: 12))
                 .accessibilityHidden(true)
@@ -35,7 +38,7 @@ struct AskDialog<Content: View>: View {
                 .padding(.top, 8)
             HStack(spacing: 10) {
                 if hasCancel {
-                    button(tr("Cancel", "Batal"), ink: Theme.ink, fill: Theme.selected) { dismiss() }
+                    button(cancel, ink: Theme.ink, fill: Theme.selected) { dismiss() }
                         .keyboardShortcut(.cancelAction)
                 }
                 button(action, ink: .white, fill: isDestructive ? Theme.danger : Theme.brand) {

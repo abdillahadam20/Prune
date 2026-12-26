@@ -27,14 +27,14 @@ onMounted(() => {
   if (state.hasStarted) void rescan()
 })
 
+const isFirstVisit = !state.hasStarted
 // Nothing goes online before the user has said yes on the first screen.
-watch(() => state.hasStarted, (hasStarted) => { if (hasStarted) void watchUpdates() }, { immediate: true })
+watch(() => state.hasStarted, (hasStarted) => { if (hasStarted) void watchUpdates(isFirstVisit) }, { immediate: true })
 
 /** Git has its own buttons and needs the room. Home only shows a plan that runs or just ran. */
 const showsPlan = computed(() => state.section === 'overview' ? state.isRunningPlan || state.results !== null : state.section !== 'git')
 
 // Not on the very first visit: that one has the tour.
-const isFirstVisit = !state.hasStarted
 const offersGlass = computed(() => state.section === 'overview' && glassOffer.value !== 'done' && tour.value === null && !isFirstVisit && !state.isScanningSystem)
 </script>
 

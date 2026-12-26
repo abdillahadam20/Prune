@@ -22,7 +22,8 @@ struct RootView: View {
         .task(id: state.hasStarted) { await state.scanOnLaunch() }
         .task { await state.watchUsage() }
         // Not before the welcome screen is answered.
-        .task(id: state.hasStarted) { if state.hasStarted { await state.updates.watch() } }
+        .task { state.updates.greet(isNewUser: !state.hasStarted) }
+        .task(id: state.hasStarted) { if state.hasStarted { await state.updates.watch(state) } }
         .task { await state.watchApps() }
         .task { await state.watchVolumes() }
     }

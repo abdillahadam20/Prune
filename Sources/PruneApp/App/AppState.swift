@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Observation
 import PruneCore
@@ -101,6 +102,16 @@ final class AppState {
         glassOffer = .done
         isGlass = isOn
     }
+
+    let updates = UpdateState()
+
+    /// Work that must not be cut off, or that a question would get in the way of.
+    var isBusy: Bool { isRunningPlan || git.running != nil }
+    var isOccupied: Bool {
+        isBusy || isScanningSystem || tour != nil || isGivingFeedback || NSApplication.shared.windows.contains { $0.attachedSheet != nil }
+    }
+    /// Nobody is looking, and opening Prune again would lose nothing.
+    var isAway: Bool { !NSApplication.shared.isActive && !isOccupied && !hasPicked && !git.hasDraft }
 
     /// Lights and snow around Christmas and New Year, until the user turns them off.
     var dressesUp = UserDefaults.standard.object(forKey: "dressesUp") as? Bool ?? true {
@@ -268,7 +279,6 @@ final class AppState {
         finished[folder.url.path] = isFinished ? Date() : nil
     }
 
-    let updates = UpdateState()
     var isGivingFeedback = false
 
     // MARK: Git
@@ -473,6 +483,8 @@ final class AppState {
     private var unticked: Set<String> = []
     /// Apps to quit or uninstall start unticked: only the user knows which ones still matter.
     private var tickedApps: Set<String> = []
+    /// What Prune ticks by itself comes back after a scan; the user's own choices do not.
+    private var hasPicked: Bool { !unticked.isEmpty || !tickedApps.isEmpty || !browser.ticked.isEmpty }
     private(set) var isRunningPlan = false
     /// Shown in the plan panel until dismissed.
     private(set) var planResults: [PlanResult]?

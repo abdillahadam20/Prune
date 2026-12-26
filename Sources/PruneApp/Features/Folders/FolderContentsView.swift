@@ -476,5 +476,6 @@ private struct FolderSidePanel: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.rail, in: RoundedRectangle(cornerRadius: 16))
+        .glassEdge(radius: 16)
     }
 }

@@ -69,7 +69,7 @@ struct UpdateQuestion: View {
     let onAction: () -> Void
 
     var body: some View {
-        AskDialog(symbol: "arrow.down", title: tr("Prune \(new) is out", "Prune \(new) sudah ada"), action: tr("Update", "Perbarui"), onAction: onAction) {
+        AskDialog(symbol: "arrow.down", title: tr("Prune \(new) is out", "Prune \(new) sudah ada"), action: tr("Update", "Perbarui"), cancel: tr("Later", "Nanti"), onAction: onAction) {
             Text(tr("You have \(current). Prune downloads the new version, closes and opens again. Your settings stay.",
                     "Kamu memakai \(current). Prune mengunduh versi baru, menutup, lalu terbuka lagi. Pengaturanmu tetap ada."))
                 .fixedSize(horizontal: false, vertical: true)

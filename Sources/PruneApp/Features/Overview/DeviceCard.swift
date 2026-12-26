@@ -37,6 +37,7 @@ struct DeviceCard: View {
             .padding(22)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Theme.rail, in: RoundedRectangle(cornerRadius: 16))
+            .glassEdge(radius: 16)
         }
     }
 
