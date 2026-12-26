@@ -5,7 +5,7 @@ import type { Component } from 'vue'
 defineProps<{ cards: { id: Id; icon: Component; title: string; note: string; value?: string; isEnabled?: boolean; tour?: string }[] }>()
 const selected = defineModel<Id>({ required: true })
 
-const look = (id: Id, isEnabled: boolean) => !isEnabled ? 'bg-rail text-faint cursor-default' : id === selected.value ? 'bg-brand text-white' : 'bg-rail text-ink hover:bg-selected'
+const look = (id: Id, isEnabled: boolean) => !isEnabled ? 'pane bg-rail text-faint cursor-default' : id === selected.value ? 'bg-brand text-white' : 'pane bg-rail text-ink hover:bg-selected'
 </script>
 
 <template>

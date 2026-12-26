@@ -1,3 +1,4 @@
+import AppKit
 import PruneCore
 import SwiftUI
 
@@ -12,8 +13,17 @@ struct SettingsPanel: View {
             UpdateRow()
             Toggle(tr("Check for Updates Every Day", "Cek Pembaruan Tiap Hari"), isOn: Bindable(state.updates).checksDaily)
                 .font(.system(size: 13))
+            Toggle(tr("Install Small Fixes by Itself", "Pasang Perbaikan Kecil Otomatis"), isOn: Bindable(state.updates).installsFixes)
+                .font(.system(size: 13)).disabled(!state.updates.checksDaily)
+                .help(tr("Only while you are in another app. Bigger versions always ask first.", "Hanya saat kamu sedang di app lain. Versi yang lebih besar selalu bertanya dulu."))
             line("sparkles", tr("What's new", "Yang baru"), action: onNews)
             line("signpost.right", tr("Take the tour", "Lihat tur singkat"), action: onTour).disabled(state.isRunningPlan)
+            Menu {
+                ForEach(SupportPage.allCases, id: \.self) { page in Button(page.rawValue) { NSWorkspace.shared.open(page.url) } }
+            } label: {
+                Label(tr("Support Prune", "Dukung Prune"), systemImage: "heart").font(.system(size: 12.5)).foregroundStyle(Theme.ink)
+            }
+            .menuStyle(.borderlessButton).fixedSize()
             AppearanceSwitch()
             Toggle(tr("Glass Look", "Efek Kaca"), isOn: Binding(get: { state.isGlass }, set: { state.chooseGlass($0) })).font(.system(size: 13))
             Toggle(tr("Holiday Decorations", "Hiasan Musiman"), isOn: Bindable(state).dressesUp).font(.system(size: 13))

@@ -81,6 +81,7 @@ private struct ToolCardView<ID: Hashable>: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .frame(height: height)
                 .background(background, in: RoundedRectangle(cornerRadius: 13))
+                .glassEdge(radius: 13)
                 .contentShape(RoundedRectangle(cornerRadius: 13))
             }
             .buttonStyle(RowStyle())

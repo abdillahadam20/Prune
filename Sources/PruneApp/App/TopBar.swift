@@ -23,7 +23,7 @@ struct TopBar: View {
     var body: some View {
         GeometryReader { box in
             ZStack(alignment: .top) {
-                (Glass.isOn ? Theme.pane : Theme.solid)
+                Theme.solid
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .allowsHitTesting(false)
                     .sheet(isPresented: $showsUpdate, onDismiss: { updates.isAsking = false }) { updateQuestion }
@@ -54,6 +54,7 @@ struct TopBar: View {
             .background(TitleBar())
             .sheet(isPresented: Bindable(state).isGivingFeedback) { FeedbackDialog(note: $note) }
             .sheet(isPresented: $showsNews) { NewsDialog() }
+            .sheet(isPresented: Bindable(updates).showsNews) { UpdatedDialog() }
             .onChange(of: updates.isAsking) { _, isAsking in
                 if isAsking, showsSettings { showsSettings = false } else { showsUpdate = isAsking }
             }
@@ -144,7 +145,14 @@ struct TopBar: View {
         switch updates.step {
         case .found(let update): updateButton(tr("Update to \(update.version)", "Perbarui ke \(update.version)"))
         case .installing: updateButton(tr("Updating…", "Memperbarui…"))
-        default: EmptyView()
+        default:
+            if updates.showsMark, let version = updates.version {
+                Button { updates.showsMark = false; showsNews = true } label: {
+                    Label(tr("Updated to \(version)", "Diperbarui ke \(version)"), systemImage: "checkmark").lineLimit(1)
+                }
+                .buttonStyle(QuietButtonStyle())
+                .fixedSize()
+            }
         }
     }
 
@@ -206,7 +214,7 @@ struct TopBar: View {
     @ViewBuilder private var updateQuestion: some View {
         if case .found(let update) = updates.step {
             UpdateQuestion(new: update.version, current: updates.version ?? "") {
-                Task { await updates.install { state.isRunningPlan || state.git.running != nil } }
+                Task { await updates.install(state) }
             }
         }
     }

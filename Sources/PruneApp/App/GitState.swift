@@ -35,6 +35,7 @@ final class GitState {
     /// Files the user flipped away from how they start.
     private var flipped: Set<String> = []
 
+    var hasDraft: Bool { drafts.values.contains { $0 != Draft() } }
     var draft: Draft {
         get { folder.flatMap { drafts[$0] } ?? Draft() }
         set { if let folder { drafts[folder] = newValue } }

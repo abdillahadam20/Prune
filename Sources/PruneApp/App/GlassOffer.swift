@@ -17,8 +17,7 @@ struct GlassOffer: View {
             }
             Text(isTrying ? tr("Go back whenever you like: it is a switch in the settings, the gear at the top right.",
                                "Kamu bisa ganti kapan saja lewat pengaturan, ikon gerigi di kanan atas.")
-                : tr("Your desktop shines softly through the window. With a busy wallpaper, words can be a little harder to read.",
-                     "Wallpaper kamu tembus samar di belakang jendela. Kalau wallpapernya ramai, tulisan bisa sedikit lebih susah dibaca."))
+                : tr("The cards turn into glass, over a few soft colours.", "Kartunya jadi seperti kaca, di atas warna-warna lembut."))
                 .font(.system(size: 13)).lineSpacing(3).foregroundStyle(Theme.dim)
                 .fixedSize(horizontal: false, vertical: true).padding(.top, 8)
             HStack(spacing: 8) {

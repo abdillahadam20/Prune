@@ -1,7 +1,7 @@
 ---
 title: Privasi
 description: Apa yang diketahui app Prune dan situs ini tentang kamu, dikirim ke mana, dan cara menolaknya.
-updated: "2026-12-24"
+updated: "2026-12-26"
 ---
 
 App Prune tidak punya akun, tidak punya server sendiri, dan tidak melacak kamu. Situs ini menghitung kunjungan hanya kalau kamu mengizinkan. Rinciannya di bawah, mulai dari app-nya, lalu situsnya.
@@ -15,7 +15,7 @@ Prune memakai internet hanya untuk ini:
 | Kapan | Bertanya ke siapa | Yang mereka lihat |
 | --- | --- | --- |
 | Sekali sehari, untuk mengecek versi baru. Bisa dimatikan di pengaturan. | GitHub | Alamat IP kamu |
-| Waktu kamu memperbarui Prune | GitHub | Alamat IP kamu |
+| Waktu Prune diperbarui. Di Mac, perbaikan kecil terunduh sendiri, dan itu bisa dimatikan di pengaturan. | GitHub | Alamat IP kamu |
 | Waktu kamu push atau mengambil pembaruan di layar Git | Server yang memang dipakai proyekmu | Yang selalu dikirim git |
 | Waktu kamu menyalakan pull request | GitHub, lewat alat `gh` yang sudah kamu login | Akun GitHub kamu dan proyek yang kamu buka |
 | Waktu kamu mencari tahu sebuah program dari daftar Saat dinyalakan | Google, lewat browser kamu | Nama program itu dan pembuatnya, dan alamat IP kamu |

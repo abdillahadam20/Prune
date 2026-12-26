@@ -46,6 +46,7 @@ struct SidePanel<Extra: View>: View {
         .padding(24)
         .frame(maxWidth: layout.isCompact ? .infinity : 332, alignment: .topLeading)
         .background(Theme.rail, in: RoundedRectangle(cornerRadius: 16))
+        .glassEdge(radius: 16)
     }
 
     private var barView: some View {

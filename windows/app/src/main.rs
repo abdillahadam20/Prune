@@ -217,7 +217,7 @@ fn main() {
         .manage(startup::Startup::default())
         .manage(update::Found::default())
         .invoke_handler(tauri::generate_handler![
-            read_usage, scan_work, scan_clean, run_plan, optimize::open_apps, optimize::open_startup_list, optimize::open_app_icon, installed::scan_installed, installed::installed_icon, installed::open_app_settings, browser::open_feedback, browser::send_feedback,
+            read_usage, scan_work, scan_clean, run_plan, optimize::open_apps, optimize::open_startup_list, optimize::open_app_icon, installed::scan_installed, installed::installed_icon, installed::open_app_settings, browser::open_feedback, browser::open_support, browser::send_feedback,
             tasks::work_details, tasks::load_pull_requests, tasks::forget_pull_requests, tasks::open_pull_request, tasks::open_work, tasks::tools, tasks::open_with, tasks::choose_folders,
             browse::read_folder, browse::show_entry, browse::read_thumbnail,
             startup::scan_startup, startup::startup_icon, startup::open_startup_item, device::read_device, device::read_disk_states,

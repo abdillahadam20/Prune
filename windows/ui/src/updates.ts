@@ -2,27 +2,56 @@ import { reactive, ref, watch } from 'vue'
 import { appVersion, checkUpdate, downloadUpdate, startUpdate, type UpdateProblem } from './api'
 import { git } from './git'
 import { tr } from './language'
+import { isGivingFeedback } from './feedback'
 import { state } from './state'
+import { tour } from './tour'
 
 /** Looking for a newer Prune: once a day by itself unless turned off, and on a click. Installing always takes a click. */
 type Step = { kind: 'idle' | 'checking' | 'newest' } | { kind: 'found' | 'installing'; version: string } | { kind: 'failed'; problem: UpdateProblem }
-export const updates = reactive({ step: { kind: 'idle' } as Step, version: '', isAsking: false })
+export const updates = reactive({ step: { kind: 'idle' } as Step, version: '', isAsking: false, showsNews: false })
 
 export const checksDaily = ref(localStorage.getItem('checksForUpdates') !== 'no')
 watch(checksDaily, (isOn) => localStorage.setItem('checksForUpdates', isOn ? 'yes' : 'no'))
 
 const problems: UpdateProblem[] = ['offline', 'noAnswer', 'damaged', 'notPermitted']
 const failed = (error: unknown): Step => ({ kind: 'failed', problem: problems.find((problem) => problem === error) ?? 'noAnswer' })
-const isWaiting = () => updates.step.kind === 'idle' || updates.step.kind === 'newest'
+const isWaiting = () => !updates.isAsking && ['idle', 'newest', 'found'].includes(updates.step.kind)
 
-/** Only makes the button appear. No question, and no word about a check that failed. */
-export async function watchUpdates() {
+/** Something new to tell, once after an update. Fixes only change the last number and stay silent. Versions up to 0.4.1 did not write theirs down. */
+function greet(isNewUser: boolean) {
+  const last = localStorage.getItem('lastVersion')
+  if (updates.version) localStorage.setItem('lastVersion', updates.version)
+  const minor = (version: string) => version.split('.').slice(0, 2).map(Number)
+  const [major = 0, second = 0] = minor(updates.version), [oldMajor = 0, oldSecond = 0] = minor(last ?? '')
+  updates.showsNews = updates.version !== '' && !isNewUser && (last === null || major > oldMajor || (major === oldMajor && second > oldSecond))
+}
+
+/** True once for a new version, and then once a week. */
+function isDue(version: string) {
+  const week = 7 * 24 * 60 * 60 * 1000
+  if (localStorage.getItem('askedVersion') === version && Date.now() - Number(localStorage.getItem('askedAt')) < week) return false
+  localStorage.setItem('askedVersion', version)
+  localStorage.setItem('askedAt', String(Date.now()))
+  return true
+}
+
+const isOccupied = () => state.isRunningPlan || git.running || state.isScanningSystem || tour.value !== null || isGivingFeedback.value || document.querySelector('dialog[open]') !== null
+
+/** Makes the button appear, and asks when that is due. No word about a check that failed. */
+export async function watchUpdates(isNewUser: boolean) {
   updates.version = await appVersion().catch(() => '')
+  greet(isNewUser)
   for (;;) {
     let hasFailed = false
     if (checksDaily.value && isWaiting()) {
       const version = await checkUpdate().catch(() => { hasFailed = true; return null })
-      if (version && isWaiting()) updates.step = { kind: 'found', version }
+      if (version && isWaiting()) {
+        updates.step = { kind: 'found', version }
+        if (isDue(version)) {
+          do await new Promise((done) => setTimeout(done, 1000)); while (isOccupied())
+          if (isWaiting()) updates.isAsking = true
+        }
+      }
     }
     // A PC that was offline for a moment should not wait a whole day.
     await new Promise((done) => setTimeout(done, (hasFailed ? 15 : 24 * 60) * 60 * 1000))

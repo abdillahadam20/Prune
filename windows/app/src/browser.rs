@@ -17,6 +17,19 @@ pub async fn send_feedback(note: Note) -> Result<Sent, String> {
     background(move || feedback::send(&note, env!("CARGO_PKG_VERSION"))).await
 }
 
+/// Where people can give something for Prune.
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SupportPage { Github, Saweria }
+
+#[tauri::command]
+pub async fn open_support(page: SupportPage) -> Result<(), String> {
+    background(move || open(match page {
+        SupportPage::Github => "https://github.com/sponsors/abdillahadam20",
+        SupportPage::Saweria => "https://saweria.co/adamabdillah20",
+    })).await?
+}
+
 /// For when sending from the app fails. The version is in the address so nobody has to look it up.
 #[tauri::command]
 pub async fn open_feedback(is_indonesian: bool) -> Result<(), String> {

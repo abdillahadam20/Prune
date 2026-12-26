@@ -8,7 +8,7 @@ public struct AppUpdate: Equatable, Sendable {
     let sha256: String
 }
 
-/// Replaces Prune with a newer release. Goes online only when called, and only after a click.
+/// Replaces Prune with a newer release. Goes online only when called.
 public enum AppUpdater {
     public enum Problem: Error, Equatable, Sendable {
         case offline, noAnswer
@@ -53,19 +53,23 @@ public enum AppUpdater {
         return AppUpdate(version: version, download: file.browser_download_url, sha256: String(digest.dropFirst(7)).lowercased())
     }
 
-    /// Downloads the update and puts it in the place of `app`, which may be running. The caller opens it again.
-    public static func install(_ update: AppUpdate, over app: URL) async throws(Problem) {
+    /// Downloads the update, waits for `ready`, and puts it in the place of `app`, which may be running. The caller opens it again.
+    public static func install(_ update: AppUpdate, over app: URL, when ready: @MainActor () async -> Void) async throws(Problem) {
         try checkPlace(of: app)
         let file: URL, response: URLResponse
         do { (file, response) = try await URLSession.shared.download(from: update.download) } catch { throw .offline }
         defer { try? FileManager.default.removeItem(at: file) }
         guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw .noAnswer }
+        await ready()
         let result = await Task.detached(priority: .userInitiated) { () -> Problem? in
             do throws(Problem) { try replace(app, with: file, update) } catch { return error }
             return nil
         }.value
         if let result { throw result }
     }
+
+    /// A release, and not a copy someone built.
+    public static func isRelease(_ app: URL) async -> Bool { await Task.detached { isSignedByUs(app) }.value }
 
     private static func isSignedByUs(_ app: URL) -> Bool {
         let ours = #"-R=identifier "io.github.abdillahadam20.prune" and certificate leaf = H"41ac90748daafa80e6ebae19317ea343c279cfef""#

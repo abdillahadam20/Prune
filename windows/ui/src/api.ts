@@ -269,6 +269,7 @@ export const downloadUpdate = () => ask<null>('download_update')
 /** Starts the downloaded installer, which closes this Prune. */
 export const startUpdate = () => ask<null>('start_update')
 export const openReleasePage = () => ask<null>('open_release_page')
+export const openSupport = (page: 'github' | 'saweria') => ask<null>('open_support', { page })
 
 export const ICON_SIDE = 64
 /** Pixels of the app's own icon: red, green, blue, how solid. Empty when it has none. */

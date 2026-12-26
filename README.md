@@ -75,7 +75,7 @@ Prune is built around rules that contributions must keep:
 
 ## Privacy
 
-Everything runs on your Mac. No account, no server, no telemetry. Once a day Prune asks GitHub whether there is a new version, and you can turn that off in the settings. Other than that it goes online only when you ask it to: to push or pull on the Git screen, to download an update of Prune, to send the feedback you wrote, or to show pull requests through the [`gh`](https://cli.github.com) tool, which is off until you turn it on.
+Everything runs on your Mac. No account, no server, no telemetry. Once a day Prune asks GitHub whether there is a new version, and you can turn that off in the settings. When there is one that only fixes things, the Mac app downloads and installs it by itself, which you can turn off too. Other than that it goes online only when you ask it to: to push or pull on the Git screen, to download an update of Prune, to send the feedback you wrote, or to show pull requests through the [`gh`](https://cli.github.com) tool, which is off until you turn it on.
 
 ## Build from source
 
