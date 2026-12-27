@@ -2,7 +2,7 @@
 import type { System } from '@/data/downloads'
 import { ChevronDown, History } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { downloads, macFile, releasesUrl, windowsFile } from '@/data/downloads'
 
 // The split button of the hero and of the last section, on its dark panel.
@@ -84,9 +84,6 @@ const light = 'bg-white text-deep hover:bg-accent hover:text-deep'
           <DropdownMenuItem v-for="file in platform.files" :key="file.label" as-child>
             <a :class="row" :href="file.href"><SystemMark :system="platform.system" :class="mark" />{{ t(file.label) }}</a>
           </DropdownMenuItem>
-          <DropdownMenuLabel v-if="platform.system === 'mac'" class="pt-0 pb-1.5 pr-2.5 pl-10 text-[13px] font-normal text-muted-foreground">
-            {{ t('download.oneFile') }}
-          </DropdownMenuLabel>
         </template>
         <DropdownMenuItem as-child>
           <NuxtLink :class="row" :to="brew"><SystemMark system="homebrew" :class="mark" />{{ t('download.homebrew') }}</NuxtLink>

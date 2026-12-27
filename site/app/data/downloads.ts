@@ -2,7 +2,7 @@
 export type System = 'mac' | 'windows' | 'linux'
 
 export type DownloadFile = {
-  // A text key in i18n, for example download.silicon.
+  // A text key in i18n, for example download.mac.
   label: string
   href: string
 }
@@ -25,15 +25,7 @@ export const macFile = `${releasesUrl}/latest/download/Prune.dmg`
 export const windowsFile = `${releasesUrl}/latest/download/Prune-Setup.exe`
 
 export const downloads: Platform[] = [
-  {
-    system: 'mac',
-    name: 'download.macName',
-    available: true,
-    files: [
-      { label: 'download.silicon', href: macFile },
-      { label: 'download.intel', href: macFile },
-    ],
-  },
-  { system: 'windows', name: 'download.windows', available: true, files: [{ label: 'download.windowsVersions', href: windowsFile }] },
+  { system: 'mac', name: 'download.macName', available: true, files: [{ label: 'download.mac', href: macFile }] },
+  { system: 'windows', name: 'download.windows', available: true, files: [{ label: 'download.forWindows', href: windowsFile }] },
   { system: 'linux', name: 'download.linux', available: false, files: [] },
 ]
