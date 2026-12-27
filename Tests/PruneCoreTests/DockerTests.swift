@@ -12,6 +12,9 @@ private final class FakeDocker: @unchecked Sendable {
     var images = ["a": "<none>", "b": "<none>", "c": "<none>", "d": "shop"]
     var builds = ["1.5GB false false", "500MB false false", "2GB true false", "3GB false true"]
 
+    var containers = #"[{"Names":"web","Status":"Up 3 hours","Size":"1.2kB (virtual 98MB)"},{"Names":"old","Status":"Exited (0) 3 days ago","Size":"5MB (virtual 98MB)"}]"#
+    var volumes = #"[{"Name":"database","Links":"1","Size":"3GB"},{"Name":"unknown","Links":"N/A","Size":"N/A"}]"#
+
     var tool: DockerTool {
         DockerTool { [self] words, _ in
             asked.append(words)
@@ -26,7 +29,7 @@ private final class FakeDocker: @unchecked Sendable {
                     let words = line.split(separator: " ")
                     return #"{"ID":"x","Size":"\#(words[0])","InUse":"\#(words[1])","Shared":"\#(words[2])"}"#
                 }
-                return #"{"images":[\#(images.joined(separator: ","))],"builds":[\#(builds.joined(separator: ","))]}"# + "\n"
+                return #"{"images":[\#(images.joined(separator: ","))],"builds":[\#(builds.joined(separator: ","))],"containers":\#(containers),"volumes":\#(volumes)}"# + "\n"
             case "image inspect":
                 // c was fetched by its digest.
                 return words.dropFirst(4).map { $0 == id("c") ? #"\#($0) [] ["postgres@\#(id("9"))"]"# : "\($0) [] []" }.joined(separator: "\n")
@@ -66,8 +69,9 @@ private final class FakeDocker: @unchecked Sendable {
     docker.isRunning = false
     #expect(DockerCleaner.clean(.buildCache, docker.tool) == .skipped(.dockerClosed))
     #expect(DockerScanner.scan(docker.tool).isEmpty)
-    // Neither volumes nor containers, and nothing by force except the question Docker would ask.
-    #expect(!docker.asked.joined().contains { $0.contains("volume") || $0.contains("container") || $0 == "-f" })
+    // Two that read and two that delete. Never one for volumes or containers.
+    let commands = Set(docker.asked.map { $0.prefix(2).joined(separator: " ") })
+    #expect(commands == ["system df", "image inspect", "image rm"] && !docker.asked.joined().contains { $0 == "-f" || $0 == "--force" })
 }
 
 @Test func staysOnThisMac() {
@@ -80,4 +84,16 @@ private final class FakeDocker: @unchecked Sendable {
     for text in ["N/A", "", "GB", "-1GB", "nanGB"] { #expect(DockerScanner.bytes(text) == nil) }
     // Podman answers to the same name with something else.
     #expect(DockerScanner.read("[]") == nil && DockerScanner.read("not json") == nil)
+}
+
+@Test func looksInsideDocker() throws {
+    let docker = FakeDocker()
+    let found = try #require(DockerScanner.contents(docker.tool))
+    #expect(found.builds.map(\.canGo) == [false, false, true, true])
+    // a has no name and no user; b is used, c was fetched by its digest and d has a name.
+    #expect(found.images.filter(\.canGo).count == 1 && found.images.count == 4 && found.images.last?.name == "shop:latest")
+    #expect(found.containers.map(\.name) == ["old", "web"] && found.containers.map(\.isInUse) == [false, true] && found.containers[0].bytes == 5_000_000)
+    #expect(found.volumes.map(\.bytes) == [3_000_000_000, nil] && found.volumes.allSatisfy { $0.isInUse && !$0.canGo })
+    docker.containers = "null"; docker.volumes = "[{}]"
+    #expect(DockerScanner.contents(docker.tool)?.containers.isEmpty == true)
 }

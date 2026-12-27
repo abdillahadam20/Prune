@@ -16,6 +16,8 @@ Clean covers finished tasks and four kinds of caches:
 
 They fill up again when a tool needs them, so the next build or install is slower once. Caches of open apps and of macOS are skipped. To include an app's cache, quit the app first.
 
+To see what is in a row, click the arrow at its end. The names under **Details** in the plan are shortcuts too: click one, and Prune goes to where it is.
+
 ## Docker
 
 When Docker is running, Clean also shows what it can miss:

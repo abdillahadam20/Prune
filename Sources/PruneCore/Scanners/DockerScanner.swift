@@ -32,6 +32,32 @@ public enum DockerScanner {
             .filter { $0.bytes > 0 }
     }
 
+    /// Nil when Docker is not running.
+    public static func contents() -> DockerContents? { DockerTool.onThisMac().flatMap(contents) }
+
+    static func contents(_ tool: DockerTool) -> DockerContents? {
+        guard let text = list(tool), let answer = decode(text) else { return nil }
+        let nameless = Set(usage(tool, text)?.images.map(\.id) ?? [])
+        let sorted = { (entries: [DockerContents.Entry]) in entries.sorted { ($0.bytes ?? 0) > ($1.bytes ?? 0) } }
+        return DockerContents(
+            builds: sorted((answer.builds ?? []).map {
+                .init(name: $0.Description.flatMap { $0.isEmpty ? nil : $0 } ?? $0.CacheType ?? "", detail: $0.LastUsedSince ?? "",
+                      bytes: bytes($0.Size), isInUse: $0.InUse != "false", canGo: $0.canGo)
+            }),
+            images: sorted((answer.images ?? []).map {
+                .init(name: $0.Repository == "<none>" ? "" : $0.Tag == "<none>" ? $0.Repository : "\($0.Repository):\($0.Tag)", detail: $0.CreatedSince ?? "",
+                      bytes: bytes($0.UniqueSize), isInUse: $0.Containers != "0", canGo: nameless.contains($0.ID))
+            }),
+            containers: sorted((answer.containers ?? []).map {
+                // "1.2kB (virtual 98MB)": the second number is its image.
+                .init(name: $0.Names ?? "", detail: $0.Status ?? "", bytes: bytes(String(($0.Size ?? "").prefix { $0 != " " })),
+                      isInUse: $0.Status?.hasPrefix("Up") ?? true, canGo: false)
+            }),
+            volumes: sorted((answer.volumes ?? []).map {
+                .init(name: $0.Name ?? "", detail: "", bytes: bytes($0.Size ?? ""), isInUse: $0.Links != "0", canGo: false)
+            }))
+    }
+
     struct Usage: Equatable {
         var buildCache: Int64
         var images: [Image]
@@ -44,8 +70,16 @@ public enum DockerScanner {
     }
 
     static func usage(_ tool: DockerTool) -> Usage? {
-        let format = #"{"images":{{json .Images}},"builds":{{json .BuildCache}}}"#
-        guard let text = tool.run(["system", "df", "--verbose", "--format", format], 30), var usage = read(text) else { return nil }
+        list(tool).flatMap { usage(tool, $0) }
+    }
+
+    private static func list(_ tool: DockerTool) -> String? {
+        let format = #"{"images":{{json .Images}},"builds":{{json .BuildCache}},"containers":{{json .Containers}},"volumes":{{json .Volumes}}}"#
+        return tool.run(["system", "df", "--verbose", "--format", format], 30)
+    }
+
+    private static func usage(_ tool: DockerTool, _ text: String) -> Usage? {
+        guard var usage = read(text) else { return nil }
         guard !usage.images.isEmpty else { return usage }
         // An image fetched by its digest has no name in that list either, but someone asked for it.
         let names = tool.run(["image", "inspect", "--format", "{{.Id}} {{json .RepoTags}} {{json .RepoDigests}}"] + usage.images.map(\.id), 30) ?? ""
@@ -57,19 +91,33 @@ public enum DockerScanner {
     private struct Answer: Decodable {
         var images: [Image]?
         var builds: [Build]?
+        var containers: [Container]?
+        var volumes: [Volume]?
 
-        struct Image: Decodable { var ID, Repository, Tag, Containers, UniqueSize: String }
-        struct Build: Decodable { var Size, InUse, Shared: String }
+        struct Image: Decodable {
+            var ID, Repository, Tag, Containers, UniqueSize: String
+            var CreatedSince: String?
+        }
+        struct Build: Decodable {
+            var Size, InUse, Shared: String
+            var Description, CacheType, LastUsedSince: String?
+            var canGo: Bool { InUse == "false" && Shared == "false" }
+        }
+        // Only shown, so a field that is missing is no reason to stop.
+        struct Container: Decodable { var Names, Status, Size: String? }
+        struct Volume: Decodable { var Name, Links, Size: String? }
     }
 
+    private static func decode(_ text: String) -> Answer? { try? JSONDecoder().decode(Answer.self, from: Data(text.utf8)) }
+
     static func read(_ text: String) -> Usage? {
-        guard let answer = try? JSONDecoder().decode(Answer.self, from: Data(text.utf8)) else { return nil }
+        guard let answer = decode(text) else { return nil }
         let images = (answer.images ?? []).compactMap { image -> Usage.Image? in
             // Unknown is "N/A", and then it may be in use.
             guard image.Repository == "<none>", image.Tag == "<none>", image.Containers == "0", isID(image.ID), let size = bytes(image.UniqueSize) else { return nil }
             return Usage.Image(id: image.ID, bytes: size)
         }
-        let builds = (answer.builds ?? []).filter { $0.InUse == "false" && $0.Shared == "false" }
+        let builds = (answer.builds ?? []).filter(\.canGo)
         return Usage(buildCache: builds.reduce(0) { $0 + (bytes($1.Size) ?? 0) }, images: images)
     }
 

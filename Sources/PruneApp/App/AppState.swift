@@ -3,6 +3,11 @@ import Foundation
 import Observation
 import PruneCore
 
+/// What the Clean screen shows.
+enum CleanPart: Hashable {
+    case all, finished, developer, apps
+}
+
 enum Section: String, CaseIterable, Identifiable {
     case overview, clean, optimize, uninstall, diskMap, work, git
     var id: Self { self }
@@ -137,6 +142,31 @@ final class AppState {
     /// Path of the task whose page is open on the Work screen.
     var openedWork: String?
 
+    /// The row whose contents are open on the Clean screen.
+    var openedClean: String?
+    var cleanPart = CleanPart.all
+
+    /// Goes to where something in the plan lives.
+    func open(_ item: PlanItem) {
+        switch item.target {
+        case .cache, .docker:
+            go(to: .clean)
+            openedClean = item.id
+        case .worktree(let work), .task(let work): open(work)
+        case .folder(let folder): open(folder)
+        case .file(let file):
+            go(to: .work)
+            browser.open(file.url.deletingLastPathComponent())
+        case .app: go(to: .optimize)
+        case .uninstall: go(to: .uninstall)
+        }
+    }
+
+    func openFinishedTasks() {
+        go(to: .clean)
+        cleanPart = .finished
+    }
+
     func open(_ item: WorkItem) {
         openedWork = item.worktree.path
         browser.close()
@@ -153,6 +183,8 @@ final class AppState {
         dismissResults()
         openedWork = nil
         openedDiskFolder = nil
+        openedClean = nil
+        cleanPart = .all
         browser.close()
         if section == .git, git.repo == nil, let first = gitRepos.first { git.open(repo: first, folder: first) }
         self.section = section

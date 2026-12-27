@@ -62,7 +62,7 @@ struct PlanDetails: View {
         VStack(alignment: .leading, spacing: 22) {
             if !own.isEmpty {
                 group(.work, ByteFormat.gigabytes(own.total)) {
-                    ForEach(own) { row($0.name, $0.size) }
+                    ForEach(own) { link($0) }
                     Text(tr("You choose next: the Trash, or delete for good.", "Nanti kamu pilih: ke Trash atau hapus permanen."))
                         .font(.system(size: 12.5)).foregroundStyle(Theme.dim)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -70,18 +70,18 @@ struct PlanDetails: View {
             }
             if !worktrees.isEmpty || !caches.isEmpty {
                 group(.clean, ByteFormat.gigabytes((worktrees + caches).total)) {
-                    if !worktrees.isEmpty { row(counted(worktrees.count, "finished task", "pekerjaan selesai"), ByteFormat.gigabytes(worktrees.total)) }
-                    ForEach(caches) { row($0.name, $0.size) }
+                    if !worktrees.isEmpty { row(counted(worktrees.count, "finished task", "pekerjaan selesai"), ByteFormat.gigabytes(worktrees.total)) { state.openFinishedTasks() } }
+                    ForEach(caches) { link($0) }
                 }
             }
             if !apps.isEmpty {
                 group(.optimize, ByteFormat.appMemory(apps.total)) {
-                    ForEach(apps) { row(tr("Quit \($0.name)", "Tutup \($0.name)"), $0.size) }
+                    ForEach(apps) { link($0, tr("Quit \($0.name)", "Tutup \($0.name)")) }
                 }
             }
             if !uninstalls.isEmpty {
                 group(.uninstall, ByteFormat.gigabytes(uninstalls.total)) {
-                    ForEach(uninstalls) { row($0.name, $0.size) }
+                    ForEach(uninstalls) { link($0) }
                     if uninstalls.contains(where: { !$0.isDeletedByHomebrew }) { Text(tr("The disk space comes back once you empty the Trash.", "Ruang disk baru kembali setelah Trash dikosongkan."))
                         .font(.system(size: 12.5)).foregroundStyle(Theme.dim)
                         .frame(maxWidth: .infinity, alignment: .leading) }
@@ -105,13 +105,26 @@ struct PlanDetails: View {
         }
     }
 
-    private func row(_ name: String, _ size: String) -> some View {
-        HStack {
-            Text(name).foregroundStyle(Theme.ink).lineLimit(1)
-            Spacer()
-            Text(size).foregroundStyle(Theme.dim)
+    private func link(_ item: PlanItem, _ name: String? = nil) -> some View {
+        row(name ?? item.name, item.size) { state.open(item) }
+    }
+
+    /// Goes to where it lives, so nobody has to look for it.
+    private func row(_ name: String, _ size: String, open: @escaping () -> Void) -> some View {
+        Button {
+            close()
+            open()
+        } label: {
+            HStack(spacing: 8) {
+                Text(name).foregroundStyle(Theme.ink).lineLimit(1)
+                Spacer()
+                Text(size).foregroundStyle(Theme.dim)
+                Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.faint)
+            }
+            .font(.system(size: 13.5)).contentShape(Rectangle())
         }
-        .font(.system(size: 13.5))
+        .buttonStyle(RowStyle())
+        .help(tr("Show where it is", "Tampilkan tempatnya"))
     }
 
     /// What macOS says before and after, next to what the rows above add up to.

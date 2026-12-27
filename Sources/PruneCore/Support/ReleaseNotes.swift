@@ -10,6 +10,8 @@ public struct ReleaseNotes: Equatable, Sendable, Identifiable {
             ReleaseNotes(version: "0.6.0", lines: [
                 tr("Clean shows what Docker no longer needs: its build cache, and old images without a name. Volumes and containers are never touched.",
                    "Bersihkan menampilkan yang tidak lagi dibutuhkan Docker: cache build-nya dan image lama tanpa nama. Volume dan container tidak pernah disentuh."),
+                tr("See what is inside each row on Clean, and click a name in the plan to go to where it is.",
+                   "Lihat isi tiap baris di Bersihkan, dan klik nama di rencana untuk membuka tempatnya."),
                 tr("After a clean-up, the Clean button comes back by itself when you tick something or go to another screen.",
                    "Setelah bersih-bersih, tombol Bersihkan muncul lagi sendiri begitu kamu mencentang sesuatu atau pindah layar."),
             ]),

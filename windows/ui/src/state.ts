@@ -14,6 +14,8 @@ export type ScanStep = typeof scanSteps[number]
 
 /** One thing the plan can delete, close or uninstall. For an app, `bytes` is memory. `isOpenTask` marks work the user picked: a task that is not finished, a `folder` without git, or a `file` ticked in a folder. */
 export interface PlanItem { id: string; name: string; bytes: number; path: string; work: WorkItem | null; isOpenTask?: boolean; folder?: FolderWork; file?: FolderEntry; isTool?: boolean; startsTicked?: boolean; app?: OpenApp; uninstall?: InstalledApp }
+/** What the Clean screen shows. */
+export type CleanPart = 'all' | 'finished' | 'developer' | 'apps'
 /** What the Work screen shows. */
 export type WorkFilter = 'all' | 'folders' | 'pulls' | Category
 export interface PlanResult { item: PlanItem; outcome: Outcome; isInBin: boolean }
@@ -34,6 +36,9 @@ export const state = reactive({
   /** Path of the task whose page is open on the Work screen. */
   openedWork: null as string | null,
   workFilter: 'all' as WorkFilter,
+  /** The row whose contents are open on the Clean screen. */
+  openedClean: null as string | null,
+  cleanPart: 'all' as CleanPart,
   isScanning: false,
   scanFailed: false,
   /** False when work is looked for only in the chosen folders. */
@@ -286,8 +291,24 @@ export function go(section: Section) {
   if (section === 'uninstall' && !state.installed) void refreshInstalled()
   state.openedWork = null
   state.workFilter = 'all'
+  state.openedClean = null
+  state.cleanPart = 'all'
   closeFolders()
   state.section = section
+}
+
+/** Goes to where something in the plan lives. */
+export function openItem(item: PlanItem) {
+  if (item.app) go('optimize')
+  else if (item.uninstall) go('uninstall')
+  else if (item.work) openWorkPage(item.work.worktree.path)
+  else if (item.folder) openWorkPage(item.folder.path)
+  else if (item.file) { go('work'); openFolder(parentOf(item.file.path)) }
+  else { go('clean'); state.openedClean = item.id }
+}
+export function openFinishedTasks() {
+  go('clean')
+  state.cleanPart = 'finished'
 }
 
 export function openWorkPage(path: string) {

@@ -206,6 +206,15 @@ export const openPullRequest = (url: string) => ask<null>('open_pull_request', {
 /** `newestFile` shows the file in its folder and does not start it. Only for a `FolderWork`. */
 export const openWorkIn = (path: string, target: 'folder' | 'terminal' | 'newestFile') => ask<null>('open_work', { path, with: target })
 export const scanClean = () => ask<Cleanable>('scan_clean')
+export interface CacheEntry { name: string; bytes: number }
+/** What a cache would lose, the biggest first. */
+export const readCache = (id: string) => ask<CacheEntry[]>('read_cache', { id })
+export const showCache = (id: string) => ask<null>('show_cache', { id })
+/** `bytes` is null when Docker does not know. `canGo` belongs to what Clean offers; the rest is only to look at. */
+export interface DockerEntry { name: string; detail: string; bytes: number | null; isInUse: boolean; canGo: boolean }
+export interface DockerContents { builds: DockerEntry[]; images: DockerEntry[]; containers: DockerEntry[]; volumes: DockerEntry[] }
+/** Null when Docker is not running. */
+export const readDocker = () => ask<DockerContents | null>('read_docker')
 /** A disk with a letter. `path` is "D:\\"; `label` is empty when it has no name. */
 export interface Drive { path: string; label: string; free: number; total: number; isSystem: boolean }
 export const readDrives = () => ask<Drive[]>('read_drives')

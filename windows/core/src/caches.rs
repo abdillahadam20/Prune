@@ -1,8 +1,10 @@
 //! The only folders Prune may ever clean. Windows keeps caches next to real data, so this is a fixed
 //! list and not a search. Screens name a cache by its id; no path ever comes from outside.
 
+use crate::folder_size::FolderSize;
 use crate::paths::is_link;
 use crate::processes::{is_busy, RunningProcess};
+use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
@@ -104,6 +106,23 @@ impl Cache {
                 homes.iter().flat_map(|home| caches.iter().filter_map(|name| reach(home, &[name]))).flat_map(|cache| children(&cache)).collect()
             }
         }
+    }
+}
+
+/// One file or folder that cleaning a cache would remove.
+#[derive(Debug, PartialEq, Serialize)]
+pub struct Entry { pub name: String, pub bytes: i64 }
+
+impl Cache {
+    /// The biggest first. Only what would go now, so it adds up to what the Clean screen says.
+    pub fn entries(&self, places: &Places, processes: &[RunningProcess]) -> Vec<Entry> {
+        let place = self.place(places);
+        let mut found: Vec<Entry> = self.contents(places, processes).iter().map(|path| Entry {
+            name: path.strip_prefix(&place).unwrap_or(path).to_string_lossy().into_owned(),
+            bytes: FolderSize::measure(path).freeable(),
+        }).filter(|entry| entry.bytes > 0).collect();
+        found.sort_by(|a, b| b.bytes.cmp(&a.bytes).then_with(|| a.name.cmp(&b.name)));
+        found
     }
 }
 

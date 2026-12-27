@@ -4,21 +4,27 @@ import SwiftUI
 struct CleanView: View {
     @Environment(AppState.self) private var state
     @Environment(\.layout) private var layout
-    @State private var part: Part = .all
 
-    private enum Part: Hashable {
-        case all, finished, developer, apps
-    }
+    private var part: CleanPart { state.cleanPart }
 
     var body: some View {
-        ScrollView {
+        if let opened = state.cleanItems.first(where: { $0.id == state.openedClean }) {
+            CleanContentsView(item: opened)
+        } else {
+            list
+        }
+    }
+
+    private var list: some View {
+        @Bindable var state = state
+        return ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 ScreenHeader(title: title, subtitle: subtitle)
                 VStack(alignment: .leading, spacing: 24) {
                     if state.storage == nil {
                         measuring
                     } else {
-                        ToolCards(cards: cards, selection: $part)
+                        ToolCards(cards: cards, selection: $state.cleanPart)
                         if let usage = state.usage {
                             SplitView { lists } right: { panel(usage) }
                         } else {
@@ -33,7 +39,7 @@ struct CleanView: View {
             .disabled(state.isRunningPlan)
         }
         .onChange(of: state.cleanItems.map(\.id)) { _, _ in
-            if !isEnabled(part) { part = .all }
+            if !isEnabled(part) { state.cleanPart = .all }
         }
     }
 
@@ -78,7 +84,7 @@ struct CleanView: View {
 
     private func isAppCache(_ item: PlanItem) -> Bool { cacheKind(item) == .apps }
 
-    private func isEnabled(_ part: Part) -> Bool {
+    private func isEnabled(_ part: CleanPart) -> Bool {
         switch part {
         case .all: !state.cleanItems.isEmpty
         case .finished: !worktrees.isEmpty
@@ -87,7 +93,7 @@ struct CleanView: View {
         }
     }
 
-    private var cards: [ToolCard<Part>] {
+    private var cards: [ToolCard<CleanPart>] {
         [
             ToolCard(id: .all, symbol: "trash", title: tr("All", "Semua"), note: tr("safe to delete", "aman dihapus"),
                      value: ByteFormat.gigabytes(state.cleanItems.total), isEnabled: isEnabled(.all)),
@@ -217,8 +223,21 @@ private struct CleanRow: View {
     }
 
     var body: some View {
+        HStack(spacing: 6) {
+            tickable
+            Button { state.open(item) } label: {
+                Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.dim)
+                    .frame(width: 32, height: 36).contentShape(Rectangle())
+            }
+            .buttonStyle(RowStyle())
+            .help(tr("See inside", "Lihat isinya"))
+            .accessibilityLabel(tr("See inside \(item.name)", "Lihat isi \(item.name)"))
+        }
+    }
+
+    private var tickable: some View {
         let ticked = state.isPlanned(item)
-        Button { state.toggle(item) } label: {
+        return Button { state.toggle(item) } label: {
             HStack(spacing: 14) {
                 CheckBox(isOn: ticked)
                 switch item.target {

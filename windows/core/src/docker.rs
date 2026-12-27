@@ -3,7 +3,7 @@
 
 use crate::cleaner::{Note, Outcome, Reason};
 use crate::shell;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -71,8 +71,62 @@ impl Usage {
     }
 }
 
+/// What Docker holds, only to look at. Named images, containers and volumes can never be ticked.
+#[derive(Debug, PartialEq, Serialize)]
+pub struct Contents { pub builds: Vec<Entry>, pub images: Vec<Entry>, pub containers: Vec<Entry>, pub volumes: Vec<Entry> }
+
+#[derive(Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Entry {
+    pub name: String,
+    /// Docker's own words, such as "Exited (0) 3 days ago". Empty when there is nothing to add.
+    pub detail: String,
+    /// None when Docker does not know.
+    pub bytes: Option<i64>,
+    pub is_in_use: bool,
+    /// Belongs to what Clean offers.
+    pub can_go: bool,
+}
+
+/// None when Docker is not running.
+pub fn contents() -> Option<Contents> { on_this_pc(contents_with).flatten() }
+
+fn contents_with(run: Run) -> Option<Contents> {
+    let text = list(run)?;
+    let answer: Answer = serde_json::from_str(&text).ok()?;
+    let nameless: HashSet<String> = usage_in(&text, run).map(|usage| usage.images.into_iter().map(|(id, _)| id).collect()).unwrap_or_default();
+    let sorted = |mut entries: Vec<Entry>| { entries.sort_by_key(|entry| std::cmp::Reverse(entry.bytes)); entries };
+    Some(Contents {
+        builds: sorted(answer.builds.unwrap_or_default().into_iter().map(|build| Entry {
+            can_go: build.can_go(), is_in_use: build.in_use != "false", bytes: bytes(&build.size),
+            name: if build.description.is_empty() { build.cache_type } else { build.description }, detail: build.last_used_since,
+        }).collect()),
+        images: sorted(answer.images.unwrap_or_default().into_iter().map(|image| Entry {
+            can_go: nameless.contains(&image.id), is_in_use: image.containers != "0", bytes: bytes(&image.unique_size), detail: image.created_since,
+            name: match (image.repository.as_str(), image.tag.as_str()) { ("<none>", _) => String::new(), (name, "<none>") => name.into(), (name, tag) => format!("{name}:{tag}") },
+        }).collect()),
+        containers: sorted(answer.containers.unwrap_or_default().into_iter().map(|container| Entry {
+            // "1.2kB (virtual 98MB)": the second number is its image.
+            bytes: container.size.split(' ').next().and_then(bytes), is_in_use: container.status.starts_with("Up"), can_go: false,
+            name: container.names, detail: container.status,
+        }).collect()),
+        volumes: sorted(answer.volumes.unwrap_or_default().into_iter().map(|volume| Entry {
+            bytes: bytes(&volume.size), is_in_use: volume.links != "0", can_go: false, name: volume.name, detail: String::new(),
+        }).collect()),
+    })
+}
+
 #[derive(Deserialize)]
-struct Answer { images: Option<Vec<Image>>, builds: Option<Vec<Build>> }
+struct Answer { images: Option<Vec<Image>>, builds: Option<Vec<Build>>, containers: Option<Vec<Container>>, volumes: Option<Vec<Volume>> }
+
+// Only shown, so a field that is missing is no reason to stop.
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "PascalCase", default)]
+struct Container { names: String, status: String, size: String }
+
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "PascalCase", default)]
+struct Volume { name: String, links: String, size: String }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "PascalCase")]
@@ -83,15 +137,37 @@ struct Image {
     tag: String,
     containers: String,
     unique_size: String,
+    #[serde(default)]
+    created_since: String,
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "PascalCase")]
-struct Build { size: String, in_use: String, shared: String }
+struct Build {
+    size: String,
+    in_use: String,
+    shared: String,
+    #[serde(default)]
+    description: String,
+    #[serde(default)]
+    cache_type: String,
+    #[serde(default)]
+    last_used_since: String,
+}
 
-fn usage(run: Run) -> Option<Usage> {
-    let format = r#"{"images":{{json .Images}},"builds":{{json .BuildCache}}}"#;
-    let mut usage = read(&run(&["system", "df", "--verbose", "--format", format], READING)?)?;
+impl Build {
+    fn can_go(&self) -> bool { self.in_use == "false" && self.shared == "false" }
+}
+
+fn list(run: Run) -> Option<String> {
+    let format = r#"{"images":{{json .Images}},"builds":{{json .BuildCache}},"containers":{{json .Containers}},"volumes":{{json .Volumes}}}"#;
+    run(&["system", "df", "--verbose", "--format", format], READING)
+}
+
+fn usage(run: Run) -> Option<Usage> { usage_in(&list(run)?, run) }
+
+fn usage_in(text: &str, run: Run) -> Option<Usage> {
+    let mut usage = read(text)?;
     if usage.images.is_empty() { return Some(usage) }
     // An image fetched by its digest has no name in that list either, but someone asked for it.
     let mut question = vec!["image", "inspect", "--format", "{{.Id}} {{json .RepoTags}} {{json .RepoDigests}}"];
@@ -108,7 +184,7 @@ fn read(text: &str) -> Option<Usage> {
         // Unknown is "N/A", and then it may be in use.
         .filter(|image| image.repository == "<none>" && image.tag == "<none>" && image.containers == "0" && is_id(&image.id))
         .filter_map(|image| { let size = bytes(&image.unique_size)?; Some((image.id, size)) }).collect();
-    let build_cache = answer.builds.unwrap_or_default().iter().filter(|build| build.in_use == "false" && build.shared == "false")
+    let build_cache = answer.builds.unwrap_or_default().iter().filter(|build| build.can_go())
         .filter_map(|build| bytes(&build.size)).sum();
     Some(Usage { build_cache, images })
 }
@@ -181,7 +257,9 @@ mod tests {
                         format!(r#"{{"ID":"{}","Repository":"{name}","Tag":"{tag}","Containers":"{containers}","Size":"900MB","UniqueSize":"800MB"}}"#, id(*key))
                     }).collect();
                     let builds: Vec<String> = self.builds.borrow().iter().map(|(size, used, shared)| format!(r#"{{"ID":"x","Size":"{size}","InUse":"{used}","Shared":"{shared}"}}"#)).collect();
-                    Some(format!("{{\"images\":[{}],\"builds\":[{}]}}\n", images.join(","), builds.join(",")))
+                    let containers = r#"[{"Names":"web","Status":"Up 3 hours","Size":"1.2kB (virtual 98MB)"},{"Names":"old","Status":"Exited (0) 3 days ago","Size":"5MB (virtual 98MB)"}]"#;
+                    let volumes = r#"[{"Name":"database","Links":"1","Size":"3GB"},{"Name":"unknown","Links":"N/A","Size":"N/A"},{}]"#;
+                    Some(format!("{{\"images\":[{}],\"builds\":[{}],\"containers\":{containers},\"volumes\":{volumes}}}\n", images.join(","), builds.join(",")))
                 }
                 // c was fetched by its digest.
                 ("image", "inspect") => Some(words[4..].iter().map(|word| if *word == id('c') { format!("{word} [] [\"postgres@{}\"]\n", id('9')) } else { format!("{word} [] []\n") }).collect()),
@@ -208,7 +286,10 @@ mod tests {
         assert!(docker.builds.borrow().len() == 2 && docker.left() == "abcd");
         assert_eq!(docker.clean(Part::Images), Outcome::Done { freed: 800_000_000, note: Some(Note::InsideDocker) });
         assert_eq!(docker.left(), "bcd");
-        assert!(!docker.asked.borrow().iter().flatten().any(|word| word.contains("volume") || word.contains("container") || word == "-f"));
+        // Two that read and two that delete. Never one for volumes or containers, and no image by force.
+        let asked = docker.asked.borrow();
+        assert!(asked.iter().all(|words| matches!((words[0].as_str(), words[1].as_str()), ("system", "df") | ("image", "inspect" | "rm") | ("builder", "prune"))));
+        assert!(!asked.iter().any(|words| words[0] == "image" && words.iter().any(|word| word == "-f" || word == "--force")));
     }
 
     #[test]
@@ -217,6 +298,17 @@ mod tests {
         assert_eq!(docker.clean(Part::Images), Outcome::Failed { reason: Reason::DockerRefused });
         let docker = Fake { is_running: false, ..Fake::new() };
         assert_eq!(docker.clean(Part::BuildCache), Outcome::Skipped { reason: Reason::DockerClosed });
+    }
+
+    #[test]
+    fn looks_inside_docker() {
+        let docker = Fake::new();
+        let found = contents_with(&|words, _| docker.run(words)).unwrap();
+        assert_eq!(found.builds.iter().map(|build| build.can_go).collect::<Vec<_>>(), [false, false, true, true]);
+        // a has no name and no user; b is used, c was fetched by its digest and d has a name.
+        assert!(found.images.len() == 4 && found.images.iter().filter(|image| image.can_go).count() == 1 && found.images[3].name == "shop:latest");
+        assert_eq!(found.containers.iter().map(|one| (one.name.as_str(), one.is_in_use, one.bytes)).collect::<Vec<_>>(), [("old", false, Some(5_000_000)), ("web", true, Some(1200))]);
+        assert!(found.volumes.len() == 3 && found.volumes[0].bytes == Some(3_000_000_000) && found.volumes.iter().all(|volume| volume.is_in_use && !volume.can_go));
     }
 
     #[test]

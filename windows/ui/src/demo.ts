@@ -506,7 +506,15 @@ export const answers: Record<string, unknown> = {
   // `?folders=none` stands for cancelling.
   choose_folders: () => (new URLSearchParams(location.search).get('folders') === 'none' ? [] : [clients]),
   tools: [{ id: 'fork', name: 'Fork' }, { id: 'vscode', name: 'VS Code' }], open_with: null,
-  scan_clean: slowly(clean), run_plan: run, read_folder: readFolder, show_entry: null, read_thumbnail: thumbnail,
+  scan_clean: slowly(clean), show_cache: null,
+  read_cache: [{ name: 'modules-2', bytes: 1.9 * GB }, { name: 'jars-9', bytes: 0.8 * GB }, { name: '8.14', bytes: 0.4 * GB }],
+  read_docker: {
+    builds: [{ name: '[build 4/6] RUN pnpm install', detail: '2 days ago', bytes: 4.1 * GB, isInUse: false, canGo: true }, { name: '[build 2/6] COPY . .', detail: '2 days ago', bytes: 2.3 * GB, isInUse: false, canGo: true }],
+    images: [{ name: '', detail: '3 weeks ago', bytes: 2.2 * GB, isInUse: false, canGo: true }, { name: 'postgres:17', detail: '5 weeks ago', bytes: 0.4 * GB, isInUse: true, canGo: false }, { name: 'node:24', detail: '6 weeks ago', bytes: 0.3 * GB, isInUse: false, canGo: false }],
+    containers: [{ name: 'shop-db', detail: 'Up 3 hours', bytes: 0.1 * GB, isInUse: true, canGo: false }],
+    volumes: [{ name: 'shop_database', detail: '', bytes: 1.2 * GB, isInUse: true, canGo: false }, { name: 'old_uploads', detail: '', bytes: 0.6 * GB, isInUse: false, canGo: false }],
+  },
+  run_plan: run, read_folder: readFolder, show_entry: null, read_thumbnail: thumbnail,
   work_details: workDetails, load_pull_requests: pullsWith(true), forget_pull_requests: pullsWith(false), open_pull_request: null, open_work: null,
   read_drives: drives, read_disk_map: ({ drive }: { drive: string | null }) => slowly(drive ? dataMap : map)(), read_disk_contents: diskContents,
   git_lines: gitLines, git_history: gitHistory, git_open_commit: null, git_commit: gitCommit, git_commit_diff: gitCommitDiff,

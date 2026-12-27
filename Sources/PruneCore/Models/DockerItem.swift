@@ -22,3 +22,22 @@ public struct DockerItem: Equatable, Sendable {
     /// What Docker says would come free.
     public var bytes: Int64
 }
+
+/// What Docker holds, only to look at. Named images, containers and volumes can never be ticked.
+public struct DockerContents: Equatable, Sendable {
+    public var builds: [Entry]
+    public var images: [Entry]
+    public var containers: [Entry]
+    public var volumes: [Entry]
+
+    public struct Entry: Equatable, Sendable {
+        public var name: String
+        /// Docker's own words, such as "Exited (0) 3 days ago". Empty when there is nothing to add.
+        public var detail: String
+        /// Nil when Docker does not know.
+        public var bytes: Int64?
+        public var isInUse: Bool
+        /// Belongs to what Clean offers.
+        public var canGo: Bool
+    }
+}

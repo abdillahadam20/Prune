@@ -208,6 +208,17 @@ fn refuses_a_cache_folder_that_leads_somewhere_else() {
 }
 
 #[test]
+fn lists_what_a_cache_would_lose() {
+    let sandbox = Sandbox::new();
+    sandbox.write("Local/npm-cache/_cacache/index/a", &"x".repeat(20_000));
+    sandbox.write("Local/npm-cache/_cacache/content/b", &"x".repeat(200_000));
+    sandbox.write("Local/npm-cache/settings", "x");
+    let found = find("npm").unwrap().entries(&places(&sandbox), &[]);
+    assert_eq!(found.iter().map(|entry| entry.name.as_str()).collect::<Vec<_>>(), ["content", "index"]);
+    assert!(found[0].bytes >= 200_000);
+}
+
+#[test]
 fn only_known_caches_can_be_named() {
     assert!(find("../..").is_none() && find("").is_none());
 }

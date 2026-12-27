@@ -16,6 +16,8 @@ Bersihkan mencakup pekerjaan selesai dan empat jenis cache:
 
 Cache akan terisi lagi saat alatnya membutuhkannya, jadi build atau install berikutnya sedikit lebih lama, sekali saja. Cache app yang sedang terbuka dan cache macOS dilewati. Supaya cache sebuah app ikut, tutup dulu app-nya.
 
+Untuk melihat isi sebuah baris, klik panah di ujungnya. Nama-nama di **Rincian** pada rencana juga jalan pintas: klik satu, dan Prune membuka tempatnya.
+
 ## Docker
 
 Kalau Docker sedang jalan, Bersihkan juga menampilkan yang tidak lagi dibutuhkan:
