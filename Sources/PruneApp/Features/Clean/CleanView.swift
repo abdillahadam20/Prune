@@ -13,7 +13,7 @@ struct CleanView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                ScreenHeader(title: title, subtitle: tr("Only things that are safe to delete show up here. Untick anything you want to keep.", "Hanya yang aman dihapus yang muncul di sini. Hapus centang kalau ada yang masih mau kamu simpan."))
+                ScreenHeader(title: title, subtitle: subtitle)
                 VStack(alignment: .leading, spacing: 24) {
                     if state.storage == nil {
                         measuring
@@ -40,6 +40,12 @@ struct CleanView: View {
     private var title: String {
         guard let bytes = state.cleanable else { return tr("Clean", "Bersihkan") }
         return bytes == 0 ? tr("All clean", "Sudah bersih") : tr("\(ByteFormat.gigabytes(bytes)) can be freed", "\(ByteFormat.gigabytes(bytes)) bisa dibebaskan")
+    }
+
+    private var subtitle: String {
+        state.cleanItems.isEmpty ? tr("Only things that are safe to delete show up here.", "Hanya yang aman dihapus yang muncul di sini.")
+            : tr("Everything here is safe to delete. Untick what you want to keep, then click Clean at the bottom right.",
+                 "Semua di sini aman dihapus. Hapus centang yang mau kamu simpan, lalu klik Bersihkan di kanan bawah.")
     }
 
     private var measuring: some View {

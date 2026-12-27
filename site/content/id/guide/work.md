@@ -46,7 +46,7 @@ Klik sebuah pekerjaan untuk melihat branch, folder, ukuran, program yang berjala
 
 ## Menghapus pekerjaan yang belum selesai
 
-Pekerjaan atau folder bisa kamu centang sendiri, walaupun belum selesai. Prune tidak pernah mencentangnya untukmu. Setelah klik **Bersihkan sekarang…**, kamu pilih: ke Trash atau hapus permanen. Branch pekerjaannya tetap disimpan. Pekerjaan yang sedang dipakai program atau dikunci git tidak bisa dicentang.
+Pekerjaan atau folder bisa kamu centang sendiri, walaupun belum selesai. Prune tidak pernah mencentangnya untukmu. Setelah klik tombol hijau di kanan bawah, kamu pilih: ke Trash atau hapus permanen. Branch pekerjaannya tetap disimpan. Pekerjaan yang sedang dipakai program atau dikunci git tidak bisa dicentang.
 
 ## Kalau pekerjaan selesai tidak bisa dihapus
 

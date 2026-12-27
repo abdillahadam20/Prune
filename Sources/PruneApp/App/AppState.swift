@@ -150,6 +150,7 @@ final class AppState {
     }
 
     func go(to section: Section) {
+        dismissResults()
         openedWork = nil
         openedDiskFolder = nil
         browser.close()
@@ -545,6 +546,7 @@ final class AppState {
     }
 
     func toggle(_ item: PlanItem) {
+        dismissResults()
         if case .file(let entry) = item.target {
             browser.toggle(entry)
         } else if !item.startsTicked {
@@ -552,6 +554,12 @@ final class AppState {
         } else if unticked.remove(item.id) == nil { unticked.insert(item.id) }
     }
 
+    func tick(_ entries: [FolderEntry], _ isTicked: Bool) {
+        dismissResults()
+        browser.set(entries, isTicked)
+    }
+
+    /// An old result would hide the button for what is ticked now.
     func dismissResults() { planResults = nil; planChange = nil }
 
     /// The full scan decides what may go, so nothing runs before it is done.

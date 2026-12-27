@@ -2,12 +2,12 @@
 import { Check, ChevronLeft, FolderOpen, LayoutGrid, Layers, List, LoaderCircle, RotateCw, Search, Undo2, X } from 'lucide-vue-next'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { showEntry, type FolderEntry, type FolderGroup, type FolderKind } from '../../api'
-import { browser, contentsOf, goBack, isTicked, keyOf, openFolder, readContents, setKind, setLook, setOrder, setTicked, type Order } from '../../browser'
+import { browser, contentsOf, goBack, isTicked, keyOf, openFolder, readContents, setKind, setLook, setOrder, type Order } from '../../browser'
 import { color } from '../../colors'
 import { about, byKind, bytesOf, fileGroups, kinds, lastChanged, whyNot } from '../../files'
 import { progress, setFinished } from '../../folders'
 import { counted, gigabytes, month, tr } from '../../language'
-import { allFolders, state } from '../../state'
+import { allFolders, state, tick } from '../../state'
 import { folderName } from '../../wording'
 import ScreenHeader from '../ScreenHeader.vue'
 import SegmentSwitch from '../SegmentSwitch.vue'
@@ -124,7 +124,7 @@ const plain = 'flex h-8 items-center gap-1.5 rounded-lg border border-line px-3 
       <template v-else>
         <div v-if="openGroup || offersAll" class="mb-[18px] flex items-center justify-between gap-3">
           <div v-if="openGroup"><h2 class="text-[17px] font-semibold">{{ fileGroups[openGroup].title() }}</h2><p class="mt-0.5 text-[13px] text-dim">{{ fileGroups[openGroup].reason() }}</p></div>
-          <button v-if="offersAll" type="button" :disabled="state.isRunningPlan" class="flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium disabled:opacity-45" :class="isAll ? 'border border-line hover:bg-rail' : 'bg-accent/12 text-accent'" @click="setTicked(free, !isAll)"><component :is="isAll ? X : Check" :size="14" />{{ isAll ? tr('Untick all', 'Lepas semua centang') : tr('Tick all ', 'Centang semua ') + free.length }}</button>
+          <button v-if="offersAll" type="button" :disabled="state.isRunningPlan" class="flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium disabled:opacity-45" :class="isAll ? 'border border-line hover:bg-rail' : 'bg-accent/12 text-accent'" @click="tick(free, !isAll)"><component :is="isAll ? X : Check" :size="14" />{{ isAll ? tr('Untick all', 'Lepas semua centang') : tr('Tick all ', 'Centang semua ') + free.length }}</button>
         </div>
         <p v-if="!listed.length" class="text-dim">{{ tr('Nothing here matches.', 'Tidak ada yang cocok.') }}</p>
         <section v-for="section in sections" :key="section.title" class="mb-6">

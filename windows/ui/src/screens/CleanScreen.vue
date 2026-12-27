@@ -19,6 +19,9 @@ const title = computed(() => {
   const size = gigabytes(total(cleanItems.value))
   return cleanItems.value.length ? tr(`${size} can be freed`, `${size} bisa dibebaskan`) : tr('All clean', 'Sudah bersih')
 })
+const hint = computed(() => cleanItems.value.length
+  ? tr('Everything here is safe to delete. Untick what you want to keep, then click Clean at the bottom right.', 'Semua di sini aman dihapus. Hapus centang yang mau kamu simpan, lalu klik Bersihkan di kanan bawah.')
+  : tr('Only things that are safe to delete show up here.', 'Hanya yang aman dihapus yang muncul di sini.'))
 const tasks = computed(() => cleanItems.value.filter((item) => item.work))
 const caches = computed(() => cleanItems.value.filter((item) => !item.work))
 const developer = computed(() => caches.value.filter((item) => item.isTool))
@@ -66,7 +69,7 @@ const panel = computed(() => {
 </script>
 
 <template>
-  <ScreenHeader :title="title" :subtitle="tr('Only things that are safe to delete show up here. Untick anything you want to keep.', 'Hanya yang aman dihapus yang muncul di sini. Hapus centang kalau ada yang masih mau kamu simpan.')" />
+  <ScreenHeader :title="title" :subtitle="hint" />
   <p v-if="state.scanFailed" class="text-amber">{{ tr('The scan did not finish. Try again.', 'Pemindaian tidak selesai. Coba lagi.') }}</p>
   <p v-else-if="!state.cleanable" class="flex items-center gap-2.5 text-dim"><LoaderCircle :size="15" class="animate-spin" />{{ tr('Measuring sizes…', 'Menghitung ukuran…') }}</p>
   <template v-else>

@@ -3,7 +3,7 @@ import { LoaderCircle } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 import { isGivingFeedback } from '../feedback'
 import { appMemory, counted, gigabytes, tr } from '../language'
-import { isDisk, planItems, runConfirmed, state, total, type PlanItem } from '../state'
+import { dismissResults, isDisk, planItems, runConfirmed, state, total, type PlanItem } from '../state'
 import { remark } from '../wording'
 import PlanDetails from './PlanDetails.vue'
 import PlanQuestion from './PlanQuestion.vue'
@@ -39,16 +39,16 @@ const isEnabled = computed(() => !isBusy.value && (state.results !== null || pla
 const label = computed(() => {
   if (state.isRunningPlan) return tr('Running…', 'Menjalankan…')
   if (state.isScanning) return tr('Checking your PC…', 'Memeriksa PC kamu…')
-  if (state.results) return tr('Done', 'Selesai')
+  if (state.results) return tr('Close result', 'Tutup hasil')
   if ([disk, apps, uninstalls].filter((group) => group.value.length).length > 1) return tr('Clean up now…', 'Bersihkan sekarang…')
-  if (disk.value.length) return tr('Delete ', 'Hapus ') + gigabytes(total(disk.value)) + '…'
+  if (disk.value.length) return (disk.value.some((item) => item.isOpenTask) ? tr('Delete ', 'Hapus ') : tr('Clean ', 'Bersihkan ')) + gigabytes(total(disk.value)) + '…'
   if (uninstalls.value.length) return 'Uninstall ' + counted(uninstalls.value.length, 'app', 'app') + '…'
   return apps.value.length ? tr('Close ', 'Tutup ') + counted(apps.value.length, 'app', 'app') + '…' : tr('Nothing to run', 'Belum ada yang dijalankan')
 })
 
 function press() {
   showsDetails.value = false
-  if (state.results) state.results = null
+  if (state.results) dismissResults()
   else asked.value = [...planItems.value]
 }
 

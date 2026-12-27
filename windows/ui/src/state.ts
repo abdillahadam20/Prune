@@ -141,11 +141,16 @@ export const runOf = (app: OpenApp) => `${app.pid} ${app.startedAt}`
 const IDLE_AFTER = 30 * 60
 export const isIdle = (app: OpenApp) => !app.program && app.idleSeconds >= IDLE_AFTER
 
+/** An old result would hide the button for what is ticked now. One that is still being made stays. */
+export function dismissResults() { if (!state.isRunningPlan) state.results = null }
+
 export function toggleApp(app: OpenApp) {
+  dismissResults()
   if (!state.ticked.delete(runOf(app))) state.ticked.add(runOf(app))
 }
 
 export function toggleUninstall(app: InstalledApp) {
+  dismissResults()
   if (!state.uninstall.delete(app.id)) state.uninstall.add(app.id)
 }
 
@@ -168,7 +173,13 @@ export async function loadDevice() {
   state.diskStates = await readDiskStates().catch(() => [])
 }
 
+export function tick(entries: FolderEntry[], isOn: boolean) {
+  dismissResults()
+  setTicked(entries, isOn)
+}
+
 export function toggle(item: PlanItem) {
+  dismissResults()
   if (item.file) { setTicked([item.file], !isTicked(item.file)); return }
   const changed = startsTicked(item) ? state.kept : state.picked
   if (!changed.delete(item.id)) changed.add(item.id)
@@ -263,6 +274,7 @@ export async function scanSystem() {
 
 /** Opens a screen and reads what it needs. */
 export function go(section: Section) {
+  dismissResults()
   if (section === 'optimize' || section === 'overview') void refreshApps()
   if (section === 'optimize') void refreshStartup()
   if (section === 'uninstall' && !state.installed) void refreshInstalled()

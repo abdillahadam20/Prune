@@ -232,7 +232,7 @@ private struct PickAllRow: View {
                 Spacer(minLength: 0)
             }
             if offersAll {
-                Button { state.browser.set(open, !isAll) } label: {
+                Button { state.tick(open, !isAll) } label: {
                     Label(isAll ? tr("Untick all", "Lepas semua centang") : tr("Tick all ", "Centang semua ") + "\(open.count)", systemImage: isAll ? "xmark" : "checkmark")
                 }
                 .buttonStyle(QuietButtonStyle(isTinted: !isAll))
@@ -309,7 +309,7 @@ private struct GroupCard: View {
             small(tr("Look inside", "Lihat isinya"), "chevron.right", isOn: false) { state.browser.group = group }
         } else {
             small(isAll ? tr("Ticked", "Dicentang") : ticked > 0 ? tr("\(ticked) ticked", "\(ticked) dicentang") : tr("Tick all", "Centang semua"),
-                  ticked > 0 ? "checkmark" : "plus", isOn: ticked > 0) { state.browser.set(entries, !isAll) }
+                  ticked > 0 ? "checkmark" : "plus", isOn: ticked > 0) { state.tick(entries, !isAll) }
                 .disabled(state.isRunningPlan)
         }
     }
@@ -414,7 +414,7 @@ private struct EntryTick: View {
 
     var body: some View {
         let isTicked = state.browser.isTicked(entry)
-        Button { state.browser.toggle(entry) } label: {
+        Button { state.tick([entry], !state.browser.isTicked(entry)) } label: {
             Group {
                 if entry.blocker == nil { CheckBox(isOn: isTicked) } else { Image(systemName: "lock.fill").font(.system(size: 11)).foregroundStyle(Theme.dim).frame(width: 16, height: 16) }
             }

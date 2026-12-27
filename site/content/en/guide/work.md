@@ -46,7 +46,7 @@ Click a task to see its branch, folder, size, running programs, uncommitted file
 
 ## Delete work that is not finished
 
-You can tick a task or a folder yourself, also when nothing says it is finished. Prune never does that for you. After you click **Clean up now…** you choose between the Trash and deleting for good. The branch of a task stays. A task that a program is using, or that git has locked, cannot be ticked.
+You can tick a task or a folder yourself, also when nothing says it is finished. Prune never does that for you. After you click the green button at the bottom right, you choose between the Trash and deleting for good. The branch of a task stays. A task that a program is using, or that git has locked, cannot be ticked.
 
 ## When a finished task will not go
 
