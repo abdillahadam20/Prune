@@ -37,7 +37,18 @@
     "all": "All posts",
     "get": "Get Prune for Mac",
     "more": "Read next",
-    "metaTitle": "Mac cleanup tips and git worktree guides | Prune blog"
+    "metaTitle": "Mac cleanup tips and git worktree guides | Prune blog",
+    "by": "By {name}",
+    "updated": "updated {date}",
+    "topics": "Topics",
+    "allTopics": "All",
+    "tags": {
+      "disk": "Disk space",
+      "memory": "Memory",
+      "apps": "Apps",
+      "developer": "For developers",
+      "prune": "About Prune"
+    }
   },
   "hero": {
     "line1": "Your Mac grew wild.",

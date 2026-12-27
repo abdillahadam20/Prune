@@ -19,7 +19,10 @@ const blog = {
     title: z.string(),
     description: z.string(),
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date such as 2026-01-31, in quotes.'),
+    // Only when the text changed, not for a typo.
+    updated: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date such as 2026-01-31, in quotes.').optional(),
     image: z.string().optional(),
+    tags: z.array(z.enum(['disk', 'memory', 'apps', 'developer', 'prune'])),
     lead: z.boolean().optional(),
   }),
 }

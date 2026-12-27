@@ -3,6 +3,7 @@ title: How to clean up old git worktrees without losing work
 description: Which worktrees are safe to remove, why git deletes your .env file without a warning, and what to do after a squash merge.
 date: "2026-12-24"
 image: /og/clean-up-git-worktrees.png
+tags: [developer, disk]
 ---
 
 ::short-answer

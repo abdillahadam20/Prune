@@ -3,6 +3,7 @@ title: Swap used is high on your Mac. Is that a problem?
 description: What swap is, which colour in Activity Monitor tells you to act, and how to bring it down.
 date: "2026-12-24"
 image: /og/mac-swap-used.png
+tags: [memory]
 ---
 
 ::short-answer

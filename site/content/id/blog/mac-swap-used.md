@@ -3,6 +3,7 @@ title: Swap di Mac besar, apakah masalah?
 description: Apa itu swap, warna mana di Monitor Aktivitas yang perlu kamu perhatikan, dan cara menurunkannya.
 date: "2026-12-24"
 image: /og/mac-swap-used.png
+tags: [memory]
 ---
 
 ::short-answer

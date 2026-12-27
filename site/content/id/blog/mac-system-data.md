@@ -3,6 +3,7 @@ title: Kenapa Data Sistem di Mac besar banget, dan apa yang boleh dihapus?
 description: Apa saja yang dihitung macOS sebagai Data Sistem, cara mencari folder penyebabnya, dan mana yang aman dihapus.
 date: "2026-12-24"
 image: /og/mac-system-data.png
+tags: [disk]
 lead: true
 ---
 

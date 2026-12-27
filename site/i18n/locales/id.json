@@ -37,7 +37,18 @@
     "all": "Semua tulisan",
     "get": "Unduh Prune untuk Mac",
     "more": "Baca juga",
-    "metaTitle": "Tips membersihkan Mac dan git worktree | Blog Prune"
+    "metaTitle": "Tips membersihkan Mac dan git worktree | Blog Prune",
+    "by": "Oleh {name}",
+    "updated": "diperbarui {date}",
+    "topics": "Topik",
+    "allTopics": "Semua",
+    "tags": {
+      "disk": "Ruang disk",
+      "memory": "Memori",
+      "apps": "App",
+      "developer": "Untuk developer",
+      "prune": "Tentang Prune"
+    }
   },
   "hero": {
     "line1": "Mac kamu mulai penuh?",

@@ -3,6 +3,7 @@ title: Why is System Data so big on your Mac, and what can you delete?
 description: What macOS counts as System Data, how to find the folders behind it, and which ones are safe to clear.
 date: "2026-12-24"
 image: /og/mac-system-data.png
+tags: [disk]
 lead: true
 ---
 
