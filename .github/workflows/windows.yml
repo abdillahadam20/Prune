@@ -25,17 +25,25 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with: { persist-credentials: false }
+      # Libraries that did not change are not built again. Not in a release, which starts clean.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with: { workspaces: windows, key: core }
       - run: cargo test --locked --no-fail-fast -p prune-core
       - run: cargo clippy --locked -p prune-core --all-targets -- -D warnings
 
   app:
     runs-on: windows-latest
     timeout-minutes: 40
+    # A release is made smaller and faster, which takes minutes. This one is only to try.
+    env: { CARGO_PROFILE_RELEASE_LTO: "off", CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16" }
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with: { persist-credentials: false }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with: { node-version: 24 }
+      # Libraries that did not change are not built again. Not in a release, which starts clean.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with: { workspaces: windows, key: app }
       - run: npm install --global pnpm@12.9.1 && pnpm --dir ui install --frozen-lockfile
       - run: ../ui/node_modules/.bin/tauri build --ci
         working-directory: windows/app
