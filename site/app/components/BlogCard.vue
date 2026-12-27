@@ -1,6 +1,6 @@
 <script setup lang="ts">
-defineProps<{ post: { path: string, title: string, description: string, date: string }, isLead?: boolean }>()
-const { locale } = useI18n()
+defineProps<{ post: { path: string, title: string, description: string, date: string, tags: string[] }, isLead?: boolean }>()
+const { locale, t } = useI18n()
 const localePath = useLocalePath()
 </script>
 
@@ -12,7 +12,7 @@ const localePath = useLocalePath()
     <div :class="!isLead && 'mt-5'">
       <h2 class="group-hover:text-primary" :class="isLead ? 'text-[clamp(28px,3.4vw,42px)]' : 'text-[23px] leading-[1.15]'">{{ post.title }}</h2>
       <p class="text-muted-foreground" :class="isLead ? 'mt-4 text-[18px]' : 'mt-2.5 text-[16px]'">{{ post.description }}</p>
-      <time class="mt-3 block text-[14.5px] text-muted-foreground" :datetime="post.date">{{ formatDate(post.date, locale) }}</time>
+      <p class="mt-3 text-[14.5px] text-muted-foreground"><time :datetime="post.date">{{ formatDate(post.date, locale) }}</time> · {{ post.tags.map(tag => t(`blog.tags.${tag}`)).join(', ') }}</p>
     </div>
   </NuxtLink>
 </template>

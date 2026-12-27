@@ -76,6 +76,25 @@ defineProps<{ name: string }>()
       </g>
     </g>
 
+    <!-- The window of Prune: two rows ticked, one kept, and the branch that was cut off. -->
+    <g v-else-if="name === 'what-is-prune'">
+      <path class="fill-sky" d="M0 0h640v400H0z" />
+      <path d="M96 400V236M96 330c0-56-52-40-52-92" fill="none" stroke="#fff" stroke-width="16" stroke-linecap="round" />
+      <circle cx="96" cy="218" r="20" class="fill-command" />
+      <rect x="164" y="56" width="372" height="288" rx="26" class="fill-night" />
+      <circle cx="194" cy="84" r="7" fill="#ff8a5c" /><circle cx="216" cy="84" r="7" fill="#ffc94d" /><circle cx="238" cy="84" r="7" fill="#58c98a" />
+      <g v-for="(row, n) in [{ w: 172, on: true }, { w: 124, on: true }, { w: 148, on: false }]" :key="n" :transform="`translate(190 ${112 + n * 54})`">
+        <rect width="320" height="44" rx="12" class="fill-night-soft" />
+        <rect x="12" y="10" width="24" height="24" rx="7" :fill="row.on ? '#58c98a' : 'none'" :stroke="row.on ? '#58c98a' : '#8b8d94'" stroke-width="3" />
+        <path v-if="row.on" d="M18 22l5 5 9-10" fill="none" stroke="#17181c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+        <rect x="52" y="17" :width="row.w" height="10" rx="5" fill="#fff" :opacity="row.on ? 1 : .45" />
+      </g>
+      <rect x="370" y="284" width="140" height="40" rx="20" fill="#58c98a" /><rect x="402" y="299" width="76" height="10" rx="5" fill="#17181c" />
+      <g transform="rotate(14 556 132)">
+        <rect x="502" y="92" width="112" height="80" rx="18" class="fill-command" /><path d="M536 133l15 15 28-32" fill="none" class="stroke-deep" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" />
+      </g>
+    </g>
+
     <g v-else>
       <path class="fill-deep" d="M0 0h640v400H0z" />
       <path d="M320 400V110M320 290c0-70 90-50 90-120M236 190c0 74 84 54 84 140" fill="none" stroke="#fff" stroke-width="20" stroke-linecap="round" />

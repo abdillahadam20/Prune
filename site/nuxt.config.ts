@@ -65,7 +65,7 @@ export default defineNuxtConfig({
       failOnError: true,
       // /guide is guide.html, so the host answers without a redirect to /guide/.
       autoSubfolderIndex: false,
-      routes: ['/robots.txt'],
+      routes: ['/robots.txt', '/llms.txt'],
     },
   },
 })

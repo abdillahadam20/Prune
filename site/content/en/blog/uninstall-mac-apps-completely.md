@@ -3,6 +3,7 @@ title: How to uninstall a Mac app completely, leftovers included
 description: Dragging an app to the Trash leaves its settings and data behind. Where those files are, and how to remove them safely.
 date: "2026-12-24"
 image: /og/uninstall-mac-apps-completely.png
+tags: [apps, disk]
 ---
 
 ::short-answer

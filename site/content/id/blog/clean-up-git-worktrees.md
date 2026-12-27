@@ -3,6 +3,7 @@ title: Cara membersihkan git worktree lama tanpa kehilangan kerjaan
 description: Worktree mana yang aman dihapus, kenapa git menghapus file .env tanpa peringatan, dan apa yang dilakukan setelah squash merge.
 date: "2026-12-24"
 image: /og/clean-up-git-worktrees.png
+tags: [developer, disk]
 ---
 
 ::short-answer

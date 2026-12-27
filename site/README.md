@@ -121,12 +121,14 @@ Indonesian one:
 title: A talk about caches
 description: One sentence for search engines.
 date: "2026-01-31"
+tags: [disk]
 ---
 
 The text, in Markdown.
 ```
 
-`image` is optional and overrides the sharing picture. `lead: true` shows the post large
+`tags` are topics from the list in `content.config.ts`; their names are in `i18n/locales`. Add
+`updated` when the text of a post really changed. `image` is optional and overrides the sharing picture. `lead: true` shows the post large
 at the top of the list. Its drawing is in `app/components/BlogCover.vue`, under the post's
 file name. `::short-answer`, `::file-rows`, `::memory-colours` and `::try-prune` put the
 boxes of the other posts in the text. Posts are listed newest

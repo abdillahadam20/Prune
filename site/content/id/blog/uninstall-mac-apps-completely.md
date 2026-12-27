@@ -3,6 +3,7 @@ title: Cara uninstall aplikasi di Mac sampai bersih, termasuk sisa filenya
 description: Menyeret app ke Trash tidak menghapus pengaturan dan datanya. Ini letak sisa filenya dan cara menghapusnya dengan aman.
 date: "2026-12-24"
 image: /og/uninstall-mac-apps-completely.png
+tags: [apps, disk]
 ---
 
 ::short-answer
