@@ -87,7 +87,7 @@ export interface FolderContents { path: string; isReadable: boolean; entries: Fo
 
 export interface Cleanable {
   worktrees: { path: string; bytes: number }[]
-  caches: { id: string; name: string; isTool: boolean; path: string; bytes: number }[]
+  caches: { id: string; name: string; isTool: boolean; startsTicked: boolean; path: string; bytes: number }[]
 }
 
 export type DiskKind = 'tool' | 'data'
@@ -96,9 +96,9 @@ export interface DiskFolder { path: string; kind: DiskKind; parts: DiskPart[]; i
 export interface DiskContents { parts: DiskPart[]; isReadable: boolean }
 
 export type Reason = 'alreadyGone' | 'programsUnknown' | 'changedSinceScan' | 'inUseOrEmpty' | 'filesOpen' | 'gitRefused' | 'notPermitted'
-  | 'alreadyClosed' | 'offLimits' | 'programRunning' | 'notResponding' | 'stillOpen' | 'stillRunning' | 'notRemoved' | 'notStarted' | 'twinGone'
+  | 'alreadyClosed' | 'offLimits' | 'programRunning' | 'notResponding' | 'stillOpen' | 'stillRunning' | 'notRemoved' | 'notStarted' | 'twinGone' | 'dockerClosed' | 'dockerRefused'
 export type Outcome =
-  | { kind: 'done'; freed: number; note: { kind: 'branchKept' } | { kind: 'entriesKept' | 'leftoversMoved' | 'leftoversKept' | 'helpersRunning'; count: number } | null }
+  | { kind: 'done'; freed: number; note: { kind: 'branchKept' } | { kind: 'insideDocker' } | { kind: 'entriesKept' | 'leftoversMoved' | 'leftoversKept' | 'helpersRunning'; count: number } | null }
   | { kind: 'skipped' | 'failed'; reason: Reason }
 export interface Ran { id: string; outcome: Outcome }
 

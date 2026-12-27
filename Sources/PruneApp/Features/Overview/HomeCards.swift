@@ -88,7 +88,7 @@ struct CleanHomeCard: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let storage = state.storage {
-                CleanShareBar(storage: storage, doneBytes: state.doneWorkSize)
+                CleanShareBar(storage: storage, docker: state.docker, doneBytes: state.doneWorkSize)
                     .padding(.top, 10)
             }
         }
@@ -110,6 +110,7 @@ struct CleanHomeCard: View {
 /// What the cleanable bytes are made of: finished tasks, then the biggest caches, four parts at most.
 private struct CleanShareBar: View {
     let storage: StorageScan
+    let docker: [DockerItem]
     let doneBytes: Int64
 
     private struct Part {
@@ -124,10 +125,10 @@ private struct CleanShareBar: View {
         if doneBytes > 0 {
             raw.append((tr("Finished tasks", "Pekerjaan selesai"), doneBytes, "checkmark.circle"))
         }
-        let caches = storage.caches
+        let caches = (storage.caches.map { (name: $0.kind.name, bytes: $0.bytes, symbol: $0.kind == .apps ? "macwindow" : "shippingbox") }
+            + docker.map { (name: $0.part.name, bytes: $0.bytes, symbol: "shippingbox") })
             .filter { $0.bytes > 0 }
             .sorted { $0.bytes > $1.bytes }
-            .map { (name: $0.kind.name, bytes: $0.bytes, symbol: $0.kind == .apps ? "macwindow" : "shippingbox") }
         if raw.count + caches.count <= 4 {
             raw += caches
         } else {

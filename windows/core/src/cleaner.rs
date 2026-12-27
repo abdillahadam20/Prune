@@ -23,7 +23,9 @@ pub enum Outcome {
 /// What was kept on purpose, or could not be removed, although the rest worked.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase", tag = "kind")]
-pub enum Note { BranchKept, EntriesKept { count: usize }, LeftoversMoved { count: usize }, LeftoversKept { count: usize }, HelpersRunning { count: usize } }
+pub enum Note { BranchKept, EntriesKept { count: usize }, LeftoversMoved { count: usize }, LeftoversKept { count: usize }, HelpersRunning { count: usize },
+    /// Windows may get the room back much later.
+    InsideDocker }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -32,6 +34,7 @@ pub enum Reason {
     AlreadyClosed, OffLimits, ProgramRunning, NotResponding, StillOpen, StillRunning, NotRemoved, NotStarted,
     /// The file it was a copy of is gone or different now.
     TwinGone,
+    DockerClosed, DockerRefused,
 }
 
 /// Looks at the worktree again first: the scan the user saw may be minutes old.

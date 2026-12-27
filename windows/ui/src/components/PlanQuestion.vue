@@ -2,7 +2,7 @@
 import { PackageX, Power, Trash2 } from 'lucide-vue-next'
 import { computed, onMounted, ref } from 'vue'
 import { appMemory, counted, gigabytes, tr } from '../language'
-import { isDisk, state, total, type PlanItem } from '../state'
+import { isDisk, isDocker, state, total, type PlanItem } from '../state'
 import { folderName, reason } from '../wording'
 import AskDialog from './AskDialog.vue'
 
@@ -32,8 +32,12 @@ const groups = computed(() => [
     note: tr('The copy and its branch are deleted for good. They do not go to the Recycle Bin.', 'Salinan dan branch-nya dihapus permanen, tidak masuk ke Recycle Bin.'),
   },
   {
-    title: tr('Temporary files', 'File sementara'), items: props.items.filter((item) => !item.work && !item.isOpenTask && isDisk(item)), isUninstall: false,
+    title: tr('Temporary files', 'File sementara'), items: props.items.filter((item) => !item.work && !item.isOpenTask && isDisk(item) && !isDocker(item)), isUninstall: false,
     note: tr('Deleted for good, not to the Recycle Bin. Apps make them again when they need them.', 'Dihapus permanen, tidak masuk ke Recycle Bin. App membuatnya lagi saat butuh.'),
+  },
+  {
+    title: 'Docker', items: props.items.filter(isDocker), isUninstall: false,
+    note: tr('Docker deletes this for good. The next build takes longer once. Volumes, containers and images with a name stay.', 'Docker menghapusnya permanen. Build berikutnya lebih lama, sekali saja. Volume, container, dan image yang punya nama tetap ada.'),
   },
   {
     title: 'Uninstall', items: props.items.filter((item) => item.uninstall), isUninstall: true,

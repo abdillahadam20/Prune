@@ -12,6 +12,7 @@ struct PlanItem: Identifiable, Equatable {
         /// Ticked by hand while looking through a folder.
         case file(FolderEntry)
         case cache(CacheKind)
+        case docker(DockerPart)
         case app(OpenApp)
         case uninstall(InstalledApp)
     }
@@ -26,12 +27,13 @@ struct PlanItem: Identifiable, Equatable {
     var isApp: Bool { if case .app = target { true } else { false } }
     var isWorktree: Bool { if case .worktree = target { true } else { false } }
     var isCache: Bool { if case .cache = target { true } else { false } }
+    var isDocker: Bool { if case .docker = target { true } else { false } }
     var isUninstall: Bool { if case .uninstall = target { true } else { false } }
     /// Gone for good, unlike other apps, which go to the Trash.
     var isDeletedByHomebrew: Bool { if case .uninstall(let app) = target { app.isDeletedByHomebrew } else { false } }
     var quitsFirst: Bool { if case .uninstall(let app) = target { app.isRunning } else { false } }
     var asksPassword: Bool { if case .uninstall(let app) = target { app.asksPassword } else { false } }
-    var isCleanup: Bool { isWorktree || isCache }
+    var isCleanup: Bool { isWorktree || isCache || isDocker }
     var isOwnWork: Bool {
         switch target {
         case .task, .folder, .file: true
@@ -39,10 +41,11 @@ struct PlanItem: Identifiable, Equatable {
         }
     }
     /// Cleaning is safe and starts ticked; everything else is the user's own choice.
+    /// So are old images: Docker cannot tell whether someone still wants one.
     /// A folder that is gone may be in the Trash, and needs git's record when it is put back.
     var startsTicked: Bool {
         if case .worktree(let item) = target { return item.state != .missing }
-        return isCache
+        return isCache || target == .docker(.buildCache)
     }
     var size: String { isApp ? ByteFormat.appMemory(bytes) : ByteFormat.gigabytes(bytes) }
 
@@ -53,6 +56,7 @@ struct PlanItem: Identifiable, Equatable {
         case .folder(let folder): (folder.isLoose ? "loose:" : "folder:") + folder.url.path
         case .file(let entry): "file:" + entry.id
         case .cache(let kind): "cache:" + kind.rawValue
+        case .docker(let part): "docker:" + part.rawValue
         case .app(let app): "app:\(app.pid)"
         case .uninstall(let app): "uninstall:" + app.url.path
         }
@@ -64,6 +68,7 @@ struct PlanItem: Identifiable, Equatable {
         case .folder(let folder): folder.name
         case .file(let entry): entry.name
         case .cache(let kind): kind.name
+        case .docker(let part): part.name
         case .app(let app): app.name
         case .uninstall(let app): app.name
         }
@@ -120,6 +125,7 @@ private extension ActionOutcome.Note {
         case .helpersRunning(let count): tr("closed, but \(counted(count, "part", "bagian")) of it still \(count == 1 ? "runs" : "run") in the background, so that memory is still in use",
                                             "sudah ditutup, tapi \(count) bagiannya masih jalan di belakang, jadi memorinya masih dipakai")
         case .homebrewUnfinished(let command): tr("the app is gone, but Homebrew did not finish. In the Terminal: ", "app-nya sudah terhapus, tapi Homebrew belum selesai. Di Terminal: ") + command
+        case .insideDocker: tr("free inside Docker, your Mac gets it back within minutes", "sudah kosong di Docker, ruangnya kembali ke Mac dalam beberapa menit")
         }
     }
 }
@@ -142,6 +148,8 @@ private extension ActionOutcome.Reason {
         case .cancelled: tr("you cancelled, nothing changed", "kamu batalkan, tidak ada yang diubah")
         case .finderNotAllowed: tr("allow Prune to use Finder in System Settings, Privacy & Security, Automation", "izinkan Prune memakai Finder di Pengaturan Sistem, Privasi & Keamanan, Otomatisasi")
         case .twinGone: tr("the other copy is gone or changed, so this one stays", "kembarannya sudah tidak ada atau berubah, jadi yang ini disimpan")
+        case .dockerClosed: tr("Docker is not running", "Docker sedang tidak jalan")
+        case .dockerRefused: tr("Docker kept it, maybe because it is in use", "Docker tidak menghapusnya, mungkin karena sedang dipakai")
         case .notResponding: tr("the app does not respond", "app tidak merespons")
         }
     }

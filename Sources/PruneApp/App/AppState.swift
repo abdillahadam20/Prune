@@ -475,8 +475,11 @@ final class AppState {
 
     var doneWorkSize: Int64 { doneWork.reduce(0) { $0 + (storage?.worktrees[$1.worktree.path] ?? 0) } }
 
-    /// Everything on the Bersihkan screen: finished worktrees plus caches.
-    var cleanable: Int64? { storage.map { doneWorkSize + $0.cacheTotal } }
+    /// What Docker can miss. Empty when it is not running.
+    private(set) var docker: [DockerItem] = []
+
+    /// Everything on the Bersihkan screen: finished worktrees, caches and Docker.
+    var cleanable: Int64? { storage.map { doneWorkSize + $0.cacheTotal + docker.reduce(0) { $0 + $1.bytes } } }
 
     // MARK: Plan
 
@@ -496,6 +499,7 @@ final class AppState {
         guard let storage else { return [] }
         return doneWork.map { PlanItem(target: .worktree($0), bytes: storage.worktrees[$0.worktree.path] ?? 0) }
             + storage.caches.map { PlanItem(target: .cache($0.kind), bytes: $0.bytes) }
+            + docker.map { PlanItem(target: .docker($0.part), bytes: $0.bytes) }
     }
 
     var appItems: [PlanItem] {
@@ -594,6 +598,7 @@ final class AppState {
                 case .folder(let folder): Remover.remove(folder, way)
                 case .file(let entry): Remover.remove(entry, way)
                 case .cache(let kind): Cleaner.clean(kind, openApps: openApps)
+                case .docker(let part): DockerCleaner.clean(part)
                 case .uninstall(let app): await Uninstaller.quitAndUninstall(app)
                 case .app: .skipped(.offLimits)
                 }
@@ -627,6 +632,7 @@ final class AppState {
             for root in chosen.keys { chosen[root]?.folders.removeAll(where: isGone) }
         case .file(let entry): browser.remove(entry)
         case .cache(let kind): storage?.cleaned(kind, freed: freed, isComplete: note == nil)
+        case .docker(let part): docker.removeAll { $0.part == part }
         case .uninstall(let app): installed?.removeAll { $0.url == app.url }
         case .app: break
         }
@@ -717,7 +723,9 @@ final class AppState {
         await refreshChosen(chosenRoots)
         // Sizes take longer, so the list is already on screen while they are measured.
         scanStep = .sizes
+        async let found = Task.detached(priority: .utility) { DockerScanner.scan() }.value
         storage = await StorageScanner.scan(scan, openApps: OpenApps.names())
+        docker = await found
         scanStep = .apps
         installed = await InstalledAppScanner.scan()
         scannedAt = Date()

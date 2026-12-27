@@ -14,10 +14,11 @@ struct PlanQuestion: View {
 
     private var worktrees: [PlanItem] { items.filter(\.isWorktree) }
     private var caches: [PlanItem] { items.filter(\.isCache) }
+    private var docker: [PlanItem] { items.filter(\.isDocker) }
     private var uninstalls: [PlanItem] { items.filter(\.isUninstall) }
     private var apps: [PlanItem] { items.filter(\.isApp) }
     private var own: [PlanItem] { items.filter(\.isOwnWork) }
-    private var deleted: [PlanItem] { worktrees + caches + (way == .permanent ? own : []) }
+    private var deleted: [PlanItem] { worktrees + caches + docker + (way == .permanent ? own : []) }
     private var trashed: [PlanItem] { way == .trash ? own : [] }
 
     private func asChosen(_ item: PlanItem) -> PlanItem {
@@ -66,6 +67,9 @@ struct PlanQuestion: View {
                     group(tr("Temporary files", "File sementara"), caches,
                           tr("Deleted for good, not to the Trash. Apps make them again when they need them.",
                              "Dihapus permanen, tidak masuk ke Trash. App membuatnya lagi saat butuh."))
+                    group("Docker", docker,
+                          tr("Docker deletes this for good. The next build takes longer once. Volumes, containers and images with a name stay.",
+                             "Docker menghapusnya permanen. Build berikutnya lebih lama, sekali saja. Volume, container, dan image yang punya nama tetap ada."))
                     group("Uninstall", uninstalls.filter { !$0.isDeletedByHomebrew },
                           tr("The apps and the ticked files move to the Trash, so you can still put them back.",
                              "App dan file yang dicentang dipindah ke Trash, jadi masih bisa dikembalikan."))

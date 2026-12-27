@@ -6,6 +6,13 @@ updated: "2026-12-26"
 
 Prune tells you when there is a new version. You can also check with the gear at the top right.
 
+## 0.6.0
+
+Room back from Docker, and a clearer Clean screen.
+
+- **Docker.** Clean shows what Docker no longer needs: its build cache, and old images without a name. Volumes and containers are never touched. Docker has to be running.
+- **Clean button.** After a clean-up, the Clean button comes back by itself when you tick something or go to another screen.
+
 ## 0.5.0
 
 A new glass look, and updates that take less work.

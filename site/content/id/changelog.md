@@ -6,6 +6,13 @@ updated: "2026-12-26"
 
 Prune memberi tahu sendiri kalau ada versi baru. Kamu juga bisa mengeceknya lewat ikon gerigi di kanan atas.
 
+## 0.6.0
+
+Ruang kembali dari Docker, dan layar Bersihkan yang lebih jelas.
+
+- **Docker.** Bersihkan menampilkan yang tidak lagi dibutuhkan Docker: cache build-nya dan image lama tanpa nama. Volume dan container tidak pernah disentuh. Docker-nya harus sedang jalan.
+- **Tombol Bersihkan.** Setelah bersih-bersih, tombol Bersihkan muncul lagi sendiri begitu kamu mencentang sesuatu atau pindah layar.
+
 ## 0.5.0
 
 Tampilan kaca yang baru, dan pembaruan yang lebih praktis.

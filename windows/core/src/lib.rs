@@ -8,6 +8,7 @@ pub mod caches;
 pub mod cleaner;
 pub mod device;
 pub mod disk_map;
+pub mod docker;
 pub mod feedback;
 pub mod folder_contents;
 pub mod folder_picker;

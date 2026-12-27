@@ -8,6 +8,7 @@ Prune reads the whole disk and can delete files. These rules win over every othe
 | Run it only from the Plan or its own dialog, after the user confirmed exactly what was named | Tick unfinished work, files or apps for the user |
 | Look again right before deleting, and skip with a reason when anything changed since the scan | Trust what a scan found a minute ago |
 | Return an `ActionOutcome` that says what was freed, skipped or kept, and why | Report success because no error came |
+| Clean Docker only through its own command, on this computer | Touch Docker's volumes, containers, named images or files |
 | Offer the Trash or Recycle Bin first for the user's own files | Clean a cache that does not rebuild itself |
 | Ask `OffLimits` before reading or removing in places of macOS | Follow links and junctions, when measuring or when deleting |
 | Let git refuse: a normal `worktree remove`, a normal push | `--force`, rewriting history, or deleting a branch that is not merged |

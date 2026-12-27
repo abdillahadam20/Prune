@@ -7,6 +7,12 @@ public struct ReleaseNotes: Equatable, Sendable, Identifiable {
     /// The newest version first. A new version gets its lines at the top, before it is released.
     public static var all: [ReleaseNotes] {
         [
+            ReleaseNotes(version: "0.6.0", lines: [
+                tr("Clean shows what Docker no longer needs: its build cache, and old images without a name. Volumes and containers are never touched.",
+                   "Bersihkan menampilkan yang tidak lagi dibutuhkan Docker: cache build-nya dan image lama tanpa nama. Volume dan container tidak pernah disentuh."),
+                tr("After a clean-up, the Clean button comes back by itself when you tick something or go to another screen.",
+                   "Setelah bersih-bersih, tombol Bersihkan muncul lagi sendiri begitu kamu mencentang sesuatu atau pindah layar."),
+            ]),
             ReleaseNotes(version: "0.5.0", lines: [
                 tr("A new glass look: only the cards are glass, over soft colours. Your wallpaper no longer changes how well you can read.",
                    "Tampilan kaca yang baru: hanya kartunya yang kaca, di atas warna lembut. Wallpaper tidak lagi memengaruhi tulisannya."),

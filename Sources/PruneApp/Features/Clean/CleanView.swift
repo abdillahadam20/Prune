@@ -56,13 +56,14 @@ struct CleanView: View {
     }
 
     private var worktrees: [PlanItem] { state.cleanItems.filter(\.isWorktree) }
-    private var caches: [PlanItem] { state.cleanItems.filter(\.isCache) }
+    private var caches: [PlanItem] { state.cleanItems.filter { $0.isCache || $0.isDocker } }
     private var developerCaches: [PlanItem] { caches.filter(isDeveloper) }
     private var appCaches: [PlanItem] { caches.filter(isAppCache) }
 
     private var developerKindNames: String {
         let found = Set(caches.compactMap(cacheKind))
-        return CacheKind.allCases.filter { $0 != .apps && found.contains($0) }.map(\.name).joined(separator: ", ")
+        let tools = CacheKind.allCases.filter { $0 != .apps && found.contains($0) }.map(\.name)
+        return (tools + (state.docker.isEmpty ? [] : ["Docker"])).joined(separator: ", ")
     }
 
     private func cacheKind(_ item: PlanItem) -> CacheKind? {
@@ -71,7 +72,7 @@ struct CleanView: View {
     }
 
     private func isDeveloper(_ item: PlanItem) -> Bool {
-        guard let kind = cacheKind(item) else { return false }
+        guard let kind = cacheKind(item) else { return item.isDocker }
         return kind != .apps
     }
 
@@ -210,6 +211,7 @@ private struct CleanRow: View {
         switch item.target {
         case .worktree: Theme.green
         case .cache(let kind): kind == .apps ? Theme.amber : Theme.blue
+        case .docker: Theme.blue
         case .app, .uninstall, .task, .folder, .file: Theme.green
         }
     }
@@ -228,16 +230,9 @@ private struct CleanRow: View {
                     if !layout.isCompact { effect(work.isMergedOnGitHub ? tr("Deletes the copy, keeps the branch", "Salinan dihapus, branch disimpan")
                         : tr("Deletes the copy and its branch", "Salinan dan branch-nya dihapus")).frame(width: 230, alignment: .leading) }
                 case .cache(let kind):
-                    Image(systemName: "folder.fill").font(.system(size: 18)).foregroundStyle(tint)
-                        .frame(width: 32, height: 32)
-                        .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
-                    label(item.name, "~/" + kind.path)
-                    if !layout.isCompact {
-                        effect(tr("Rebuilt automatically", "Dibuat ulang otomatis")).frame(width: 150, alignment: .leading)
-                        Capsule().fill(Theme.track)
-                            .overlay(alignment: .leading) { Capsule().fill(tint).frame(width: max(70 * share, 2)) }
-                            .frame(width: 70, height: 6)
-                    }
+                    temporary("folder.fill", "~/" + kind.path, tr("Rebuilt automatically", "Dibuat ulang otomatis"))
+                case .docker(let part):
+                    temporary("shippingbox.fill", part.detail, part == .buildCache ? tr("Rebuilt automatically", "Dibuat ulang otomatis") : tr("Not used now", "Sedang tidak dipakai"))
                 case .app, .uninstall, .task, .folder, .file:
                     EmptyView()
                 }
@@ -250,6 +245,19 @@ private struct CleanRow: View {
         .buttonStyle(RowStyle())
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(ticked ? [.isButton, .isSelected] : .isButton)
+    }
+
+    @ViewBuilder private func temporary(_ symbol: String, _ detail: String, _ after: String) -> some View {
+        Image(systemName: symbol).font(.system(size: 18)).foregroundStyle(tint)
+            .frame(width: 32, height: 32)
+            .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+        label(item.name, detail)
+        if !layout.isCompact {
+            effect(after).frame(width: 150, alignment: .leading)
+            Capsule().fill(Theme.track)
+                .overlay(alignment: .leading) { Capsule().fill(tint).frame(width: max(70 * share, 2)) }
+                .frame(width: 70, height: 6)
+        }
     }
 
     private func label(_ name: String, _ detail: String) -> some View {

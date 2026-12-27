@@ -2,6 +2,10 @@ import { tr } from './language'
 
 /** What changed for the user in each version, newest first. The website says the same. */
 export const news = () => [
+  { version: '0.6.0', lines: [
+    tr('Clean shows what Docker no longer needs: its build cache, and old images without a name. Volumes and containers are never touched.', 'Bersihkan menampilkan yang tidak lagi dibutuhkan Docker: cache build-nya dan image lama tanpa nama. Volume dan container tidak pernah disentuh.'),
+    tr('After a clean-up, the Clean button comes back by itself when you tick something or go to another screen.', 'Setelah bersih-bersih, tombol Bersihkan muncul lagi sendiri begitu kamu mencentang sesuatu atau pindah layar.'),
+  ] },
   { version: '0.5.0', lines: [
     tr('A softer glass look, with clearer edges around the cards.', 'Tampilan kaca yang lebih lembut, dengan pinggir kartu yang lebih jelas.'),
     tr('Prune asks when a new version is out. Choose Later, and it asks again after a week.', 'Prune bertanya kalau ada versi baru. Pilih Nanti, dan Prune bertanya lagi seminggu kemudian.'),

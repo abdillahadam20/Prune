@@ -13,7 +13,7 @@ export const scanSteps = ['projects', 'sizes', 'apps', 'folders'] as const
 export type ScanStep = typeof scanSteps[number]
 
 /** One thing the plan can delete, close or uninstall. For an app, `bytes` is memory. `isOpenTask` marks work the user picked: a task that is not finished, a `folder` without git, or a `file` ticked in a folder. */
-export interface PlanItem { id: string; name: string; bytes: number; path: string; work: WorkItem | null; isOpenTask?: boolean; folder?: FolderWork; file?: FolderEntry; isTool?: boolean; app?: OpenApp; uninstall?: InstalledApp }
+export interface PlanItem { id: string; name: string; bytes: number; path: string; work: WorkItem | null; isOpenTask?: boolean; folder?: FolderWork; file?: FolderEntry; isTool?: boolean; startsTicked?: boolean; app?: OpenApp; uninstall?: InstalledApp }
 /** What the Work screen shows. */
 export type WorkFilter = 'all' | 'folders' | 'pulls' | Category
 export interface PlanResult { item: PlanItem; outcome: Outcome; isInBin: boolean }
@@ -94,13 +94,19 @@ export const chosenIn = (root: string) => state.work?.chosen.find((found) => fou
 /** The projects in a chosen folder themselves; their worktrees are tasks. */
 export const projectsIn = (root: string) => (state.work?.items ?? []).filter((item) => item.worktree.isMain && chosenIn(root)?.repos.includes(item.repo))
 
+const cacheNames: Record<string, () => string> = {
+  temp: () => tr('Old temporary files', 'File sementara lama'),
+  'docker:buildCache': () => tr('Docker build cache', 'Cache build Docker'),
+  'docker:images': () => tr('Old Docker images', 'Image Docker lama'),
+}
+export const isDocker = (item: PlanItem) => item.id.startsWith('docker:')
 export const cleanItems = computed<PlanItem[]>(() => {
   if (!state.cleanable) return []
   const worktrees = state.cleanable.worktrees.flatMap(({ path, bytes }): PlanItem[] => {
     const work = openWork.value.find((item) => item.worktree.path === path)
     return work?.category === 'done' ? [{ id: path, name: displayName(work), bytes, path, work }] : []
   })
-  const caches = state.cleanable.caches.map((cache): PlanItem => ({ ...cache, name: cache.id === 'temp' ? tr('Old temporary files', 'File sementara lama') : cache.name, work: null }))
+  const caches = state.cleanable.caches.map((cache): PlanItem => ({ ...cache, name: cacheNames[cache.id]?.() ?? cache.name, work: null }))
   return [...worktrees, ...caches].sort((a, b) => b.bytes - a.bytes)
 })
 /** Tasks that are not finished. What a program uses or git locked cannot be picked. */
@@ -126,7 +132,7 @@ export const fileItems = computed((): PlanItem[] => {
 /** What the plan would do with a task. Null when it cannot go, or before its size is known. */
 export const planItemOf = (work: WorkItem) => [...cleanItems.value, ...openTaskItems.value].find((item) => item.work?.worktree.path === work.worktree.path) ?? null
 /** A folder that is gone may be in the Recycle Bin, and needs git's record when it is put back. */
-const startsTicked = (item: PlanItem) => !item.isOpenTask && item.work?.state.kind !== 'missing'
+const startsTicked = (item: PlanItem) => !item.isOpenTask && item.startsTicked !== false && item.work?.state.kind !== 'missing'
 export const isPlanned = (item: PlanItem): boolean => item.file ? isTicked(item.file) : startsTicked(item) ? !state.kept.has(item.id) : state.picked.has(item.id)
 export const appItems = computed(() => (state.apps ?? []).filter((app) => !app.program && state.ticked.has(runOf(app)))
   .map((app): PlanItem => ({ id: `app:${app.pid}`, name: app.name, bytes: app.memory, path: '', work: null, app })))
@@ -228,7 +234,7 @@ export async function runConfirmed(items: PlanItem[], isPermanent: boolean) {
   // Only what the question named comes off; the rest of the plan stays ticked.
   for (const item of items) {
     if (item.app) state.ticked.delete(runOf(item.app))
-    if (item.isOpenTask) state.picked.delete(item.id)
+    state.picked.delete(item.id)
     if (item.uninstall) state.uninstall.delete(item.uninstall.id)
     if (item.file) setTicked([item.file], false)
   }

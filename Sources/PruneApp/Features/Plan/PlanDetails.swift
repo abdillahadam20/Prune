@@ -9,7 +9,7 @@ struct PlanDetails: View {
 
     private var items: [PlanItem] { state.planItems }
     private var worktrees: [PlanItem] { items.filter(\.isWorktree) }
-    private var caches: [PlanItem] { items.filter(\.isCache) }
+    private var caches: [PlanItem] { items.filter { $0.isCache || $0.isDocker } }
     private var own: [PlanItem] { items.filter(\.isOwnWork) }
     private var uninstalls: [PlanItem] { items.filter(\.isUninstall) }
     private var apps: [PlanItem] { items.filter(\.isApp) }

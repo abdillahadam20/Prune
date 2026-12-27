@@ -18,7 +18,7 @@ use prune_core::cleaner::{self, Outcome};
 use prune_core::folder_size::FolderSize;
 use prune_core::folders::{self, ChosenFolder, FolderWork};
 use prune_core::pull_requests::is_on_github;
-use prune_core::{apps, disk_map, health, paths, processes, uninstaller, usage, work};
+use prune_core::{apps, disk_map, docker, health, paths, processes, uninstaller, usage, work};
 use browse::{Browsed, ChosenFile};
 use prune_core::folder_contents::Guard;
 use installed::Installed;
@@ -83,7 +83,7 @@ struct TaskSize { path: PathBuf, bytes: i64 }
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct FoundCache { id: &'static str, name: &'static str, is_tool: bool, path: PathBuf, bytes: i64 }
+struct FoundCache { id: &'static str, name: &'static str, is_tool: bool, starts_ticked: bool, path: PathBuf, bytes: i64 }
 
 #[derive(Serialize)]
 struct Cleanable { worktrees: Vec<TaskSize>, caches: Vec<FoundCache> }
@@ -126,15 +126,19 @@ async fn scan_clean(scanned: State<'_, Scanned>) -> Result<Cleanable, String> {
     let (items, shown) = { let scan = scanned.read()?; (scan.items.clone(), scan.chosen_repos.clone()) };
     let places = Places::of_this_user().ok_or("no home folder")?;
     spawn_blocking(move || {
+        // Beside the rest, because Docker can take a while to answer.
+        let docker = std::thread::spawn(docker::scan);
         let worktrees = items.iter()
             .filter(|item| !item.worktree.is_main || shown.contains(&item.repo))
             .map(|item| TaskSize { path: item.worktree.path.clone(), bytes: FolderSize::measure(&item.worktree.path).freeable() }).collect();
         // Without the list of open programs no cache is offered.
-        let caches = processes::all().map_or(vec![], |open| caches::ALL.iter().map(|cache| {
+        let mut caches: Vec<FoundCache> = processes::all().map_or(vec![], |open| caches::ALL.iter().map(|cache| {
             let mut size = FolderSize::default();
             for path in cache.contents(&places, &open) { size.add(FolderSize::measure(&path)) }
-            FoundCache { id: cache.id, name: cache.name, is_tool: cache.is_tool(), path: cache.place(&places), bytes: size.freeable() }
+            FoundCache { id: cache.id, name: cache.name, is_tool: cache.is_tool(), starts_ticked: true, path: cache.place(&places), bytes: size.freeable() }
         }).filter(|cache| cache.bytes > 0).collect());
+        caches.extend(docker.join().unwrap_or_default().into_iter()
+            .map(|(part, bytes)| FoundCache { id: part.id(), name: "Docker", is_tool: true, starts_ticked: part.starts_ticked(), path: PathBuf::new(), bytes }));
         Cleanable { worktrees, caches }
     }).await.map_err(|error| error.to_string())
 }
@@ -200,6 +204,7 @@ async fn run_plan(
         }
         for file in files { results.push(Ran { id: format!("file:{}", file.path.to_string_lossy()), outcome: cleaner::remove_entry(&file, way, &guard) }) }
         for id in caches {
+            if let Some(part) = docker::find(&id) { results.push(Ran { outcome: docker::clean(part), id }); continue }
             let Some(cache) = caches::find(&id) else { continue };
             results.push(Ran { outcome: cleaner::clean(cache, &places), id });
         }
