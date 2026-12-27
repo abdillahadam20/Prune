@@ -83,36 +83,8 @@ pub fn is_on_github(repo: &Path) -> bool { shell::git(&["remote", "-v"], repo).i
 
 const WAIT: std::time::Duration = std::time::Duration::from_secs(20);
 
-/// Runs gh and waits at most `WAIT`, then kills that child only. Stdout is read on a thread of its own,
-/// so a long answer cannot block. None when gh failed, was stopped, or could not start.
 fn run(gh: &Path, arguments: &[&str], folder: Option<&Path>, environment: &[(&str, String)]) -> Option<String> {
-    let mut command = shell::command(&gh.to_string_lossy());
-    command.args(arguments).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null());
-    if let Some(folder) = folder { command.current_dir(folder); }
-    for (name, value) in environment { command.env(name, value); }
-    let mut child = command.spawn().ok()?;
-    let mut pipe = child.stdout.take()?;
-    let reader = std::thread::spawn(move || {
-        use std::io::Read;
-        let mut text = String::new();
-        pipe.read_to_string(&mut text).ok().map(|_| text)
-    });
-    let start = std::time::Instant::now();
-    let status = loop {
-        match child.try_wait() {
-            Ok(Some(status)) => break Some(status),
-            Ok(None) => {}
-            Err(_) => break None,
-        }
-        if start.elapsed() >= WAIT { break None }
-        std::thread::sleep(std::time::Duration::from_millis(50));
-    };
-    if status.is_none() {
-        let _ = child.kill();
-        let _ = child.wait();
-    }
-    // Only a finished gh is read to the end: something it started may still hold the pipe of a stopped one.
-    if status?.success() { reader.join().ok().flatten() } else { None }
+    shell::run_within(gh, arguments, folder, environment, WAIT)
 }
 
 /// GitHub's tool must never ask a question, print colours or call home.

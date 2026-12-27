@@ -1,34 +1,38 @@
 <script setup lang="ts">
-import { AppWindow, Check, Code, Folder, LoaderCircle, Lock, Trash2 } from 'lucide-vue-next'
-import { computed, ref, watch } from 'vue'
+import { AppWindow, Check, ChevronRight, Code, Folder, LoaderCircle, Lock, Trash2 } from 'lucide-vue-next'
+import { computed, watch } from 'vue'
 import { color } from '../colors'
+import CleanContents from '../components/CleanContents.vue'
 import GroupHeader from '../components/GroupHeader.vue'
 import ScreenHeader from '../components/ScreenHeader.vue'
 import SidePanel from '../components/SidePanel.vue'
 import SplitView from '../components/SplitView.vue'
 import ToolCards from '../components/ToolCards.vue'
 import { counted, gigabytes, tr } from '../language'
-import { cleanItems, isPlanned, state, toggle, total, type PlanItem } from '../state'
+import { cleanItems, isDocker, isPlanned, openItem, state, toggle, total, type CleanPart, type PlanItem } from '../state'
 import { subtitle } from '../wording'
 
-type Part = 'all' | 'finished' | 'developer' | 'apps'
-const part = ref<Part>('all')
+const part = computed({ get: () => state.cleanPart, set: (part) => { state.cleanPart = part } })
+const opened = computed(() => cleanItems.value.find((item) => item.id === state.openedClean))
 
 const title = computed(() => {
   if (!state.cleanable) return tr('Clean', 'Bersihkan')
   const size = gigabytes(total(cleanItems.value))
   return cleanItems.value.length ? tr(`${size} can be freed`, `${size} bisa dibebaskan`) : tr('All clean', 'Sudah bersih')
 })
+const hint = computed(() => cleanItems.value.length
+  ? tr('Everything here is safe to delete. Untick what you want to keep, then click Clean at the bottom right.', 'Semua di sini aman dihapus. Hapus centang yang mau kamu simpan, lalu klik Bersihkan di kanan bawah.')
+  : tr('Only things that are safe to delete show up here.', 'Hanya yang aman dihapus yang muncul di sini.'))
 const tasks = computed(() => cleanItems.value.filter((item) => item.work))
 const caches = computed(() => cleanItems.value.filter((item) => !item.work))
 const developer = computed(() => caches.value.filter((item) => item.isTool))
 const apps = computed(() => caches.value.filter((item) => !item.isTool))
 
 const cards = computed(() => [
-  { id: 'all' as Part, icon: Trash2, title: tr('All', 'Semua'), note: tr('safe to delete', 'aman dihapus'), items: cleanItems.value },
-  { id: 'finished' as Part, icon: Check, title: tr('Finished tasks', 'Pekerjaan selesai'), note: tr('copies of merged work', 'salinan yang sudah digabung'), items: tasks.value },
-  { id: 'developer' as Part, icon: Code, title: tr('Developer caches', 'Cache developer'), note: developer.value.map((item) => item.name).join(', ') || 'npm, pnpm, Gradle', items: developer.value },
-  { id: 'apps' as Part, icon: AppWindow, title: tr('App caches', 'Cache app'), note: tr('browsers, apps, Temp', 'browser, app, Temp'), items: apps.value },
+  { id: 'all' as CleanPart, icon: Trash2, title: tr('All', 'Semua'), note: tr('safe to delete', 'aman dihapus'), items: cleanItems.value },
+  { id: 'finished' as CleanPart, icon: Check, title: tr('Finished tasks', 'Pekerjaan selesai'), note: tr('copies of merged work', 'salinan yang sudah digabung'), items: tasks.value },
+  { id: 'developer' as CleanPart, icon: Code, title: tr('Developer caches', 'Cache developer'), note: [...new Set(developer.value.map((item) => isDocker(item) ? 'Docker' : item.name))].join(', ') || 'npm, pnpm, Gradle', items: developer.value },
+  { id: 'apps' as CleanPart, icon: AppWindow, title: tr('App caches', 'Cache app'), note: tr('browsers, apps, Temp', 'browser, app, Temp'), items: apps.value },
 ].map(({ items, ...card }) => ({ ...card, value: gigabytes(total(items)), isEnabled: items.length > 0 })))
 // A part that was just cleaned has nothing left to show.
 watch(cards, (now) => { if (!now.find((card) => card.id === part.value)?.isEnabled) part.value = 'all' })
@@ -46,15 +50,21 @@ const lists = computed(() => [
 const biggest = computed(() => Math.max(...caches.value.map((item) => item.bytes), 1))
 const look = (item: PlanItem) => item.work ? { icon: Check, tint: 'text-green bg-green/12', bar: '' } : item.isTool ? { icon: Folder, tint: 'text-blue bg-blue/12', bar: 'bg-blue' } : { icon: Folder, tint: 'text-amber bg-amber/12', bar: 'bg-amber' }
 
+const dockerDetail = (item: PlanItem) => item.startsTicked === false
+  ? tr('Images without a name that no container uses', 'Image tanpa nama yang tidak dipakai container mana pun')
+  : tr('Steps Docker kept from earlier builds', 'Langkah yang disimpan Docker dari build sebelumnya')
+
 const panel = computed(() => {
   const usage = state.reading?.usage
   if (!usage) return null
-  const freeing = total(cleanItems.value.filter(isPlanned))
+  // What Docker frees may stay inside its own disk file.
+  const freeing = total(cleanItems.value.filter((item) => isPlanned(item) && !isDocker(item)))
   const free = usage.diskFree + freeing
   const lines = [
-    { name: tr('Developer caches', 'Cache developer'), color: color('blue'), bytes: total(developer.value.filter(isPlanned)) },
+    { name: tr('Developer caches', 'Cache developer'), color: color('blue'), bytes: total(developer.value.filter((item) => isPlanned(item) && !isDocker(item))) },
     { name: tr('App caches', 'Cache app'), color: color('amber'), bytes: total(apps.value.filter(isPlanned)) },
     { name: tr('Finished tasks', 'Pekerjaan selesai'), color: color('green'), bytes: total(tasks.value.filter(isPlanned)) },
+    { name: tr('Inside Docker', 'Di dalam Docker'), color: color('track'), bytes: total(developer.value.filter((item) => isPlanned(item) && isDocker(item))) },
   ]
   return {
     headline: `${freeing ? '± ' : ''}${gigabytes(free)} ${tr('free', 'kosong')}`,
@@ -66,7 +76,9 @@ const panel = computed(() => {
 </script>
 
 <template>
-  <ScreenHeader :title="title" :subtitle="tr('Only things that are safe to delete show up here. Untick anything you want to keep.', 'Hanya yang aman dihapus yang muncul di sini. Hapus centang kalau ada yang masih mau kamu simpan.')" />
+  <CleanContents v-if="opened" :key="opened.id" :item="opened" />
+  <template v-else>
+  <ScreenHeader :title="title" :subtitle="hint" />
   <p v-if="state.scanFailed" class="text-amber">{{ tr('The scan did not finish. Try again.', 'Pemindaian tidak selesai. Coba lagi.') }}</p>
   <p v-else-if="!state.cleanable" class="flex items-center gap-2.5 text-dim"><LoaderCircle :size="15" class="animate-spin" />{{ tr('Measuring sizes…', 'Menghitung ukuran…') }}</p>
   <template v-else>
@@ -76,15 +88,18 @@ const panel = computed(() => {
         <section v-for="list in lists" :key="list.title" class="mb-8">
           <GroupHeader :title="list.title" :remark="list.remark" />
           <p v-if="!list.items.length" class="border-b border-line py-4 text-sm text-dim">{{ list.empty }}</p>
-          <label v-for="item in list.items" :key="item.id" :title="item.path" class="flex cursor-pointer items-center gap-3.5 border-b border-line py-2.5">
+          <div v-for="item in list.items" :key="item.id" class="flex items-center gap-1.5 border-b border-line">
+          <label :title="item.path" class="flex min-w-0 flex-1 cursor-pointer items-center gap-3.5 py-2.5">
             <input type="checkbox" class="size-[18px] shrink-0 accent-brand" :checked="isPlanned(item)" @change="toggle(item)" />
             <span class="grid size-8 shrink-0 place-items-center rounded-lg" :class="look(item).tint"><component :is="look(item).icon" :size="16" :stroke-width="2.25" /></span>
             <span class="min-w-0 flex-1"><span class="block truncate text-[15px] font-medium">{{ item.name }}</span>
-              <span class="block truncate text-[12.5px] text-dim">{{ item.work ? subtitle(item.work) : item.path }}</span></span>
-            <span class="hidden shrink-0 truncate text-[13px] text-dim wide:block" :class="item.work ? 'w-[230px]' : 'w-[150px]'">{{ item.work ? tr('Deletes the copy and its branch', 'Salinan dan branch-nya dihapus') : tr('Rebuilt automatically', 'Dibuat ulang otomatis') }}</span>
+              <span class="block truncate text-[12.5px] text-dim">{{ item.work ? subtitle(item.work) : item.path || dockerDetail(item) }}</span></span>
+            <span class="hidden shrink-0 truncate text-[13px] text-dim wide:block" :class="item.work ? 'w-[230px]' : 'w-[150px]'">{{ item.work ? tr('Deletes the copy and its branch', 'Salinan dan branch-nya dihapus') : item.startsTicked === false ? tr('Not used now', 'Sedang tidak dipakai') : tr('Rebuilt automatically', 'Dibuat ulang otomatis') }}</span>
             <span v-if="!item.work" class="hidden h-1.5 w-[70px] shrink-0 overflow-hidden rounded-full bg-track wide:block"><i class="block h-full min-w-0.5 rounded-full" :class="look(item).bar" :style="{ width: `${item.bytes / biggest * 100}%` }" /></span>
             <span class="w-[72px] shrink-0 text-right text-[15px] font-medium tabular-nums">{{ gigabytes(item.bytes) }}</span>
           </label>
+          <button type="button" class="grid h-9 w-8 shrink-0 place-items-center rounded-lg text-dim hover:bg-selected" :title="tr('See inside', 'Lihat isinya')" :aria-label="tr(`See inside ${item.name}`, `Lihat isi ${item.name}`)" @click="openItem(item)"><ChevronRight :size="16" /></button>
+          </div>
         </section>
         <div class="flex gap-3 rounded-lg bg-rail p-4 text-[13px] text-dim">
           <Lock :size="14" class="mt-0.5 shrink-0" />
@@ -98,5 +113,6 @@ const panel = computed(() => {
         <SidePanel v-if="panel" :title="tr('Disk after cleaning', 'Disk setelah dibersihkan')" v-bind="panel" :note="tr('Your documents, photos, passwords and app settings are not touched.', 'Dokumen, foto, password, dan pengaturan app tidak disentuh.')" />
       </template>
     </SplitView>
+  </template>
   </template>
 </template>

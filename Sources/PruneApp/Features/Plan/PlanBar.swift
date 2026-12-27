@@ -19,7 +19,8 @@ struct PlanBar: View {
     private var actionLabel: String {
         switch (disk.isEmpty, apps.isEmpty, uninstalls.isEmpty) {
         case (true, true, true): tr("Nothing to run", "Belum ada yang dijalankan")
-        case (false, true, true): tr("Delete ", "Hapus ") + ByteFormat.gigabytes(disk.total) + "…"
+        case (false, true, true):
+            (disk.allSatisfy(\.isCleanup) ? tr("Clean ", "Bersihkan ") : tr("Delete ", "Hapus ")) + ByteFormat.gigabytes(disk.total) + "…"
         case (true, false, true): tr("Quit ", "Tutup ") + counted(apps.count, "app", "app") + "…"
         case (true, true, false): "Uninstall " + counted(uninstalls.count, "app", "app") + "…"
         default: tr("Clean up now…", "Bersihkan sekarang…")
@@ -150,7 +151,7 @@ struct PlanBar: View {
         } label: {
             HStack(spacing: 10) {
                 if state.isRunningPlan || isChecking { ProgressView().controlSize(.small) }
-                Text(state.isRunningPlan ? tr("Running…", "Menjalankan…") : done ? tr("Done", "Selesai")
+                Text(state.isRunningPlan ? tr("Running…", "Menjalankan…") : done ? tr("Close result", "Tutup hasil")
                     : isChecking ? tr("Checking your Mac…", "Memeriksa Mac kamu…") : actionLabel)
             }
             .font(.system(size: 15, weight: .semibold))

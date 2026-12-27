@@ -1,5 +1,6 @@
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
+use std::time::{Duration, Instant};
 
 /// A command that shows no console window of its own.
 pub fn command(program: &str) -> Command {
@@ -12,6 +13,38 @@ pub fn command(program: &str) -> Command {
         command.creation_flags(CREATE_NO_WINDOW);
     }
     command
+}
+
+/// Runs a tool and waits at most `wait`, then kills that child only. Stdout is read on a thread of its own,
+/// so a long answer cannot block. None when it failed, was stopped, or could not start.
+pub fn run_within(program: &Path, arguments: &[&str], folder: Option<&Path>, environment: &[(&str, String)], wait: Duration) -> Option<String> {
+    let mut command = command(&program.to_string_lossy());
+    command.args(arguments).stdout(Stdio::piped()).stderr(Stdio::null());
+    if let Some(folder) = folder { command.current_dir(folder); }
+    for (name, value) in environment { command.env(name, value); }
+    let mut child = command.spawn().ok()?;
+    let mut pipe = child.stdout.take()?;
+    let reader = std::thread::spawn(move || {
+        use std::io::Read;
+        let mut text = String::new();
+        pipe.read_to_string(&mut text).ok().map(|_| text)
+    });
+    let start = Instant::now();
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break Some(status),
+            Ok(None) => {}
+            Err(_) => break None,
+        }
+        if start.elapsed() >= wait { break None }
+        std::thread::sleep(Duration::from_millis(50));
+    };
+    if status.is_none() {
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+    // Only a finished tool is read to the end: something it started may still hold the pipe of a stopped one.
+    if status?.success() { reader.join().ok().flatten() } else { None }
 }
 
 /// Reads a project without starting any program the project itself names. A `.git` folder can come out of

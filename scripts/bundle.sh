@@ -11,12 +11,15 @@ APP="dist/Prune.app"
 
 # Building both at once needs Xcode, so each gets its own build and lipo joins them.
 if [ "${UNIVERSAL:-}" ]; then ARCHS="arm64 x86_64"; else ARCHS="$(uname -m)"; fi
+build() { swift build -c release --product PruneApp --triple "$1-apple-macosx14.0" --scratch-path ".build/$1" $2; }
+# Side by side: compiling Prune keeps only part of the processor busy.
+JOBS=""
+for ARCH in $ARCHS; do build "$ARCH" "" & JOBS="$JOBS $!"; done
+FAILED=""
+for JOB in $JOBS; do wait "$JOB" || FAILED=1; done
+[ -z "$FAILED" ] || exit 1
 BINS=""
-for ARCH in $ARCHS; do
-  set -- -c release --product PruneApp --triple "$ARCH-apple-macosx14.0" --scratch-path ".build/$ARCH"
-  swift build "$@"
-  BINS="$BINS $(swift build "$@" --show-bin-path)/PruneApp"
-done
+for ARCH in $ARCHS; do BINS="$BINS $(build "$ARCH" --show-bin-path)/PruneApp"; done
 
 rm -rf dist/Prune.app
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"

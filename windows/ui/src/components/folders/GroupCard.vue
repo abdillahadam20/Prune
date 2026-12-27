@@ -2,11 +2,11 @@
 import { Check, ChevronRight, Plus } from 'lucide-vue-next'
 import { computed } from 'vue'
 import type { FolderEntry, FolderGroup } from '../../api'
-import { browser, isTicked, setTicked } from '../../browser'
+import { browser, isTicked } from '../../browser'
 import { color } from '../../colors'
 import { bytesOf, fileGroups } from '../../files'
 import { counted, gigabytes, tr } from '../../language'
-import { state } from '../../state'
+import { state, tick } from '../../state'
 import FilePreview from './FilePreview.vue'
 
 const props = defineProps<{ group: FolderGroup; entries: FolderEntry[] }>()
@@ -30,7 +30,7 @@ const label = computed(() => isAll.value ? tr('Ticked', 'Dicentang') : ticked.va
     <div class="mt-2 flex items-center justify-between gap-1.5">
       <!-- What nothing speaks against is for the user to go through. -->
       <button v-if="group === 'rest'" type="button" class="flex h-8 items-center gap-1.5 rounded-[9px] bg-surface px-3 text-[13px] font-semibold whitespace-nowrap" @click="browser.group = group"><ChevronRight :size="13" :stroke-width="2.5" />{{ tr('Look inside', 'Lihat isinya') }}</button>
-      <button v-else type="button" :disabled="state.isRunningPlan" :aria-label="`${fileGroups[group].title()}: ${label}`" class="flex h-8 items-center gap-1.5 rounded-[9px] px-3 text-[13px] font-semibold whitespace-nowrap disabled:opacity-45" :class="ticked ? 'bg-brand text-white' : 'bg-surface'" @click="setTicked(entries, !isAll)">
+      <button v-else type="button" :disabled="state.isRunningPlan" :aria-label="`${fileGroups[group].title()}: ${label}`" class="flex h-8 items-center gap-1.5 rounded-[9px] px-3 text-[13px] font-semibold whitespace-nowrap disabled:opacity-45" :class="ticked ? 'bg-brand text-white' : 'bg-surface'" @click="tick(entries, !isAll)">
         <component :is="ticked ? Check : Plus" :size="13" :stroke-width="2.5" />{{ label }}
       </button>
       <span class="truncate text-xl font-bold tabular-nums">{{ gigabytes(bytesOf(entries)) }}</span>

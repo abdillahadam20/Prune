@@ -26,7 +26,7 @@ public enum StorageScanner {
     }
 
     /// Four at a time: enough to keep an SSD busy without starving the rest of the Mac.
-    private static func measure(_ folders: [URL]) async -> [String: FolderSize] {
+    static func measure(_ folders: [URL]) async -> [String: FolderSize] {
         var waiting = Array(Set(folders)).makeIterator()
         return await withTaskGroup(of: (String, FolderSize).self) { group in
             func next() {

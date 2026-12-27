@@ -7,6 +7,8 @@ public enum ActionOutcome: Equatable, Sendable {
         /// The app closed, but this many of its helpers go on.
         case helpersRunning(Int)
         case homebrewUnfinished(command: String)
+        /// macOS gets the room back a little later.
+        case insideDocker
     }
 
     public enum Reason: Equatable, Sendable {
@@ -21,6 +23,7 @@ public enum ActionOutcome: Equatable, Sendable {
         case finderNotAllowed
         /// The same file it was a copy of is gone or changed.
         case twinGone
+        case dockerClosed, dockerRefused
     }
 
     case done(freed: Int64, note: Note?)

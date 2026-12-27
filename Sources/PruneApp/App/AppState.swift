@@ -3,6 +3,11 @@ import Foundation
 import Observation
 import PruneCore
 
+/// What the Clean screen shows.
+enum CleanPart: Hashable {
+    case all, finished, developer, apps
+}
+
 enum Section: String, CaseIterable, Identifiable {
     case overview, clean, optimize, uninstall, diskMap, work, git
     var id: Self { self }
@@ -137,6 +142,31 @@ final class AppState {
     /// Path of the task whose page is open on the Work screen.
     var openedWork: String?
 
+    /// The row whose contents are open on the Clean screen.
+    var openedClean: String?
+    var cleanPart = CleanPart.all
+
+    /// Goes to where something in the plan lives.
+    func open(_ item: PlanItem) {
+        switch item.target {
+        case .cache, .docker:
+            go(to: .clean)
+            openedClean = item.id
+        case .worktree(let work), .task(let work): open(work)
+        case .folder(let folder): open(folder)
+        case .file(let file):
+            go(to: .work)
+            browser.open(file.url.deletingLastPathComponent())
+        case .app: go(to: .optimize)
+        case .uninstall: go(to: .uninstall)
+        }
+    }
+
+    func openFinishedTasks() {
+        go(to: .clean)
+        cleanPart = .finished
+    }
+
     func open(_ item: WorkItem) {
         openedWork = item.worktree.path
         browser.close()
@@ -150,8 +180,11 @@ final class AppState {
     }
 
     func go(to section: Section) {
+        dismissResults()
         openedWork = nil
         openedDiskFolder = nil
+        openedClean = nil
+        cleanPart = .all
         browser.close()
         if section == .git, git.repo == nil, let first = gitRepos.first { git.open(repo: first, folder: first) }
         self.section = section
@@ -474,8 +507,11 @@ final class AppState {
 
     var doneWorkSize: Int64 { doneWork.reduce(0) { $0 + (storage?.worktrees[$1.worktree.path] ?? 0) } }
 
-    /// Everything on the Bersihkan screen: finished worktrees plus caches.
-    var cleanable: Int64? { storage.map { doneWorkSize + $0.cacheTotal } }
+    /// What Docker can miss. Empty when it is not running.
+    private(set) var docker: [DockerItem] = []
+
+    /// Everything on the Bersihkan screen: finished worktrees, caches and Docker.
+    var cleanable: Int64? { storage.map { doneWorkSize + $0.cacheTotal + docker.reduce(0) { $0 + $1.bytes } } }
 
     // MARK: Plan
 
@@ -495,6 +531,7 @@ final class AppState {
         guard let storage else { return [] }
         return doneWork.map { PlanItem(target: .worktree($0), bytes: storage.worktrees[$0.worktree.path] ?? 0) }
             + storage.caches.map { PlanItem(target: .cache($0.kind), bytes: $0.bytes) }
+            + docker.map { PlanItem(target: .docker($0.part), bytes: $0.bytes) }
     }
 
     var appItems: [PlanItem] {
@@ -545,6 +582,7 @@ final class AppState {
     }
 
     func toggle(_ item: PlanItem) {
+        dismissResults()
         if case .file(let entry) = item.target {
             browser.toggle(entry)
         } else if !item.startsTicked {
@@ -552,6 +590,12 @@ final class AppState {
         } else if unticked.remove(item.id) == nil { unticked.insert(item.id) }
     }
 
+    func tick(_ entries: [FolderEntry], _ isTicked: Bool) {
+        dismissResults()
+        browser.set(entries, isTicked)
+    }
+
+    /// An old result would hide the button for what is ticked now.
     func dismissResults() { planResults = nil; planChange = nil }
 
     /// The full scan decides what may go, so nothing runs before it is done.
@@ -586,6 +630,7 @@ final class AppState {
                 case .folder(let folder): Remover.remove(folder, way)
                 case .file(let entry): Remover.remove(entry, way)
                 case .cache(let kind): Cleaner.clean(kind, openApps: openApps)
+                case .docker(let part): DockerCleaner.clean(part)
                 case .uninstall(let app): await Uninstaller.quitAndUninstall(app)
                 case .app: .skipped(.offLimits)
                 }
@@ -619,6 +664,7 @@ final class AppState {
             for root in chosen.keys { chosen[root]?.folders.removeAll(where: isGone) }
         case .file(let entry): browser.remove(entry)
         case .cache(let kind): storage?.cleaned(kind, freed: freed, isComplete: note == nil)
+        case .docker(let part): docker.removeAll { $0.part == part }
         case .uninstall(let app): installed?.removeAll { $0.url == app.url }
         case .app: break
         }
@@ -709,7 +755,9 @@ final class AppState {
         await refreshChosen(chosenRoots)
         // Sizes take longer, so the list is already on screen while they are measured.
         scanStep = .sizes
+        async let found = Task.detached(priority: .utility) { DockerScanner.scan() }.value
         storage = await StorageScanner.scan(scan, openApps: OpenApps.names())
+        docker = await found
         scanStep = .apps
         installed = await InstalledAppScanner.scan()
         scannedAt = Date()

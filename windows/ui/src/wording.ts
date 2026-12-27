@@ -94,6 +94,8 @@ const reasons: Record<Reason, () => string> = {
   notRemoved: () => tr('Its uninstaller ended without removing it, so nothing else was touched', 'Uninstaller-nya selesai tanpa menghapus app ini, jadi yang lain tidak disentuh'),
   notStarted: () => tr('Its uninstaller did not start', 'Uninstaller-nya tidak bisa dijalankan'),
   twinGone: () => tr('The file it is a copy of is gone or changed, so this one was kept', 'File kembarannya sudah tidak ada atau berubah, jadi yang ini tidak dihapus'),
+  dockerClosed: () => tr('Docker is not running', 'Docker sedang tidak jalan'),
+  dockerRefused: () => tr('Docker kept it, maybe because it is in use', 'Docker tidak menghapusnya, mungkin karena sedang dipakai'),
   stillOpen: () => tr('Still open, it may be waiting for your answer', 'Masih terbuka, mungkin menunggu jawaban kamu'),
 }
 
@@ -101,6 +103,7 @@ export function remark(outcome: Outcome): string | null {
   if (outcome.kind !== 'done') return reasons[outcome.reason]()
   if (!outcome.note) return null
   if (outcome.note.kind === 'branchKept') return tr('Git kept the branch', 'Branch-nya disimpan oleh git')
+  if (outcome.note.kind === 'insideDocker') return tr('Free inside Docker. Windows may get the room back later, or not until Docker shrinks its disk file', 'Sudah kosong di Docker. Ruangnya bisa jadi baru kembali ke Windows setelah Docker mengecilkan file disk-nya')
   const { kind, count } = outcome.note
   if (kind === 'helpersRunning') return tr(count === 1 ? 'Closed, but 1 part of it still runs in the background, so its memory is still in use' : `Closed, but ${count} parts of it still run in the background, so their memory is still in use`, `Sudah ditutup, tapi ${count} bagiannya masih jalan di belakang, jadi memorinya masih dipakai`)
   if (kind === 'leftoversMoved') return tr('Its leftover files are in the Recycle Bin', 'Sisa filenya ada di Recycle Bin')

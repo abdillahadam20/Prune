@@ -50,6 +50,28 @@ jobs:
           if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then fail "v$VERSION is already there."; fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
+  # The tests run beside the builds. The draft waits for all of them.
+  mac-test:
+    needs: check
+    if: needs.check.outputs.version
+    runs-on: macos-26-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with: { persist-credentials: false }
+      - run: ./scripts/test.sh
+
+  windows-test:
+    needs: check
+    if: needs.check.outputs.version
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with: { persist-credentials: false }
+      - run: cargo test --locked --no-fail-fast -p prune-core
+        working-directory: windows
+
   mac:
     needs: check
     if: needs.check.outputs.version
@@ -61,7 +83,6 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with: { persist-credentials: false, fetch-depth: 0 }
-      - run: ./scripts/test.sh
       - name: Unlock the certificate
         env:
           CERTIFICATE: ${{ secrets.MAC_CERTIFICATE }}
@@ -99,8 +120,6 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with: { node-version: 24 }
-      - run: cargo test --locked --no-fail-fast -p prune-core
-        working-directory: windows
       - run: npm install --global pnpm@12.9.1 && pnpm --dir ui install --frozen-lockfile
         working-directory: windows
       - run: ../ui/node_modules/.bin/tauri build --ci
@@ -111,7 +130,7 @@ jobs:
         with: { name: windows, path: Prune-Setup.exe, if-no-files-found: error, retention-days: 7 }
 
   draft:
-    needs: [check, mac, windows]
+    needs: [check, mac-test, mac, windows-test, windows]
     env: { VERSION: "${{ needs.check.outputs.version }}" }
     runs-on: ubuntu-latest
     permissions:

@@ -4,21 +4,27 @@ import SwiftUI
 struct CleanView: View {
     @Environment(AppState.self) private var state
     @Environment(\.layout) private var layout
-    @State private var part: Part = .all
 
-    private enum Part: Hashable {
-        case all, finished, developer, apps
-    }
+    private var part: CleanPart { state.cleanPart }
 
     var body: some View {
-        ScrollView {
+        if let opened = state.cleanItems.first(where: { $0.id == state.openedClean }) {
+            CleanContentsView(item: opened)
+        } else {
+            list
+        }
+    }
+
+    private var list: some View {
+        @Bindable var state = state
+        return ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                ScreenHeader(title: title, subtitle: tr("Only things that are safe to delete show up here. Untick anything you want to keep.", "Hanya yang aman dihapus yang muncul di sini. Hapus centang kalau ada yang masih mau kamu simpan."))
+                ScreenHeader(title: title, subtitle: subtitle)
                 VStack(alignment: .leading, spacing: 24) {
                     if state.storage == nil {
                         measuring
                     } else {
-                        ToolCards(cards: cards, selection: $part)
+                        ToolCards(cards: cards, selection: $state.cleanPart)
                         if let usage = state.usage {
                             SplitView { lists } right: { panel(usage) }
                         } else {
@@ -33,13 +39,19 @@ struct CleanView: View {
             .disabled(state.isRunningPlan)
         }
         .onChange(of: state.cleanItems.map(\.id)) { _, _ in
-            if !isEnabled(part) { part = .all }
+            if !isEnabled(part) { state.cleanPart = .all }
         }
     }
 
     private var title: String {
         guard let bytes = state.cleanable else { return tr("Clean", "Bersihkan") }
         return bytes == 0 ? tr("All clean", "Sudah bersih") : tr("\(ByteFormat.gigabytes(bytes)) can be freed", "\(ByteFormat.gigabytes(bytes)) bisa dibebaskan")
+    }
+
+    private var subtitle: String {
+        state.cleanItems.isEmpty ? tr("Only things that are safe to delete show up here.", "Hanya yang aman dihapus yang muncul di sini.")
+            : tr("Everything here is safe to delete. Untick what you want to keep, then click Clean at the bottom right.",
+                 "Semua di sini aman dihapus. Hapus centang yang mau kamu simpan, lalu klik Bersihkan di kanan bawah.")
     }
 
     private var measuring: some View {
@@ -50,13 +62,14 @@ struct CleanView: View {
     }
 
     private var worktrees: [PlanItem] { state.cleanItems.filter(\.isWorktree) }
-    private var caches: [PlanItem] { state.cleanItems.filter(\.isCache) }
+    private var caches: [PlanItem] { state.cleanItems.filter { $0.isCache || $0.isDocker } }
     private var developerCaches: [PlanItem] { caches.filter(isDeveloper) }
     private var appCaches: [PlanItem] { caches.filter(isAppCache) }
 
     private var developerKindNames: String {
         let found = Set(caches.compactMap(cacheKind))
-        return CacheKind.allCases.filter { $0 != .apps && found.contains($0) }.map(\.name).joined(separator: ", ")
+        let tools = CacheKind.allCases.filter { $0 != .apps && found.contains($0) }.map(\.name)
+        return (tools + (state.docker.isEmpty ? [] : ["Docker"])).joined(separator: ", ")
     }
 
     private func cacheKind(_ item: PlanItem) -> CacheKind? {
@@ -65,13 +78,13 @@ struct CleanView: View {
     }
 
     private func isDeveloper(_ item: PlanItem) -> Bool {
-        guard let kind = cacheKind(item) else { return false }
+        guard let kind = cacheKind(item) else { return item.isDocker }
         return kind != .apps
     }
 
     private func isAppCache(_ item: PlanItem) -> Bool { cacheKind(item) == .apps }
 
-    private func isEnabled(_ part: Part) -> Bool {
+    private func isEnabled(_ part: CleanPart) -> Bool {
         switch part {
         case .all: !state.cleanItems.isEmpty
         case .finished: !worktrees.isEmpty
@@ -80,7 +93,7 @@ struct CleanView: View {
         }
     }
 
-    private var cards: [ToolCard<Part>] {
+    private var cards: [ToolCard<CleanPart>] {
         [
             ToolCard(id: .all, symbol: "trash", title: tr("All", "Semua"), note: tr("safe to delete", "aman dihapus"),
                      value: ByteFormat.gigabytes(state.cleanItems.total), isEnabled: isEnabled(.all)),
@@ -204,13 +217,27 @@ private struct CleanRow: View {
         switch item.target {
         case .worktree: Theme.green
         case .cache(let kind): kind == .apps ? Theme.amber : Theme.blue
+        case .docker: Theme.blue
         case .app, .uninstall, .task, .folder, .file: Theme.green
         }
     }
 
     var body: some View {
+        HStack(spacing: 6) {
+            tickable
+            Button { state.open(item) } label: {
+                Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.dim)
+                    .frame(width: 32, height: 36).contentShape(Rectangle())
+            }
+            .buttonStyle(RowStyle())
+            .help(tr("See inside", "Lihat isinya"))
+            .accessibilityLabel(tr("See inside \(item.name)", "Lihat isi \(item.name)"))
+        }
+    }
+
+    private var tickable: some View {
         let ticked = state.isPlanned(item)
-        Button { state.toggle(item) } label: {
+        return Button { state.toggle(item) } label: {
             HStack(spacing: 14) {
                 CheckBox(isOn: ticked)
                 switch item.target {
@@ -222,16 +249,9 @@ private struct CleanRow: View {
                     if !layout.isCompact { effect(work.isMergedOnGitHub ? tr("Deletes the copy, keeps the branch", "Salinan dihapus, branch disimpan")
                         : tr("Deletes the copy and its branch", "Salinan dan branch-nya dihapus")).frame(width: 230, alignment: .leading) }
                 case .cache(let kind):
-                    Image(systemName: "folder.fill").font(.system(size: 18)).foregroundStyle(tint)
-                        .frame(width: 32, height: 32)
-                        .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
-                    label(item.name, "~/" + kind.path)
-                    if !layout.isCompact {
-                        effect(tr("Rebuilt automatically", "Dibuat ulang otomatis")).frame(width: 150, alignment: .leading)
-                        Capsule().fill(Theme.track)
-                            .overlay(alignment: .leading) { Capsule().fill(tint).frame(width: max(70 * share, 2)) }
-                            .frame(width: 70, height: 6)
-                    }
+                    temporary("folder.fill", "~/" + kind.path, tr("Rebuilt automatically", "Dibuat ulang otomatis"))
+                case .docker(let part):
+                    temporary("shippingbox.fill", part.detail, part == .buildCache ? tr("Rebuilt automatically", "Dibuat ulang otomatis") : tr("Not used now", "Sedang tidak dipakai"))
                 case .app, .uninstall, .task, .folder, .file:
                     EmptyView()
                 }
@@ -244,6 +264,19 @@ private struct CleanRow: View {
         .buttonStyle(RowStyle())
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(ticked ? [.isButton, .isSelected] : .isButton)
+    }
+
+    @ViewBuilder private func temporary(_ symbol: String, _ detail: String, _ after: String) -> some View {
+        Image(systemName: symbol).font(.system(size: 18)).foregroundStyle(tint)
+            .frame(width: 32, height: 32)
+            .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+        label(item.name, detail)
+        if !layout.isCompact {
+            effect(after).frame(width: 150, alignment: .leading)
+            Capsule().fill(Theme.track)
+                .overlay(alignment: .leading) { Capsule().fill(tint).frame(width: max(70 * share, 2)) }
+                .frame(width: 70, height: 6)
+        }
     }
 
     private func label(_ name: String, _ detail: String) -> some View {

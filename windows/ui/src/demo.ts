@@ -93,10 +93,12 @@ const local = 'C:\\Users\\dina\\AppData\\Local'
 const clean: Cleanable = {
   worktrees: work.items.map((item, index) => ({ path: item.worktree.path, bytes: [3.2, 1.1, 2.1, 0.8, 1.4, 0.9, 0.6, 0.3][index]! * GB })),
   caches: [
-    { id: 'gradle', isTool: true, name: 'Gradle', path: 'C:\\Users\\dina\\.gradle\\caches', bytes: 3.1 * GB },
-    { id: 'npm', isTool: true, name: 'npm', path: `${local}\\npm-cache\\_cacache`, bytes: 1.8 * GB },
-    { id: 'chrome', isTool: false, name: 'Google Chrome', path: `${local}\\Google\\Chrome\\User Data`, bytes: 0.7 * GB },
-    { id: 'temp', isTool: false, name: 'Temp', path: `${local}\\Temp`, bytes: 0.4 * GB },
+    { id: 'gradle', isTool: true, startsTicked: true, name: 'Gradle', path: 'C:\\Users\\dina\\.gradle\\caches', bytes: 3.1 * GB },
+    { id: 'npm', isTool: true, startsTicked: true, name: 'npm', path: `${local}\\npm-cache\\_cacache`, bytes: 1.8 * GB },
+    { id: 'docker:buildCache', isTool: true, startsTicked: true, name: 'Docker', path: '', bytes: 6.4 * GB },
+    { id: 'docker:images', isTool: true, startsTicked: false, name: 'Docker', path: '', bytes: 2.2 * GB },
+    { id: 'chrome', isTool: false, startsTicked: true, name: 'Google Chrome', path: `${local}\\Google\\Chrome\\User Data`, bytes: 0.7 * GB },
+    { id: 'temp', isTool: false, startsTicked: true, name: 'Temp', path: `${local}\\Temp`, bytes: 0.4 * GB },
   ],
 }
 
@@ -178,7 +180,7 @@ const run = ({ chosen: { worktrees, tasks, folders, files, caches, close, uninst
   ...clean.worktrees.filter((item) => tasks.includes(item.path)).map((item): Ran => ({ id: `task:${item.path}`, outcome: { kind: 'done', freed: item.bytes, note: { kind: 'branchKept' } } })),
   ...[...work.folders, ...chosenFolders].filter((item) => folders.includes(item.path)).map((item): Ran => ({ id: `folder:${item.path}`, outcome: { kind: 'done', freed: item.bytes, note: null } })),
   ...files.map((file, index): Ran => (removed.add(file.path), { id: `file:${file.path}`, outcome: index === 1 && files.length > 3 ? { kind: 'skipped', reason: 'twinGone' } : { kind: 'done', freed: file.bytes, note: null } })),
-  ...clean.caches.filter((item) => caches.includes(item.id)).map((item): Ran => ({ id: item.id, outcome: { kind: 'done', freed: item.bytes, note: null } })),
+  ...clean.caches.filter((item) => caches.includes(item.id)).map((item): Ran => ({ id: item.id, outcome: { kind: 'done', freed: item.bytes, note: item.id.startsWith('docker:') ? { kind: 'insideDocker' } : null } })),
 ]
 
 const shop = 'C:\\Users\\dina\\Code\\web-shop'
@@ -504,7 +506,15 @@ export const answers: Record<string, unknown> = {
   // `?folders=none` stands for cancelling.
   choose_folders: () => (new URLSearchParams(location.search).get('folders') === 'none' ? [] : [clients]),
   tools: [{ id: 'fork', name: 'Fork' }, { id: 'vscode', name: 'VS Code' }], open_with: null,
-  scan_clean: slowly(clean), run_plan: run, read_folder: readFolder, show_entry: null, read_thumbnail: thumbnail,
+  scan_clean: slowly(clean), show_cache: null,
+  read_cache: [{ name: 'modules-2', bytes: 1.9 * GB }, { name: 'jars-9', bytes: 0.8 * GB }, { name: '8.14', bytes: 0.4 * GB }],
+  read_docker: {
+    builds: [{ name: '[build 4/6] RUN pnpm install', detail: '2 days ago', bytes: 4.1 * GB, isInUse: false, canGo: true }, { name: '[build 2/6] COPY . .', detail: '2 days ago', bytes: 2.3 * GB, isInUse: false, canGo: true }],
+    images: [{ name: '', detail: '3 weeks ago', bytes: 2.2 * GB, isInUse: false, canGo: true }, { name: 'postgres:17', detail: '5 weeks ago', bytes: 0.4 * GB, isInUse: true, canGo: false }, { name: 'node:24', detail: '6 weeks ago', bytes: 0.3 * GB, isInUse: false, canGo: false }],
+    containers: [{ name: 'shop-db', detail: 'Up 3 hours', bytes: 0.1 * GB, isInUse: true, canGo: false }],
+    volumes: [{ name: 'shop_database', detail: '', bytes: 1.2 * GB, isInUse: true, canGo: false }, { name: 'old_uploads', detail: '', bytes: 0.6 * GB, isInUse: false, canGo: false }],
+  },
+  run_plan: run, read_folder: readFolder, show_entry: null, read_thumbnail: thumbnail,
   work_details: workDetails, load_pull_requests: pullsWith(true), forget_pull_requests: pullsWith(false), open_pull_request: null, open_work: null,
   read_drives: drives, read_disk_map: ({ drive }: { drive: string | null }) => slowly(drive ? dataMap : map)(), read_disk_contents: diskContents,
   git_lines: gitLines, git_history: gitHistory, git_open_commit: null, git_commit: gitCommit, git_commit_diff: gitCommitDiff,
@@ -513,7 +523,7 @@ export const answers: Record<string, unknown> = {
   git_switch: gitDone((copy, { branch }) => { copy.branch = branch }), git_create_branch: gitDone((copy, { text }) => { copy.branch = text.trim().toLowerCase().replaceAll(' ', '-').replace(/[^a-z0-9/-]/g, '') }),
   git_open_request: null,
   // `?update=0.6.0` shows what a newer version looks like.
-  app_version: '0.5.0', check_update: new URLSearchParams(location.search).get('update'), open_release_page: null,
+  app_version: '0.6.0', check_update: new URLSearchParams(location.search).get('update'), open_release_page: null,
   download_update: () => new Promise((_, refuse) => setTimeout(() => refuse('damaged'), 1500)), start_update: null,
   // `?icons=1` draws a disc, to see how a real icon sits.
   open_app_icon: icon, installed_icon: icon, startup_icon: icon,
