@@ -30,7 +30,7 @@ const apps = computed(() => caches.value.filter((item) => !item.isTool))
 const cards = computed(() => [
   { id: 'all' as Part, icon: Trash2, title: tr('All', 'Semua'), note: tr('safe to delete', 'aman dihapus'), items: cleanItems.value },
   { id: 'finished' as Part, icon: Check, title: tr('Finished tasks', 'Pekerjaan selesai'), note: tr('copies of merged work', 'salinan yang sudah digabung'), items: tasks.value },
-  { id: 'developer' as Part, icon: Code, title: tr('Developer caches', 'Cache developer'), note: developer.value.map((item) => item.name).join(', ') || 'npm, pnpm, Gradle, Go', items: developer.value },
+  { id: 'developer' as Part, icon: Code, title: tr('Developer caches', 'Cache developer'), note: developer.value.map((item) => item.name).join(', ') || 'npm, pnpm, Gradle', items: developer.value },
   { id: 'apps' as Part, icon: AppWindow, title: tr('App caches', 'Cache app'), note: tr('browsers, apps, Temp', 'browser, app, Temp'), items: apps.value },
 ].map(({ items, ...card }) => ({ ...card, value: gigabytes(total(items)), isEnabled: items.length > 0 })))
 // A part that was just cleaned has nothing left to show.

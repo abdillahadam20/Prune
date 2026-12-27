@@ -114,19 +114,6 @@ private func exists(_ box: Sandbox, _ path: String) -> Bool {
     #expect(exists(box, "precious/keep.txt"))
 }
 
-@Test func cleansGoLikeGoItself() throws {
-    let box = try Sandbox()
-    defer { box.remove() }
-    for file in ["0a/one-a", "ff/two-d", "fuzz/example.com/FuzzParse/seed", "README", "trim.txt"] { try box.write("Library/Caches/go-build/\(file)") }
-    let found = { (kind: CacheKind, processes: [RunningProcess]) in
-        kind.contents(home: box.root, openApps: [], processes: processes).map(\.lastPathComponent).sorted()
-    }
-    #expect(found(.go, []) == ["0a", "ff"])
-    #expect(found(.go, [RunningProcess(name: "go", folder: "/tmp/project")]).isEmpty)
-    // It has a line of its own, so it is not counted twice.
-    #expect(found(.apps, []).isEmpty)
-}
-
 @Test func refusesACacheFolderThatIsALink() throws {
     let box = try Sandbox()
     defer { box.remove() }

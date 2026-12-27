@@ -95,7 +95,6 @@ const clean: Cleanable = {
   caches: [
     { id: 'gradle', isTool: true, name: 'Gradle', path: 'C:\\Users\\dina\\.gradle\\caches', bytes: 3.1 * GB },
     { id: 'npm', isTool: true, name: 'npm', path: `${local}\\npm-cache\\_cacache`, bytes: 1.8 * GB },
-    { id: 'go', isTool: true, name: 'Go', path: `${local}\\go-build`, bytes: 1.2 * GB },
     { id: 'chrome', isTool: false, name: 'Google Chrome', path: `${local}\\Google\\Chrome\\User Data`, bytes: 0.7 * GB },
     { id: 'temp', isTool: false, name: 'Temp', path: `${local}\\Temp`, bytes: 0.4 * GB },
   ],

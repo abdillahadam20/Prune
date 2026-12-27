@@ -51,7 +51,6 @@ pub static ALL: &[Cache] = &[
     Cache { id: "npm", name: "npm", kind: Kind::Tool(Root::Local, &["npm-cache", "_cacache"]) },
     Cache { id: "pnpm", name: "pnpm", kind: Kind::Tool(Root::Local, &["pnpm", "store"]) },
     Cache { id: "gradle", name: "Gradle", kind: Kind::Tool(Root::Home, &[".gradle", "caches"]) },
-    Cache { id: "go", name: "Go", kind: Kind::Tool(Root::Local, &["go-build"]) },
     browser("chrome", "Google Chrome", "chrome", &["Google", "Chrome", "User Data"]),
     browser("edge", "Microsoft Edge", "msedge", &["Microsoft", "Edge", "User Data"]),
     browser("brave", "Brave", "brave", &["BraveSoftware", "Brave-Browser", "User Data"]),
@@ -91,11 +90,7 @@ impl Cache {
                 let root = root.of(places);
                 // A Gradle daemon works from .gradle and breaks when its cache disappears.
                 if *folder.first().unwrap_or(&"") == ".gradle" && is_busy(&root.join(".gradle"), processes) { return vec![] }
-                let found = reach(root, folder).map_or(vec![], |folder| children(&folder));
-                if self.id != "go" { return found }
-                // A build reads back what it just put there.
-                if processes.iter().any(|process| process.name == "go") { return vec![] }
-                found.into_iter().filter(|path| is_go_cache(path)).collect()
+                reach(root, folder).map_or(vec![], |folder| children(&folder))
             }
             Kind::Temp => {
                 let Some(folder) = reach(&places.temp, &[]) else { return vec![] };
@@ -134,11 +129,6 @@ fn reach(root: &Path, parts: &[&str]) -> Option<PathBuf> {
 fn children(folder: &Path) -> Vec<PathBuf> {
     let Ok(entries) = std::fs::read_dir(folder) else { return vec![] };
     entries.flatten().filter(|entry| entry.metadata().is_ok_and(|meta| !is_link(&meta))).map(|entry| entry.path()).collect()
-}
-
-/// The same folders as `go clean -cache`: "00" to "ff". What stays is `fuzz`, with inputs that took hours to find.
-fn is_go_cache(path: &Path) -> bool {
-    path.file_name().and_then(|name| name.to_str()).is_some_and(|name| name.len() == 2 && name.bytes().all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f')))
 }
 
 /// A folder is as new as the newest thing directly in it. Unknown counts as new.

@@ -176,19 +176,6 @@ fn cleans_npm_and_leaves_its_settings() {
 }
 
 #[test]
-fn cleans_go_like_go_itself() {
-    let sandbox = Sandbox::new();
-    for file in ["0a/one-a", "ff/two-d", "fuzz/example.com/FuzzParse/seed", "README", "trim.txt"] { sandbox.write(&format!("Local/go-build/{file}"), "x") }
-    let go = find("go").unwrap();
-    let building = RunningProcess { name: "go".into(), program: None, folder: None };
-    assert!(go.contents(&places(&sandbox), &[building]).is_empty());
-    // Not through `clean`, which would skip it while Go builds something else on this computer.
-    let mut found: Vec<_> = go.contents(&places(&sandbox), &[]).iter().map(|path| path.file_name().unwrap().to_string_lossy().into_owned()).collect();
-    found.sort();
-    assert_eq!(found, ["0a", "ff"]);
-}
-
-#[test]
 fn keeps_new_temporary_files() {
     let sandbox = Sandbox::new();
     let old = SystemTime::now() - Duration::from_secs(8 * 24 * 3600);
