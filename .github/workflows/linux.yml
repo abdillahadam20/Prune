@@ -55,18 +55,37 @@ jobs:
       - name: Install the package, open the app and take a picture
         run: |
           sudo apt-get install --yes ./target/release/bundle/deb/*.deb
-          xvfb-run --auto-servernum --server-args="-screen 0 1440x900x24" bash -c '
-            prune-app & app=$!
-            sleep 12
-            kill -0 $app || { echo "Prune closed by itself"; exit 1; }
-            xwd -root -silent | convert xwd:- first-screen.png
-            kill $app'
+          cat > look.sh <<'LOOK'
+          name=$1; shift
+          "$@" > "$name.log" 2>&1 & app=$!
+          for try in $(seq 1 12); do
+            sleep 5
+            kill -0 $app || { cat "$name.log"; echo "::error::$name closed by itself"; exit 1; }
+            xwd -root -silent | convert xwd:- "$name.png"
+            colours=$(identify -format %k "$name.png")
+            echo "$name after $((try * 5)) seconds: $colours colours"
+            # An empty window has one or two.
+            [ "$colours" -gt 100 ] && { kill $app; exit 0; }
+          done
+          cat "$name.log"; xwininfo -root -tree; echo "::error::$name shows nothing"; exit 1
+          LOOK
+          look() { dbus-run-session -- xvfb-run --auto-servernum --server-args="-screen 0 1440x900x24" bash look.sh "$@"; }
+          look installed prune-app
+          look appimage env APPIMAGE_EXTRACT_AND_RUN=1 ./target/release/bundle/appimage/*.AppImage
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: prune-linux
           path: |
             windows/target/release/bundle/deb/*.deb
             windows/target/release/bundle/appimage/*.AppImage
-            windows/first-screen.png
           if-no-files-found: error
+          retention-days: 14
+      # Small, and there when something went wrong too.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: first-screens
+          path: |
+            windows/*.png
+            windows/*.log
           retention-days: 14
