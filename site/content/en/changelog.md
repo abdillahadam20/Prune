@@ -6,6 +6,15 @@ updated: "2026-12-28"
 
 Prune tells you when there is a new version. You can also check with the gear at the top right.
 
+## 0.8.0
+
+Know which folder a task is, and what you would lose with it.
+
+- **Folder names.** Work shows the folder of each task next to its project. The title comes from the branch, so it could differ from the name you see in Finder or File Explorer.
+- **What a file is.** Open a task, and each file that exists only there says what it is: build files that are made again, settings that may hold passwords, a key, a database, or something Prune does not know. If only build files are left, Prune says so. It still does not tick the task for you.
+- **Fireworks** beside the tree while Prune scans, until 5 January. They follow **Holiday decorations** in the settings, and hang still if your computer is set to less motion.
+- **Fixed on the Mac:** the word Memory broke in two at the top of a smaller window.
+
 ## 0.7.0
 
 See what still runs in your projects, and choose what goes from Docker.

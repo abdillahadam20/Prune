@@ -6,7 +6,7 @@ import { git, openGit, selectCommit } from '../../git'
 import { ago, counted, gigabytes, tr } from '../../language'
 import { pullSummary } from '../../pulls'
 import { go, planItemOf, state } from '../../state'
-import { displayName, groups, isMergedOnGitHub, leftoverAdvice, reason, subtitle } from '../../wording'
+import { displayName, groups, isMergedOnGitHub, leftoverAdvice, localNotes, reason, subtitle } from '../../wording'
 import ActionButton from './ActionButton.vue'
 import DetailList from './DetailList.vue'
 import DetailPage from './DetailPage.vue'
@@ -59,7 +59,10 @@ const advice = computed(() => {
   const leftover = leftoverAdvice(item)
   if (leftover) return leftover
   if (item.uncommittedFiles !== 0) return tr('It has changes that are not committed, so Prune does not tick it for you. Commit them first, or add it to the plan if they may go.', 'Masih ada perubahan yang belum di-commit, jadi Prune tidak mencentangnya sendiri. Commit dulu, atau masukkan ke rencana kalau boleh hilang.')
-  if (item.state.kind === 'merged' || isMergedOnGitHub(item)) return item.localOnlyFiles
+  const local = details.value?.localFiles ?? []
+  const isMerged = item.state.kind === 'merged' || isMergedOnGitHub(item)
+  if (isMerged && local.length && local.every(({ kind }) => kind === 'rebuilt')) return tr('The code is merged, and the files below are only build files that the project makes again. Prune does not tick it for you. Add it to the plan if it may go.', 'Kodenya sudah digabung, dan file di bawah ini cuma hasil build yang bisa dibuat lagi. Prune tidak mencentangnya sendiri. Masukkan ke rencana kalau boleh dihapus.')
+  if (isMerged) return item.localOnlyFiles
     ? tr('The code is merged, but the files below are not in git and differ from your main folder. Deleting the task would lose them. Copy what you need to the main folder, then scan again.', 'Kodenya sudah digabung, tapi file di bawah ini tidak ada di git dan berbeda dengan yang di folder utama. Kalau pekerjaan ini dihapus, file itu hilang. Salin yang kamu butuhkan ke folder utama, lalu pindai ulang.')
     : tr('The code is merged, but Prune could not check for files that exist only here. Look inside before you delete it.', 'Kodenya sudah digabung, tapi Prune tidak bisa memeriksa apakah ada file yang cuma ada di sini. Lihat dulu isinya sebelum dihapus.')
   return tr('Its commits are not in the main version yet, so Prune does not tick it for you. If you delete it, the branch stays.', 'Isinya belum masuk ke versi utama, jadi Prune tidak mencentangnya sendiri. Kalau kamu hapus, branch-nya tetap ada.')
@@ -82,7 +85,10 @@ const facts = computed(() => {
 })
 
 const kinds: Record<ChangedKind, () => string> = { added: () => tr('new', 'baru'), changed: () => tr('changed', 'diubah'), deleted: () => tr('deleted', 'dihapus') }
-const localFiles = computed(() => (props.item.localOnlyFiles ?? []).map((text) => ({ text })))
+const localFiles = computed(() => (props.item.localOnlyFiles ?? []).map((text) => {
+  const kind = details.value?.localFiles.find(({ path }) => path === text)?.kind
+  return { text, note: kind && localNotes[kind]() }
+}))
 const changed = computed(() => (details.value?.files ?? []).map((file) => ({ text: file.path, note: kinds[file.kind]() })))
 const commits = computed(() => (details.value?.commits ?? []).map((commit) => ({ text: commit.subject, note: ago(commit.date) })))
 

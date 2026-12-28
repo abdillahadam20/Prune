@@ -1,5 +1,6 @@
 //! What is going on inside one task's folder, read when the user opens it. Only reads.
 
+use crate::local_files::{self, LocalFile};
 use crate::paths;
 use crate::processes;
 use crate::shell::{git, git_status};
@@ -26,6 +27,8 @@ pub struct WorkDetails {
     pub commits: Vec<Commit>,
     /// Not committed yet. None when git could not tell.
     pub files: Option<Vec<ChangedFile>>,
+    /// Ignored by git and only in this folder.
+    pub local_files: Vec<LocalFile>,
     pub programs: Vec<String>,
     pub created_at: Option<i64>,
 }
@@ -39,7 +42,10 @@ pub fn details(item: &WorkItem) -> WorkDetails {
         Some(vec![])
     };
     let (programs, created_at) = if exists { (programs(folder), created(folder)) } else { (vec![], None) };
-    WorkDetails { commits: commits(item), files, programs, created_at }
+    let local_files = item.local_only_files.iter().flatten()
+        .map(|path| LocalFile { path: path.clone(), kind: local_files::kind(path, folder) })
+        .collect();
+    WorkDetails { commits: commits(item), files, local_files, programs, created_at }
 }
 
 fn commits(item: &WorkItem) -> Vec<Commit> {

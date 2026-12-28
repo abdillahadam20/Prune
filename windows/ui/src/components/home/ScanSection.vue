@@ -3,6 +3,8 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { tr } from '../../language'
 import { scanSteps, state } from '../../state'
 import GrowingTree from './GrowingTree.vue'
+import { season } from '../../season'
+import ScanFireworks from '../season/ScanFireworks.vue'
 import { remember, scanWords, share } from './scan'
 
 /** Takes the place of the score while the whole system is scanned. */
@@ -26,13 +28,15 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
 
 <template>
   <div>
-    <div class="flex items-center gap-6 wide:gap-11">
+    <div class="relative flex items-center gap-6 wide:gap-11">
       <GrowingTree :grown="done" class="h-[92px] wide:h-[137px]" />
       <div role="status">
         <h1 class="text-[26px] leading-tight font-bold tracking-tight wide:text-[30px]">{{ state.scanStep ? tr('Checking your PC', 'Memeriksa PC kamu') : tr('Your PC is checked', 'PC kamu sudah diperiksa') }}</h1>
         <p class="mt-2 text-[15px] text-dim">{{ state.scanStep ? scanWords[state.scanStep].title() : tr('Everything below is up to date.', 'Semua angka di bawah sudah yang terbaru.') }}</p>
         <p class="mt-2 text-[13px] text-dim">{{ tr('Scanning only looks. Nothing is deleted.', 'Pindai hanya melihat. Tidak ada yang dihapus.') }}</p>
       </div>
+      <!-- In the room the words never reach. -->
+      <ScanFireworks v-if="season === 'newYear'" :is-done="!state.scanStep" class="absolute -top-5 right-0 h-[calc(100%+20px)] w-[calc(100%-480px)] wide:w-[calc(100%-600px)]" />
     </div>
     <div class="mt-6 grid grid-cols-4 gap-[3px] text-[12.5px]">
       <div v-for="(step, index) in scanSteps" :key="step" class="min-w-0">

@@ -8,6 +8,7 @@ public enum WorkDetailsScanner {
         }
         let status = try? Shell.gitStatus(["-z"], in: folder)
         return WorkDetails(commits: commits(of: item), files: status.map(parse(status:)),
+                           localFiles: (item.localOnlyFiles ?? []).map { LocalFile(path: $0, kind: LocalFileScanner.kind(of: $0, in: folder)) },
                            programs: ProcessScanner.programs(in: folder.path, among: ProcessScanner.all()),
                            createdAt: try? folder.resourceValues(forKeys: [.creationDateKey]).creationDate)
     }

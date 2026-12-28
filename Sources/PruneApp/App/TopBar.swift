@@ -123,9 +123,9 @@ struct TopBar: View {
         HStack(spacing: 18) {
             if showMeters, state.section != .overview, let usage = state.usage {
                 TopMeter(label: tr("Memory", "Memori"), value: ByteFormat.memory(usage.memoryUsed),
-                         share: share(usage.memoryUsed, usage.memoryTotal), width: layout.isCompact ? 88 : 110)
+                         share: share(usage.memoryUsed, usage.memoryTotal), width: layout.isCompact ? 95 : 110)
                 TopMeter(label: "Disk", value: ByteFormat.gigabytes(usage.diskFree),
-                         share: share(usage.diskTotal - usage.diskFree, usage.diskTotal), width: layout.isCompact ? 88 : 110)
+                         share: share(usage.diskTotal - usage.diskFree, usage.diskTotal), width: layout.isCompact ? 80 : 110)
             }
             HStack(spacing: 8) {
                 updateButton
@@ -281,7 +281,7 @@ private struct TopMeter: View {
     var body: some View {
         VStack(spacing: 5) {
             HStack(spacing: 4) {
-                Text(label).foregroundStyle(Theme.dim)
+                Text(label).foregroundStyle(Theme.dim).lineLimit(1).fixedSize()
                 Spacer(minLength: 0)
                 Text(value).fontWeight(.semibold).foregroundStyle(Theme.ink)
                     .lineLimit(1).minimumScaleFactor(0.8)

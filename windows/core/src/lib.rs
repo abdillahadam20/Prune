@@ -19,6 +19,7 @@ pub mod health;
 pub mod history;
 pub mod icons;
 pub mod installed;
+pub mod local_files;
 pub mod open_in;
 pub mod paths;
 pub mod processes;

@@ -22,14 +22,14 @@ struct WorkDetailView: View {
                     DetailHeader(pill: item.worktree.isMain ? tr("Git project", "Proyek git") : category.title, symbol: category.symbol,
                                  tint: item.worktree.isMain ? Theme.violet : category.tint,
                                  title: item.displayName, subtitle: item.subtitle(short: false),
-                                 statement: item.statement, advice: item.advice(bytes: bytes))
+                                 statement: item.statement, advice: item.advice(bytes: bytes, localFiles: details?.localFiles ?? []))
                 }
                 facts
                 buttons
                 if !item.servers.isEmpty { ServerList(servers: item.servers.map { ($0, item) }) }
                 if let details {
-                    if let files = item.localOnlyFiles, !files.isEmpty {
-                        DetailList(title: tr("Local files that exist only here", "File lokal yang hanya ada di sini"), lines: files.map { .init(text: $0) })
+                    if !details.localFiles.isEmpty {
+                        DetailList(title: tr("Local files that exist only here", "File lokal yang hanya ada di sini"), lines: details.localFiles.map { .init(text: $0.path, note: $0.kind.note) })
                     }
                     if let files = details.files, !files.isEmpty {
                         DetailList(title: tr("Not committed yet", "Belum di-commit"), lines: files.map { .init(text: $0.path, note: $0.kind.title) })
@@ -144,6 +144,19 @@ extension WorkDetails.ChangedFile.Kind {
 
 // MARK: - Wording
 
+private extension LocalFile.Kind {
+    var note: String {
+        switch self {
+        case .rebuilt: tr("Build files, made again when needed", "Hasil build, dibuat lagi saat dibutuhkan")
+        case .settings: tr("Settings, may hold passwords", "Pengaturan, bisa berisi password")
+        case .key: tr("Key or certificate, keep a copy", "Kunci atau sertifikat, simpan salinannya")
+        case .database: tr("Database, may hold your data", "Database, bisa berisi datamu")
+        case .tool: tr("Settings of an editor or AI tool", "Pengaturan editor atau AI")
+        case .unknown: tr("Not known to Prune, look inside first", "Prune tidak mengenalnya, cek dulu isinya")
+        }
+    }
+}
+
 private extension WorkItem {
     var statement: String {
         if let program = runningProgram {
@@ -163,7 +176,7 @@ private extension WorkItem {
     }
 
     /// What deleting would mean, or what has to happen first.
-    func advice(bytes: Int64?) -> String {
+    func advice(bytes: Int64?, localFiles: [LocalFile]) -> String {
         if worktree.isMain {
             return tr("This is the project itself, so Prune only shows it. Extra copies made for one task are listed separately.",
                       "Ini proyeknya sendiri, jadi Prune hanya menampilkannya. Salinan untuk tugas tertentu muncul terpisah.")
@@ -199,6 +212,10 @@ private extension WorkItem {
         }
         if worktree.isLocked {
             return tr("Someone locked it with git worktree lock. Unlock it there first.", "Dikunci dengan git worktree lock. Buka dulu kuncinya di git.")
+        }
+        if isMerged, !localFiles.isEmpty, localFiles.allSatisfy({ $0.kind == .rebuilt }) {
+            return tr("The code is merged, and the files below are only build files that the project makes again. Prune does not tick it for you. Add it to the plan if it may go.",
+                      "Kodenya sudah digabung, dan file di bawah ini cuma hasil build yang bisa dibuat lagi. Prune tidak mencentangnya sendiri. Masukkan ke rencana kalau boleh dihapus.")
         }
         if isMerged {
             return tr("The code is merged, but the files below are not in git and differ from your main folder. Deleting the task would lose them. Copy what you need to the main folder, then scan again.",

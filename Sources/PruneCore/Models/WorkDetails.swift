@@ -18,6 +18,8 @@ public struct WorkDetails: Equatable, Sendable {
     public var commits: [Commit]
     /// Not committed yet. Nil when git could not tell.
     public var files: [ChangedFile]?
+    /// Ignored by git and only in this folder.
+    public var localFiles: [LocalFile] = []
     public var programs: [String]
     public var createdAt: Date?
 }

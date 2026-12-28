@@ -67,4 +67,4 @@ Pekerjaan atau folder bisa kamu centang sendiri, walaupun belum selesai. Prune t
 
 ## Kalau pekerjaan selesai tidak bisa dihapus
 
-Halamannya menyebut alasannya. Paling sering ada file lokal, seperti `.env`, yang berbeda dari yang ada di folder utamamu. Salin yang kamu butuhkan, hapus file itu dari pekerjaannya, lalu klik **Pindai ulang**.
+Halamannya menyebut alasannya. Paling sering ada file lokal, seperti `.env`, yang berbeda dari yang ada di folder utamamu. Di samping tiap file tertulis itu file apa: hasil build yang bisa dibuat lagi, pengaturan yang bisa berisi password, database, atau file yang tidak dikenal Prune. Kalau yang tersisa cuma hasil build, kamu bisa mencentang pekerjaannya sendiri. Selain itu, salin yang kamu butuhkan, hapus file itu dari pekerjaannya, lalu klik **Pindai ulang**.

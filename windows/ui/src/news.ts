@@ -2,6 +2,11 @@ import { tr } from './language'
 
 /** What changed for the user in each version, newest first. The website says the same. */
 export const news = () => [
+  { version: '0.8.0', lines: [
+    tr('Work shows the folder of each task next to its project, so you can find the one you see in File Explorer.', 'Pekerjaan menampilkan nama folder tiap pekerjaan di samping proyeknya, jadi gampang dicocokkan dengan yang kamu lihat di File Explorer.'),
+    tr('Files that exist only in one task now say what they are: build files, settings that may hold passwords, a database, or something Prune does not know.', 'File yang cuma ada di satu pekerjaan sekarang ada keterangannya: hasil build, pengaturan yang bisa berisi password, database, atau file yang tidak dikenal Prune.'),
+    tr('Fireworks while Prune scans, until 5 January. They follow Holiday decorations in the settings.', 'Kembang api saat Prune memindai, sampai 5 Januari. Ikut pilihan Hiasan musiman di pengaturan.'),
+  ] },
   { version: '0.7.0', lines: [
     tr('Work lists the dev servers that still run in your projects, with their port and who started them. Open one from there, or see how to stop it.', 'Pekerjaan menampilkan dev server yang masih jalan di proyekmu, lengkap dengan port dan siapa yang menyalakannya. Bisa dibuka dari situ, dan ada cara menghentikannya.'),
     tr('Choose which Docker volumes, containers and images to delete, one by one. Nothing is ticked for you.', 'Pilih volume, container, dan image Docker mana yang dihapus, satu per satu. Tidak ada yang dicentang otomatis.'),

@@ -66,10 +66,14 @@ export interface FolderWork {
   latest: { path: string; changedAt: number }
   bytes: number
 }
+/** What an ignored file most likely is. */
+export type LocalKind = 'rebuilt' | 'settings' | 'key' | 'database' | 'tool' | 'unknown'
 export interface WorkDetails {
   commits: { hash: string; date: number; subject: string }[]
   /** Null when git could not tell. */
   files: { path: string; kind: ChangedKind }[] | null
+  /** Ignored by git and only in this folder. */
+  localFiles: { path: string; kind: LocalKind }[]
   programs: string[]
   createdAt: number | null
 }
