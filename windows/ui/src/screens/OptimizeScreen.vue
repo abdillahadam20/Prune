@@ -13,6 +13,7 @@ import StartupList from '../components/StartupList.vue'
 import ToolCards from '../components/ToolCards.vue'
 import { appMemory, memory, tr } from '../language'
 import { appItems, isIdle, runOf, state, toggleApp, total } from '../state'
+import { isLinux } from '../system'
 
 const usage = computed(() => state.reading?.usage)
 const problems = computed(() => state.reading?.health.problems ?? [])
@@ -23,6 +24,7 @@ const title = computed(() => {
 })
 const subtitle = computed(() => problems.value.includes('swap')
   ? tr('When memory runs out, Windows parks part of it on the disk (the page file), and that slows your PC down.', 'Saat memori habis, Windows menitipkan isinya ke disk (page file), dan itu membuat PC lambat.')
+  : isLinux ? tr('See what each open app uses. To get memory back, close the app itself.', 'Lihat memori yang dipakai tiap app. Kalau mau lega, tutup app-nya langsung.')
   : tr('Closing apps you are not using gives their memory back. Tick the ones to close.', 'Menutup app yang tidak dipakai mengembalikan memorinya. Centang yang mau ditutup.'))
 const figures = computed(() => {
   if (!usage.value) return []
@@ -39,7 +41,7 @@ const idle = computed(() => (state.apps ?? []).filter(isIdle))
 /** Nothing counts as unused in the first half hour, and an empty list is a poor start. */
 const card = ref<Card>(idle.value.length ? 'idle' : 'open')
 const cards = computed(() => [
-  { id: 'idle' as Card, icon: Moon, title: tr('Not in use', 'Lama diam'), note: tr('for 30 minutes or more', '30 menit atau lebih'), value: state.apps ? String(idle.value.length) : undefined },
+  ...isLinux ? [] : [{ id: 'idle' as Card, icon: Moon, title: tr('Not in use', 'Lama diam'), note: tr('for 30 minutes or more', '30 menit atau lebih'), value: state.apps ? String(idle.value.length) : undefined }],
   { id: 'open' as Card, icon: AppWindow, title: tr('Open apps', 'App terbuka'), note: tr('everything that runs', 'semua yang jalan'), value: state.apps ? String(state.apps.length) : undefined },
   { id: 'memory' as Card, icon: Activity, title: tr('Memory graph', 'Grafik memori'), note: tr('last 5 minutes', '5 menit terakhir'), value: usage.value ? `${Math.round(usage.value.memoryUsed / usage.value.memoryTotal * 100)}%` : undefined },
   { id: 'startup' as Card, icon: Power, title: tr('At startup', 'Saat dinyalakan'), note: tr('opens with your PC', 'ikut menyala'), value: state.startup ? String(state.startup.filter((item) => item.isOn && !item.isMissing).length) : undefined },
@@ -66,6 +68,7 @@ const panel = computed(() => {
 const largest = computed(() => Math.max(...(state.apps ?? []).map((app) => app.memory), 1))
 
 function use(app: OpenApp) {
+  if (isLinux) return ''
   if (app.program) return tr('running ', 'menjalankan ') + app.program
   if (app.isInFront) return tr('in use now', 'sedang dipakai')
   const minutes = Math.floor(app.idleSeconds / 60)
@@ -91,10 +94,10 @@ function use(app: OpenApp) {
   <SplitView v-else>
     <p v-if="state.appsFailed" class="mb-6 text-amber">{{ tr('Windows did not tell which apps are open. Prune tries again by itself.', 'Windows tidak memberi tahu app apa saja yang terbuka. Prune akan mencoba lagi sendiri.') }}</p>
     <fieldset v-if="state.apps" :disabled="state.isRunningPlan" class="mb-8">
-      <GroupHeader :title="list.title" :remark="tr('you can open them again any time', 'ditutup, bisa dibuka lagi kapan saja')" />
+      <GroupHeader :title="list.title" :remark="isLinux ? '' : tr('you can open them again any time', 'ditutup, bisa dibuka lagi kapan saja')" />
       <p v-if="!list.apps.length" class="border-b border-line py-4 text-sm text-dim">{{ list.empty }}</p>
-      <label v-for="app in list.apps" :key="runOf(app)" class="flex h-[47px] items-center gap-3.5 border-b border-line" :class="app.program ? 'cursor-default' : 'cursor-pointer'">
-        <input type="checkbox" class="size-[18px] shrink-0 accent-brand" :disabled="app.program !== null" :checked="!app.program && state.ticked.has(runOf(app))" @change="toggleApp(app)" />
+      <label v-for="app in list.apps" :key="runOf(app)" class="flex h-[47px] items-center gap-3.5 border-b border-line" :class="app.program || isLinux ? 'cursor-default' : 'cursor-pointer'">
+        <input v-if="!isLinux" type="checkbox" class="size-[18px] shrink-0 accent-brand" :disabled="app.program !== null" :checked="!app.program && state.ticked.has(runOf(app))" @change="toggleApp(app)" />
         <AppBadge :app="app" :size="30" />
         <span class="min-w-0 flex-1 truncate text-[15px] font-medium">{{ app.name }}</span>
         <span class="w-[176px] shrink-0 truncate text-[13px] text-dim">{{ use(app) }}</span>
@@ -105,13 +108,14 @@ function use(app: OpenApp) {
     <div class="flex gap-3 rounded-lg bg-rail p-4 text-[13px] text-dim">
       <Lock :size="14" class="mt-0.5 shrink-0" />
       <div class="space-y-1.5">
-        <p>{{ tr('Apps are closed normally, the same as the X in their corner. Most apps ask first when something is not saved.', 'App ditutup secara normal, sama seperti tombol X di pojoknya. Kalau ada file belum disimpan, app-nya biasanya bertanya dulu.') }}</p>
-        <p>{{ tr('Servers and databases that an app runs stop with it. A terminal that is running a program cannot be ticked.', 'Server atau database yang dijalankan sebuah app ikut berhenti. Terminal yang sedang menjalankan program tidak bisa dicentang.') }}</p>
+        <p v-if="isLinux">{{ tr('Prune does not close apps on Linux yet, because it cannot make them ask you to save first.', 'Di Linux Prune belum bisa menutup app, karena app-nya belum tentu sempat bertanya soal file yang belum disimpan.') }}</p>
+        <p v-if="!isLinux">{{ tr('Apps are closed normally, the same as the X in their corner. Most apps ask first when something is not saved.', 'App ditutup secara normal, sama seperti tombol X di pojoknya. Kalau ada file belum disimpan, app-nya biasanya bertanya dulu.') }}</p>
+        <p v-if="!isLinux">{{ tr('Servers and databases that an app runs stop with it. A terminal that is running a program cannot be ticked.', 'Server atau database yang dijalankan sebuah app ikut berhenti. Terminal yang sedang menjalankan program tidak bisa dicentang.') }}</p>
         <p>{{ tr('App sizes count only what sits in memory now. What Windows parked in the page file is not in them.', 'Ukuran app hanya menghitung yang ada di memori sekarang. Yang dititipkan Windows ke page file tidak termasuk.') }}</p>
       </div>
     </div>
     <template #panel>
-      <SidePanel v-if="panel" :title="tr('Memory after closing', 'Memori setelah ditutup')" v-bind="panel" :note="tr('Apps are closed normally, so they can ask you to save first.', 'Ditutup dengan cara biasa, jadi app bisa meminta kamu menyimpan dulu.')" />
+      <SidePanel v-if="panel" :title="isLinux ? tr('Memory', 'Memori') : tr('Memory after closing', 'Memori setelah ditutup')" v-bind="panel" :note="isLinux ? '' : tr('Apps are closed normally, so they can ask you to save first.', 'Ditutup dengan cara biasa, jadi app bisa meminta kamu menyimpan dulu.')" />
     </template>
   </SplitView>
 </template>

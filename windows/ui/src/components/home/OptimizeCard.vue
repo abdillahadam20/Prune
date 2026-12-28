@@ -12,7 +12,7 @@ const summary = computed(() => {
   const usage = state.reading?.usage
   if (!usage) return tr('Reading memory…', 'Membaca memori…')
   const percent = Math.round(usage.memoryUsed / usage.memoryTotal * 100)
-  return tr(`Memory ${percent}% used, `, `Memori terpakai ${percent}%, `) + (usage.swapUsed ? `page file ${memory(usage.swapUsed)} GB` : tr('no page file', 'page file tidak dipakai'))
+  return tr(`Memory ${percent}% used, `, `Memori terpakai ${percent}%, `) + (usage.swapUsed ? `${tr('page file', 'page file')} ${memory(usage.swapUsed)} GB` : tr('no page file', 'page file tidak dipakai'))
 })
 </script>
 

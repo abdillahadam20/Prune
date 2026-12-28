@@ -6,6 +6,7 @@ import {
 import { ago, counted, sameFolder, tr } from './language'
 import { rescan, state } from './state'
 import { folderName } from './wording'
+import { slash } from './system'
 
 /** The Mac draws this many diff lines and says how many it left out. */
 export const MOST_LINES = 400
@@ -255,7 +256,7 @@ export const gitRepos = computed(() => {
 export interface ProjectRow { repo: string; title: string; subtitle: string; note: string | null }
 export interface ProjectGroup { title: string; rows: ProjectRow[] }
 
-const parent = (path: string) => path.split(/[\\/]/).slice(0, -1).join('\\')
+const parent = (path: string) => path.split(/[\\/]/).slice(0, -1).join(slash)
 
 /** A folder made by a tool, such as `.vscode`, rather than by the user. */
 const isFromTool = (repo: string) => repo.split(/[\\/]/).slice(1, -1).some((part) => part.startsWith('.'))

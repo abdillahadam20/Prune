@@ -4,12 +4,14 @@ import type { Category, DockerThing, LocalKind, Outcome, Reason, RunningServer, 
 import { ago, counted, tr } from './language'
 import { pullSummary } from './pulls'
 import type { Section } from './state'
+import { isLinux } from './system'
 
 export const sections: Record<Section, { title: () => string; icon: Component }> = {
   overview: { title: () => tr('Home', 'Beranda'), icon: House },
   clean: { title: () => tr('Clean', 'Bersihkan'), icon: Trash2 },
   optimize: { title: () => tr('Optimize', 'Optimalkan'), icon: MemoryStick },
-  uninstall: { title: () => 'Uninstall', icon: PackageX },
+  // On Linux Prune only shows them.
+  uninstall: { title: () => isLinux ? tr('Apps', 'Aplikasi') : 'Uninstall', icon: PackageX },
   disk: { title: () => tr('Disk map', 'Jelajah disk'), icon: Grid2x2 },
   work: { title: () => tr('Work', 'Pekerjaan'), icon: GitBranch },
   git: { title: () => 'Git', icon: GitGraph },
@@ -140,7 +142,8 @@ export function remark(outcome: Outcome): string | null {
   if (outcome.kind !== 'done') return reasons[outcome.reason]()
   if (!outcome.note) return null
   if (outcome.note.kind === 'branchKept') return tr('Git kept the branch', 'Branch-nya disimpan oleh git')
-  if (outcome.note.kind === 'insideDocker') return tr('Free inside Docker. Windows may get the room back later, or not until Docker shrinks its disk file', 'Sudah kosong di Docker. Ruangnya bisa jadi baru kembali ke Windows setelah Docker mengecilkan file disk-nya')
+  // On Linux Docker keeps its files in plain folders, so the room is back at once.
+  if (outcome.note.kind === 'insideDocker') return isLinux ? '' : tr('Free inside Docker. Windows may get the room back later, or not until Docker shrinks its disk file', 'Sudah kosong di Docker. Ruangnya bisa jadi baru kembali ke Windows setelah Docker mengecilkan file disk-nya')
   const { kind, count } = outcome.note
   if (kind === 'helpersRunning') return tr(count === 1 ? 'Closed, but 1 part of it still runs in the background, so its memory is still in use' : `Closed, but ${count} parts of it still run in the background, so their memory is still in use`, `Sudah ditutup, tapi ${count} bagiannya masih jalan di belakang, jadi memorinya masih dipakai`)
   if (kind === 'leftoversMoved') return tr('Its leftover files are in the Recycle Bin', 'Sisa filenya ada di Recycle Bin')

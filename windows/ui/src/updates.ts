@@ -1,7 +1,8 @@
 import { reactive, ref, watch } from 'vue'
-import { appVersion, checkUpdate, downloadUpdate, startUpdate, type UpdateProblem } from './api'
+import { appVersion, checkUpdate, downloadUpdate, openReleasePage, startUpdate, type UpdateProblem } from './api'
 import { git } from './git'
 import { tr } from './language'
+import { isLinux } from './system'
 import { isGivingFeedback } from './feedback'
 import { state } from './state'
 import { tour } from './tour'
@@ -74,6 +75,8 @@ export async function check() {
 export async function install() {
   updates.isAsking = false
   if (updates.step.kind !== 'found') return
+  // A package needs a password, so on Linux the user installs it. The button stays until the new one is there.
+  if (isLinux) { void openReleasePage(); return }
   updates.step = { kind: 'installing', version: updates.step.version }
   try {
     await downloadUpdate()

@@ -1,7 +1,8 @@
 import { tr } from './language'
+import { isLinux } from './system'
 
 /** What changed for the user in each version, newest first. The website says the same. */
-export const news = () => [
+const all = () => [
   { version: '0.8.0', lines: [
     tr('Work shows the folder of each task next to its project, so you can find the one you see in File Explorer.', 'Pekerjaan menampilkan nama folder tiap pekerjaan di samping proyeknya, jadi gampang dicocokkan dengan yang kamu lihat di File Explorer.'),
     tr('Files that exist only in one task now say what they are: build files, settings that may hold passwords, a database, or something Prune does not know.', 'File yang cuma ada di satu pekerjaan sekarang ada keterangannya: hasil build, pengaturan yang bisa berisi password, database, atau file yang tidak dikenal Prune.'),
@@ -44,3 +45,6 @@ export const news = () => [
   ] },
   { version: '0.2.0', lines: [tr('The first version for Windows.', 'Versi pertama untuk Windows.')] },
 ]
+
+/** Prune for Linux is younger, and has nothing to tell about versions it did not have. */
+export const news = () => isLinux ? all().slice(0, 1) : all()

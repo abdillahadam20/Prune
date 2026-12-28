@@ -13,6 +13,7 @@ import SplitView from '../components/SplitView.vue'
 import ToolCards from '../components/ToolCards.vue'
 import { advice, close, current, currentParts, currentPath, disk, folderBytes, groupOf, groups, join, measure, name, open, shares, show, total, up, type DiskGroup } from '../disk'
 import { gigabytes, tr } from '../language'
+import { isLinux } from '../system'
 
 type Card = 'map' | 'largest' | 'tools'
 const card = ref<Card>('map')
@@ -102,7 +103,7 @@ function openPart(child: string) {
     </div>
 
     <div v-else-if="!disk.folders" class="max-w-[560px]">
-      <p class="text-[15px] leading-relaxed text-dim">{{ tr('Prune measures your own folders, AppData, Program Files, ProgramData and Windows. It only reads sizes and names, and nothing changes. Links, junctions and files that live only in the cloud take no space here.', 'Prune mengukur folder milikmu, AppData, Program Files, ProgramData, dan Windows. Yang dibaca hanya ukuran dan nama, dan tidak ada yang berubah. Link, junction, dan file yang hanya ada di cloud tidak dihitung.') }}</p>
+      <p class="text-[15px] leading-relaxed text-dim">{{ isLinux ? tr('Prune measures everything in your home folder, and /usr, /var and /opt, where Linux and your apps are. It only reads sizes and names, and nothing changes. Links and other disks inside a folder are not counted.', 'Prune mengukur semua isi folder home kamu, lalu /usr, /var, dan /opt tempat Linux dan app-mu berada. Yang dibaca hanya ukuran dan nama, dan tidak ada yang berubah. Link dan disk lain di dalam folder tidak dihitung.') : tr('Prune measures your own folders, AppData, Program Files, ProgramData and Windows. It only reads sizes and names, and nothing changes. Links, junctions and files that live only in the cloud take no space here.', 'Prune mengukur folder milikmu, AppData, Program Files, ProgramData, dan Windows. Yang dibaca hanya ukuran dan nama, dan tidak ada yang berubah. Link, junction, dan file yang hanya ada di cloud tidak dihitung.') }}</p>
       <p v-if="disk.isMeasuring" class="mt-6 flex h-9 items-center gap-2.5 text-dim"><LoaderCircle :size="15" class="animate-spin" />{{ tr('Measuring folders…', 'Mengukur folder…') }}</p>
       <button v-else class="mt-6 flex h-9 items-center gap-2 rounded-lg bg-brand px-3.5 text-[13.5px] font-semibold text-white hover:bg-brand/85" @click="measure">
         <ScanSearch :size="15" />{{ tr('Measure the disk', 'Ukur disk') }}
@@ -123,7 +124,7 @@ function openPart(child: string) {
         </template>
       </SplitView>
       <DiskRows v-else :key="card" :folders="card === 'tools' ? tools : folders" @open="show" />
-      <p class="mt-5 text-[13px] text-dim">{{ tr('System files and folders Windows protects are not counted. Neither are files that exist only in the cloud.', 'File sistem dan folder yang dilindungi Windows tidak ikut dihitung. File yang hanya ada di cloud juga tidak.') }}</p>
+      <p class="mt-5 text-[13px] text-dim">{{ isLinux ? tr('Folders that only an administrator may read are not counted.', 'Folder yang hanya boleh dibaca administrator tidak ikut dihitung.') : tr('System files and folders Windows protects are not counted. Neither are files that exist only in the cloud.', 'File sistem dan folder yang dilindungi Windows tidak ikut dihitung. File yang hanya ada di cloud juga tidak.') }}</p>
     </template>
   </template>
 </template>

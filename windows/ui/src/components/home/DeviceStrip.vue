@@ -5,6 +5,7 @@ import type { DiskState } from '../../api'
 import { disk } from '../../disk'
 import { counted, gigabytes, memory, tr } from '../../language'
 import { state } from '../../state'
+import { isLinux } from '../../system'
 
 /** What this PC is, in one row. What Windows does not tell is left out. */
 const healthWords: Record<NonNullable<DiskState['health']>, () => string> = {
@@ -21,7 +22,7 @@ const facts = computed(() => {
   for (const drive of disk.drives) {
     const known = diskStates.find(({ path }) => path === drive.path)
     list.push({
-      icon: HardDrive, name: `${known?.kind ?? 'Disk'} ${drive.path.slice(0, 2)}`, value: gigabytes(drive.total),
+      icon: HardDrive, name: `${known?.kind ?? 'Disk'} ${isLinux ? drive.label : drive.path.slice(0, 2)}`.trim(), value: gigabytes(drive.total),
       note: [known?.health && healthWords[known.health](), known?.celsius != null && `${known.celsius} °C`].filter(Boolean).join(', '),
       tint: known?.health === 'bad' ? 'text-red' : known?.health === 'warning' ? 'text-amber' : undefined,
     })

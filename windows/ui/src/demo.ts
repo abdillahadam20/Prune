@@ -2,6 +2,7 @@ import type { Device, DiskState, DockerContents, DockerEntry, DockerThing, Runni
   Category, ChosenFolder, Cleanable, CommitDetails, CommitFile, DiffLine, DiskContents, DiskFolder, DiskPart, Drive, BranchLine, GitBranch, GitCommit, GitCopy,
   FolderContents, FolderEntry, FolderWork, GitHistory, GitOutcome, GitRef, GraphRow, InstalledApp, LocalKind, OpenApp, OwnPullRequest, PullProblem, PullRequest, Pulls, Ran, Reading, State, Work, WorkDetails, WorkItem,
 } from './api'
+import { isLinux } from './system'
 
 const GB = 1_073_741_824
 const GiB = 1_073_741_824
@@ -130,7 +131,7 @@ const apps = [
 
 const program = (name: string, appBytes: number, leftoverBytes: number, days: number, evidence: InstalledApp['evidence'], isRunning = false, blocker: InstalledApp['blocker'] = null): InstalledApp => ({
   id: `pc64:${name}`, name, publisher: null, installedAt: Date.now() / 1000 - (days + appBytes * 90 + 3) * day, leftoverSizes: leftoverBytes ? [leftoverBytes * GB * 0.8, leftoverBytes * GB * 0.2] : [], lastSign: evidence && Date.now() / 1000 - days * day, evidence, leftovers: leftoverBytes ? [`C:\\Users\\dina\\AppData\\Roaming\\${name}`, `C:\\Users\\dina\\AppData\\Local\\${name}`] : [],
-  appBytes: appBytes * GB, leftoverBytes: leftoverBytes * GB, isRunning, blocker, isRare: days > 90 && !!evidence && !isRunning,
+  appBytes: appBytes * GB, leftoverBytes: leftoverBytes * GB, isRunning, blocker, isRare: !isLinux && days > 90 && !!evidence && !isRunning,
 })
 const installed = [
   program('Android Studio', 3.4, 1.1, 212, 'opened'), program('Blender', 1.3, 0.2, 154, 'opened'), program('OBS Studio', 0.5, 0.1, 131, 'dataChanged'), program('Google Chrome', 0.8, 0, 0, 'opened', true),
@@ -548,3 +549,23 @@ export const answers: Record<string, unknown> = {
   open_apps: apps, open_startup_list: null, scan_installed: slowly(installed), open_app_settings: null, open_feedback: null, open_support: null, send_feedback: ({ note }: { note: { text: string } }) => (note.text.includes('offline') ? 'offline' : 'sent'),
   git_working_copy: gitWorkingCopy, git_file_diff: gitFileDiff, git_branches: ({ repo }: { repo: string }) => branchLists[repo] ?? [],
 }
+
+/** The same made-up data as it would look on Linux, and back again for what the screens ask. */
+const places: [string, string][] = [
+  ['C:\\Users\\dina\\AppData\\Local', '/home/dina/.cache'], ['C:\\Users\\dina\\AppData\\Roaming', '/home/dina/.config'], ['C:\\Users\\dina', '/home/dina'],
+  ['C:\\Program Files', '/opt'], ['C:\\ProgramData', '/var'], ['C:\\Windows', '/usr'], ['D:\\', '/media/dina/Data'], ['C:\\', '/'],
+]
+function mapped(value: unknown, change: (text: string) => string): unknown {
+  if (typeof value === 'string') return change(value)
+  if (Array.isArray(value)) return value.map((item) => mapped(item, change))
+  if (value && typeof value === 'object' && !(value instanceof ArrayBuffer)) return Object.fromEntries(Object.entries(value).map(([name, item]) => [name, mapped(item, change)]))
+  return value
+}
+export const asOnLinux = (value: unknown) => mapped(value, (text) => {
+  const place = places.find(([windows]) => text.startsWith(windows))
+  return (place ? text.replace(place[0], place[1]) : text).replace(/^(.*\\.*)$/, (path) => path.replaceAll('\\', '/')).replace(/^Windows 11.*/, 'Ubuntu 24.04 LTS').replace(/^Windows( Terminal)?$/, (_, app?: string) => app ? 'Terminal' : '')
+})
+export const asOnWindows = (value: unknown) => mapped(value, (text) => {
+  const place = places.find(([, linux]) => text === linux || text.startsWith(linux === '/' ? linux : `${linux}/`))
+  return place ? text.replace(place[1], place[0]).replaceAll('/', '\\') : text
+})
