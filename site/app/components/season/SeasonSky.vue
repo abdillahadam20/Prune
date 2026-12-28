@@ -1,5 +1,6 @@
 <script setup lang="ts">
 // Falling snow and fireworks beside the headline. Decoration only, never in the way of a click.
+// The browser stops all of it while it is scrolled away.
 const flakes = Array.from({ length: 44 }, (_, i) => {
   const random = (salt: number) => { const x = Math.sin(i * 12.9898 + salt * 78.233) * 43758.5453; return x - Math.floor(x) }
   const seconds = 14 + random(3) * 14
@@ -8,7 +9,7 @@ const flakes = Array.from({ length: 44 }, (_, i) => {
 </script>
 
 <template>
-  <div class="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+  <div class="pointer-events-none absolute inset-0 overflow-hidden [content-visibility:auto]" aria-hidden="true">
     <div v-for="(flake, i) in flakes" :key="i" class="flake" :style="flake" />
     <div class="absolute inset-x-0 top-0 mx-auto max-w-[1440px] max-xl:hidden">
       <SeasonFirework class="absolute top-[132px] left-[18px] w-[208px] [--at:.2s] [--every:6.4s]" color="var(--primary)" tip="#e0a02c" />

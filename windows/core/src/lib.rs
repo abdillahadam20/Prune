@@ -31,6 +31,7 @@ pub mod installed;
 mod linux;
 pub mod local_files;
 pub mod open_in;
+pub mod parallel;
 #[cfg(unix)]
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 mod packages;

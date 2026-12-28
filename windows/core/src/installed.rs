@@ -3,6 +3,7 @@
 use crate::disk_map::Places;
 use crate::folder_size::FolderSize;
 use crate::icons::IconSource;
+use crate::parallel;
 use crate::paths::{is_inside, is_link, key};
 use crate::processes::RunningProcess;
 use crate::registry::{Hive, Key};
@@ -79,9 +80,11 @@ pub(crate) struct Entry {
 /// Biggest first, with sizes.
 pub fn scan(places: &Places, processes: &[RunningProcess]) -> Vec<InstalledApp> {
     let mut apps = find(places, processes);
-    for app in &mut apps {
-        if let Some(folder) = &app.folder { app.app_bytes = FolderSize::measure(folder).freeable() }
-        app.leftover_sizes = app.leftovers.iter().map(|folder| FolderSize::measure(folder).freeable()).collect();
+    let size = |folder: &PathBuf| FolderSize::measure(folder).freeable();
+    let sizes = parallel::each(&apps, parallel::SIZES, |app| (app.folder.as_ref().map(size), app.leftovers.iter().map(size).collect()));
+    for (app, (own, leftovers)) in apps.iter_mut().zip(sizes) {
+        if let Some(bytes) = own { app.app_bytes = bytes }
+        app.leftover_sizes = leftovers;
         app.leftover_bytes = app.leftover_sizes.iter().sum();
     }
     apps.sort_by(|a, b| (b.app_bytes + b.leftover_bytes).cmp(&(a.app_bytes + a.leftover_bytes)).then_with(|| a.name.cmp(&b.name)));

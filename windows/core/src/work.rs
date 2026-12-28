@@ -1,6 +1,6 @@
 //! Git worktrees and how far along each of them is. Only reads.
 
-use crate::paths;
+use crate::{parallel, paths};
 use crate::processes::{self, RunningProcess};
 use crate::pull_requests::PullRequest;
 use crate::servers::{self, RunningServer};
@@ -151,20 +151,10 @@ pub fn scan(roots: &[PathBuf]) -> WorkScan {
     repos.sort_by_key(|repo| paths::key(repo));
     repos.dedup_by_key(|repo| paths::key(repo));
     let processes = processes::all().unwrap_or_default();
-    let next = std::sync::atomic::AtomicUsize::new(0);
-    let items = std::sync::Mutex::new(vec![]);
-    // Git waits for the disk most of the time, but too many at once would slow the PC down.
-    std::thread::scope(|threads| {
-        for _ in 0..repos.len().min(6) {
-            threads.spawn(|| {
-                while let Some(repo) = repos.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
-                    let found = inspect_repo(repo, &processes);
-                    items.lock().unwrap().extend(found);
-                }
-            });
-        }
-    });
-    let mut items: Vec<WorkItem> = items.into_inner().unwrap();
+    // First the worktrees of every project, then all of those together: one project alone can have dozens.
+    let found = parallel::each(&repos, parallel::GIT, |repo| { let bases = base_refs(repo); worktrees(repo).into_iter().map(|tree| (repo, bases.clone(), tree)).collect::<Vec<_>>() });
+    let found: Vec<_> = found.into_iter().flatten().collect();
+    let mut items = parallel::each(&found, parallel::GIT, |(repo, bases, tree)| inspect(tree.clone(), repo, bases, &processes));
     items.sort_by(|a, b| a.worktree.path.cmp(&b.worktree.path));
     let folders: Vec<PathBuf> = items.iter().map(|item| item.worktree.path.clone()).collect();
     let found = servers::scan(&folders);

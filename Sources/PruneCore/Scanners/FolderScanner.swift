@@ -34,17 +34,19 @@ public enum FolderScanner {
 
     /// Looks at one folder the user chose. Prune finds out itself what is git and what is not:
     /// projects are listed as projects, every other folder directly inside as one piece of work.
-    public static func scan(chosen root: URL, home: URL = FileManager.default.homeDirectoryForCurrentUser,
+    /// Projects in `known`, from a scan just before this one, are not read again.
+    public static func scan(chosen root: URL, known: [WorkItem] = [], home: URL = FileManager.default.homeDirectoryForCurrentUser,
                             now: Date = Date()) async -> ChosenFolder {
         guard isPlainFolder(root) else { return ChosenFolder(url: root, isReachable: false, repos: [], folders: []) }
         let repos = RepoFinder.repos(under: root)
         // Another scan of Prune's own may be running git in these folders.
         let processes = ProcessScanner.all().filter { $0.name != "git" }
-        let items = await withTaskGroup(of: [WorkItem].self) { group in
+        let mains = Dictionary(known.filter(\.worktree.isMain).map { ($0.repo.path, $0) }) { first, _ in first }
+        let items: [WorkItem] = await withTaskGroup(of: WorkItem?.self) { group in
             for repo in repos {
-                group.addTask { WorkScanner.inspect(repo: repo, processes: processes).filter(\.worktree.isMain) }
+                if let item = mains[repo.path] { group.addTask { item } } else { group.addTask { WorkScanner.inspectMain(repo: repo, processes: processes) } }
             }
-            return await group.reduce(into: []) { $0 += $1 }
+            return await group.reduce(into: []) { if let item = $1 { $0.append(item) } }
         }
         var chosen = ChosenFolder(url: root, isReachable: true, repos: items, folders: [])
         guard !hasGit(root) else { return chosen }

@@ -232,7 +232,14 @@ fn started_at(pid: u32) -> Option<u64> {
 
 /// "Google Chrome", from the program file itself, or else the name of the file.
 fn title(node: &Node) -> String {
-    let described = node.program.as_deref().and_then(|program| described(program, FileText::Description));
+    // The list is made every few seconds, and the file only changes with an update.
+    type Known = HashMap<(PathBuf, Option<std::time::SystemTime>), Option<String>>;
+    static KNOWN: std::sync::Mutex<Option<Known>> = std::sync::Mutex::new(None);
+    let described = node.program.as_deref().and_then(|program| {
+        let key = (program.to_path_buf(), std::fs::metadata(program).and_then(|meta| meta.modified()).ok());
+        let Ok(mut known) = KNOWN.lock() else { return described(program, FileText::Description) };
+        known.get_or_insert_default().entry(key).or_insert_with(|| described(program, FileText::Description)).clone()
+    });
     described.unwrap_or_else(|| {
         let mut letters = node.name.chars();
         letters.next().map_or_else(|| "?".into(), |first| first.to_uppercase().chain(letters).collect())

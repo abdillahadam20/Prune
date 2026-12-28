@@ -18,7 +18,7 @@ use prune_core::cleaner::{self, Outcome};
 use prune_core::folder_size::FolderSize;
 use prune_core::folders::{self, ChosenFolder, FolderWork};
 use prune_core::pull_requests::is_on_github;
-use prune_core::{apps, disk_map, docker, health, paths, processes, uninstaller, usage, work};
+use prune_core::{apps, disk_map, docker, health, parallel, paths, processes, uninstaller, usage, work};
 use browse::{Browsed, ChosenFile};
 use prune_core::folder_contents::Guard;
 use installed::Installed;
@@ -151,15 +151,14 @@ async fn scan_clean(scanned: State<'_, Scanned>) -> Result<Cleanable, String> {
     let found = spawn_blocking(move || {
         // Beside the rest, because Docker can take a while to answer.
         let docker = std::thread::spawn(docker::contents);
-        let worktrees = items.iter()
-            .filter(|item| !item.worktree.is_main || shown.contains(&item.repo))
-            .map(|item| TaskSize { path: item.worktree.path.clone(), bytes: FolderSize::measure(&item.worktree.path).freeable() }).collect();
+        let shown: Vec<PathBuf> = items.into_iter().filter(|item| !item.worktree.is_main || shown.contains(&item.repo)).map(|item| item.worktree.path).collect();
+        let worktrees = parallel::each(&shown, parallel::SIZES, |path| TaskSize { path: path.clone(), bytes: FolderSize::measure(path).freeable() });
         // Without the list of open programs no cache is offered.
-        let mut caches: Vec<FoundCache> = processes::all().map_or(vec![], |open| caches::ALL.iter().map(|cache| {
+        let mut caches: Vec<FoundCache> = processes::all().map_or(vec![], |open| parallel::each(caches::ALL, parallel::SIZES, |cache| {
             let mut size = FolderSize::default();
             for path in cache.contents(&places, &open) { size.add(FolderSize::measure(&path)) }
             FoundCache { id: cache.id, name: cache.name, is_tool: cache.is_tool(), starts_ticked: true, path: cache.place(&places), bytes: size.freeable() }
-        }).filter(|cache| cache.bytes > 0).collect());
+        }).into_iter().filter(|cache| cache.bytes > 0).collect());
         let docker = docker.join().ok().flatten();
         caches.extend(docker.iter().flat_map(docker::Contents::parts)
             .map(|(part, bytes)| FoundCache { id: part.id(), name: "Docker", is_tool: true, starts_ticked: part.starts_ticked(), path: PathBuf::new(), bytes }));
