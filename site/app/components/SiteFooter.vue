@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import { Coffee, Heart } from '@lucide/vue'
+import { repoUrl as REPO, supportWays } from '@/data/support'
 
 const { t, locale } = useI18n()
 const localePath = useLocalePath()
 const { isEnabled, isAsking } = useAnalytics()
 const mark = useAsset('/img/prune-mark.svg')
 
-const REPO = 'https://github.com/abdillahadam20/Prune'
 const groups = computed(() => [
   { title: 'Prune', links: [
     { text: t('nav.download'), to: `${localePath('/')}#download` },
@@ -25,14 +24,7 @@ const groups = computed(() => [
     { text: t('footer.license'), href: `${REPO}/blob/main/LICENSE` },
   ] },
 ])
-// Saweria is for people in Indonesia, so it comes first there and last elsewhere.
-const support = computed(() => {
-  const ways = [
-    { text: 'GitHub Sponsors', href: 'https://github.com/sponsors/abdillahadam20', icon: Heart },
-    { text: 'Saweria', href: 'https://saweria.co/adamabdillah20', icon: Coffee },
-  ]
-  return locale.value === 'id' ? ways.reverse() : ways
-})
+const support = computed(() => supportWays(locale.value))
 const link = 'text-foreground no-underline hover:text-primary'
 </script>
 

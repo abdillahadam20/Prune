@@ -3,9 +3,10 @@ import { Button } from '@/components/ui/button'
 
 const { t } = useI18n()
 const localePath = useLocalePath()
+const newYear = useNewYear()
 
 const icon = useAsset('/img/prune-icon.svg')
-const guide = computed(() => localePath('/guide'))
+const video = computed(() => ({ path: localePath('/'), hash: '#video' }))
 
 const ready = ['mac', 'windows'] as const
 // Linux waits, and says so in words, not only in a lighter colour.
@@ -14,8 +15,11 @@ const mark = 'size-[15px] opacity-60'
 </script>
 
 <template>
-  <section class="bg-dots -mt-[72px] pt-[142px] pb-[72px] text-center">
-    <div class="wrap">
+  <section class="bg-dots relative -mt-[72px] pt-[142px] pb-[72px] text-center">
+    <SeasonSky v-if="newYear" />
+    <div class="wrap relative">
+      <!-- Above the icon, where there is room, so nothing moves when it appears. -->
+      <p v-if="newYear" class="absolute inset-x-0 -top-[34px] font-semibold text-deep">{{ t('hero.newYear', { year: newYear }) }}</p>
       <img
         :src="icon"
         alt=""
@@ -25,11 +29,11 @@ const mark = 'size-[15px] opacity-60'
       >
       <h1 class="text-[clamp(44px,7vw,92px)]">{{ t('hero.line1') }}<br>{{ t('hero.line2') }}</h1>
       <p class="mx-auto mt-5 max-w-[33em] text-[clamp(18px,1.7vw,21px)] text-balance text-muted-foreground">{{ t('hero.sub') }}</p>
-      <BrewCode class="mx-auto mt-[34px] max-w-[540px]" />
+      <div class="relative mx-auto mt-[34px] max-w-[540px]"><SeasonSnowCap v-if="newYear" /><BrewCode /></div>
       <div class="mt-4 flex flex-wrap items-center justify-center gap-3">
-        <DownloadButton />
+        <div class="relative"><SeasonSnowCap v-if="newYear" /><DownloadButton /></div>
         <Button as-child variant="secondary" size="pill-lg">
-          <NuxtLink class="no-underline" :to="guide">{{ t('hero.guide') }}</NuxtLink>
+          <NuxtLink class="no-underline" :to="video">{{ t('hero.video') }}</NuxtLink>
         </Button>
       </div>
       <p class="mt-[18px] text-[14.5px] text-muted-foreground">{{ t('hero.small') }}<DownloadCount /></p>
@@ -45,7 +49,10 @@ const mark = 'size-[15px] opacity-60'
       </ul>
     </div>
 
-    <HeroDemo />
-    <p class="mt-[18px] px-gutter text-[14.5px] text-muted-foreground">{{ t('demo.hint') }}</p>
+    <div class="relative">
+      <SeasonGround v-if="newYear" />
+      <HeroDemo class="relative" />
+    </div>
+    <p class="relative mt-[18px] px-gutter text-[14.5px] text-muted-foreground">{{ t('demo.hint') }}</p>
   </section>
 </template>

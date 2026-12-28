@@ -5,12 +5,13 @@
     "guideTitle": "Prune guide: {title}"
   },
   "nav": {
-    "screens": "Screens",
+    "screens": "Features",
     "safety": "Safety",
     "questions": "Questions",
     "guide": "Guide",
     "blog": "Blog",
     "github": "GitHub",
+    "support": "Support",
     "download": "Download",
     "menu": "Menu"
   },
@@ -51,10 +52,11 @@
     }
   },
   "hero": {
+    "newYear": "Happy new year {year}",
     "line1": "Your Mac grew wild.",
     "line2": "Prune it back.",
-    "sub": "Prune finds finished git worktrees, caches, idle apps and apps you never open. You pick what goes.",
-    "guide": "Read the guide",
+    "sub": "Prune finds finished work, caches and apps you never open. You pick what goes.",
+    "video": "Watch the video",
     "small": "Free and open source, for macOS 14 or later and Windows 10 or 11",
     "downloads": "Downloaded {count} times"
   },
@@ -259,6 +261,19 @@
     "title": "This page is not here",
     "description": "The address may have changed, or the page was never written. The guide and the start page are still where they were.",
     "back": "Back to the start"
+  },
+  "video": {
+    "title": "See Prune at work.",
+    "sub": "Half a minute, recorded from the app with sample data.",
+    "label": "Prune scans a Mac, shows what can go, asks, and cleans up"
+  },
+  "support": {
+    "title": "Support Prune",
+    "text": "Prune is free. If it helped you, you can support it.",
+    "saweria": "QRIS and Indonesian e-wallets",
+    "sponsors": "By card, through GitHub",
+    "star": "Star it on GitHub",
+    "starNote": "Free, and a big help"
   },
   "footer": {
     "license": "MIT license",

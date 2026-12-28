@@ -65,7 +65,8 @@ export default defineNuxtConfig({
       failOnError: true,
       // /guide is guide.html, so the host answers without a redirect to /guide/.
       autoSubfolderIndex: false,
-      routes: ['/robots.txt', '/llms.txt'],
+      // The language menu is closed in the page's HTML, so /id is named here.
+      routes: ['/id', '/robots.txt', '/llms.txt'],
     },
   },
 })

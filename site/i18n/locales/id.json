@@ -5,12 +5,13 @@
     "guideTitle": "Panduan Prune: {title}"
   },
   "nav": {
-    "screens": "Layar",
+    "screens": "Fitur",
     "safety": "Keamanan",
     "questions": "Pertanyaan",
     "guide": "Panduan",
     "blog": "Blog",
     "github": "GitHub",
+    "support": "Dukung",
     "download": "Unduh",
     "menu": "Menu"
   },
@@ -51,10 +52,11 @@
     }
   },
   "hero": {
+    "newYear": "Selamat tahun baru {year}",
     "line1": "Mac kamu mulai penuh?",
     "line2": "Rapikan dengan Prune.",
-    "sub": "Prune menemukan worktree git yang sudah selesai, cache, app yang menganggur, dan app yang tidak pernah kamu buka. Kamu yang pilih mana yang dibuang.",
-    "guide": "Baca panduan",
+    "sub": "Prune menemukan pekerjaan yang sudah selesai, cache, dan app yang tidak pernah kamu buka. Kamu yang pilih mana yang dibuang.",
+    "video": "Lihat videonya",
     "small": "Gratis dan open source, untuk macOS 14 ke atas dan Windows 10 atau 11",
     "downloads": "Sudah diunduh {count} kali"
   },
@@ -259,6 +261,19 @@
     "title": "Halaman ini tidak ada",
     "description": "Alamatnya mungkin sudah berubah, atau halamannya memang belum ditulis. Panduan dan halaman awal masih di tempatnya.",
     "back": "Kembali ke awal"
+  },
+  "video": {
+    "title": "Lihat Prune bekerja.",
+    "sub": "Setengah menit, direkam dari aplikasinya dengan data contoh.",
+    "label": "Prune memindai Mac, menampilkan yang bisa dihapus, bertanya, lalu membersihkan"
+  },
+  "support": {
+    "title": "Dukung Prune",
+    "text": "Prune gratis. Kalau terbantu, kamu bisa ikut mendukung.",
+    "saweria": "QRIS dan e-wallet",
+    "sponsors": "Pakai kartu, lewat GitHub",
+    "star": "Beri bintang di GitHub",
+    "starNote": "Gratis, dan sangat membantu"
   },
   "footer": {
     "license": "Lisensi MIT",

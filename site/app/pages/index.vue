@@ -28,6 +28,7 @@ useJsonLd(() => ({
     <HeroSection />
     <div class="px-[clamp(8px,1.6vw,24px)]"><ScreenTabs /></div>
     <PromisesSection />
+    <VideoSection />
     <InstallSection />
     <FaqSection />
     <div class="px-[clamp(8px,1.6vw,24px)]"><GetSection /></div>
