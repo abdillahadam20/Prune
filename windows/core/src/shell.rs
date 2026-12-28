@@ -6,6 +6,8 @@ use std::time::{Duration, Instant};
 pub fn command(program: &str) -> Command {
     let mut command = Command::new(program);
     command.stdin(Stdio::null());
+    #[cfg(target_os = "linux")]
+    without_our_libraries(&mut command);
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -13,6 +15,27 @@ pub fn command(program: &str) -> Command {
         command.creation_flags(CREATE_NO_WINDOW);
     }
     command
+}
+
+/// Starts something that goes on by itself, such as a window.
+pub fn start(command: &mut Command) -> Result<(), String> {
+    let mut child = command.spawn().map_err(|error| error.to_string())?;
+    // Elsewhere than on Windows an ended program stays on the list until someone asks how it ended.
+    if !cfg!(windows) { std::thread::spawn(move || child.wait()); }
+    Ok(())
+}
+
+/// An AppImage brings its own libraries and points every program it starts at them. Those of the system would break on that.
+#[cfg(target_os = "linux")]
+fn without_our_libraries(command: &mut Command) {
+    let Some(own) = std::env::var_os("APPDIR").filter(|folder| !folder.is_empty()) else { return };
+    let own = own.to_string_lossy().into_owned();
+    for (name, value) in std::env::vars_os() {
+        let value = value.to_string_lossy();
+        if !value.contains(&own) || name == "APPDIR" { continue }
+        let kept: Vec<&str> = value.split(':').filter(|part| !part.is_empty() && !part.starts_with(&own)).collect();
+        if kept.is_empty() { command.env_remove(&name); } else { command.env(&name, kept.join(":")); }
+    }
 }
 
 /// Runs a tool and waits at most `wait`, then kills that child only. Stdout is read on a thread of its own,

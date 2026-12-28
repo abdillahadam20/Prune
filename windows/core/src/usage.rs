@@ -55,7 +55,18 @@ pub fn drives() -> Vec<Drive> {
 }
 
 #[cfg(not(windows))]
-pub fn drives() -> Vec<Drive> { vec![] }
+pub fn drives() -> Vec<Drive> {
+    use crate::linux;
+    linux::disks(&linux::mounts().unwrap_or_default()).into_iter().filter_map(|mount| {
+        let is_system = mount.place == std::path::Path::new("/");
+        let is_stick = linux::block(&mount.source).and_then(|disk| linux::text(disk.join("removable"))).is_some_and(|answer| answer == "1");
+        if is_stick && !is_system { return None }
+        let (free, total) = linux::room(&mount.place).filter(|(_, total)| *total > 0)?;
+        // The desktop names the folder after the disk.
+        let label = if is_system { String::new() } else { mount.place.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default() };
+        Some(Drive { path: mount.place, label, free, total, is_system })
+    }).collect()
+}
 
 /// Processor time since the PC started, all cores together. Two readings tell how busy it was in between.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
@@ -76,7 +87,7 @@ pub fn cpu() -> Option<CpuTicks> {
 
 #[cfg(not(windows))]
 pub fn cpu() -> Option<CpuTicks> {
-    None
+    crate::linux::processor_time(&std::fs::read_to_string("/proc/stat").ok()?).map(|(busy, total)| CpuTicks { busy, total })
 }
 
 #[cfg(windows)]
@@ -117,13 +128,18 @@ pub fn read() -> Option<SystemUsage> {
     })
 }
 
-/// Only Windows is measured; elsewhere the core is built to run its other tests.
 #[cfg(not(windows))]
 pub fn read() -> Option<SystemUsage> {
-    None
+    let memory = crate::linux::memory(&std::fs::read_to_string("/proc/meminfo").ok()?)?;
+    let (disk_free, disk_total) = crate::linux::room(std::path::Path::new("/"))?;
+    Some(SystemUsage {
+        memory_used: memory.total - memory.available, memory_total: memory.total,
+        swap_used: memory.swap_total - memory.swap_free, swap_total: memory.swap_total,
+        disk_free, disk_total,
+    })
 }
 
-#[cfg(all(test, windows))]
+#[cfg(all(test, any(windows, target_os = "linux")))]
 mod tests {
     #[test]
     fn reads_this_computer() {

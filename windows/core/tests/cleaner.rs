@@ -9,7 +9,7 @@ use prune_core::processes::RunningProcess;
 use prune_core::pull_requests::{PullRequest, PullState};
 use prune_core::work::{inspect_repo, now, WorkCategory, WorkItem};
 use std::fs::File;
-use std::time::{Duration, SystemTime};
+use std::time::Duration;
 
 fn merged(sandbox: &Sandbox) -> WorkItem {
     let repo = sandbox.repo();
@@ -22,6 +22,10 @@ fn places(sandbox: &Sandbox) -> Places {
     let local = sandbox.0.join("Local");
     Places { home: sandbox.0.clone(), temp: local.join("Temp"), local, roaming: sandbox.0.join("Roaming") }
 }
+
+/// Where npm and Chrome keep their caches in the folders of a test.
+const NPM: &str = if cfg!(target_os = "linux") { ".npm" } else { "Local/npm-cache" };
+const CHROME: &str = if cfg!(target_os = "linux") { "Local/google-chrome" } else { "Local/Google/Chrome/User Data" };
 
 const CHANGED: Outcome = Outcome::Skipped { reason: Reason::ChangedSinceScan };
 
@@ -94,7 +98,7 @@ fn keeps_an_open_task_that_changed_or_is_locked() {
     assert!(sandbox.0.join("fix/draft.txt").exists() && sandbox.0.join("app/.gitignore").exists());
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 #[test]
 fn moves_an_open_task_to_the_recycle_bin() {
     let sandbox = Sandbox::new();
@@ -134,8 +138,8 @@ fn keeps_a_folder_a_program_works_in() {
     assert!(sandbox.0.join("fix/a.txt").exists());
 }
 
-/// The case git gets wrong on Windows: it would delete everything up to the open file.
-#[cfg(windows)]
+/// The case git gets wrong: on Windows it would delete everything up to the open file, on Linux also that one.
+#[cfg(any(windows, target_os = "linux"))]
 #[test]
 fn touches_nothing_while_a_file_is_open() {
     let sandbox = Sandbox::new();
@@ -151,7 +155,7 @@ fn touches_nothing_while_a_file_is_open() {
 #[test]
 fn cleans_only_the_cache_folders_of_an_app() {
     let sandbox = Sandbox::new();
-    let data = "Local/Google/Chrome/User Data";
+    let data = CHROME;
     for file in ["Default/Cache/Cache_Data/f1", "Default/Code Cache/js/f2", "Profile 1/Cache/f3", "Default/Bookmarks", "Default/Login Data", "Local State"] {
         sandbox.write(&format!("{data}/{file}"), &"x".repeat(50_000));
     }
@@ -167,18 +171,20 @@ fn cleans_only_the_cache_folders_of_an_app() {
 #[test]
 fn cleans_npm_and_leaves_its_settings() {
     let sandbox = Sandbox::new();
-    sandbox.write("Local/npm-cache/_cacache/content/a", &"x".repeat(200_000));
-    sandbox.write("Local/npm-cache/keep.txt", "x");
+    sandbox.write(&format!("{NPM}/_cacache/content/a"), &"x".repeat(200_000));
+    sandbox.write(&format!("{NPM}/keep.txt"), "x");
     let Outcome::Done { freed, note: None } = clean(find("npm").unwrap(), &places(&sandbox)) else { panic!("not cleaned") };
     assert!(freed >= 200_000);
-    assert!(sandbox.0.join("Local/npm-cache/keep.txt").exists());
-    assert_eq!(std::fs::read_dir(sandbox.0.join("Local/npm-cache/_cacache")).unwrap().count(), 0);
+    assert!(sandbox.0.join(NPM).join("keep.txt").exists());
+    assert_eq!(std::fs::read_dir(sandbox.0.join(NPM).join("_cacache")).unwrap().count(), 0);
 }
 
+/// Linux empties its shared temporary folder by itself.
+#[cfg(not(target_os = "linux"))]
 #[test]
 fn keeps_new_temporary_files() {
     let sandbox = Sandbox::new();
-    let old = SystemTime::now() - Duration::from_secs(8 * 24 * 3600);
+    let old = std::time::SystemTime::now() - Duration::from_secs(8 * 24 * 3600);
     for name in ["old.tmp", "new.tmp", "busy/inner.tmp"] { sandbox.write(&format!("Local/Temp/{name}"), &"x".repeat(10_000)) }
     let age = |path: &str| {
         let path = sandbox.0.join("Local/Temp").join(path);
@@ -197,8 +203,8 @@ fn keeps_new_temporary_files() {
 fn refuses_a_cache_folder_that_leads_somewhere_else() {
     let sandbox = Sandbox::new();
     sandbox.write("precious/keep.txt", "x");
-    std::fs::create_dir_all(sandbox.0.join("Local").join("npm-cache")).unwrap();
-    let (link, target) = (sandbox.0.join("Local").join("npm-cache").join("_cacache"), sandbox.0.join("precious"));
+    std::fs::create_dir_all(sandbox.path(NPM)).unwrap();
+    let (link, target) = (sandbox.path(NPM).join("_cacache"), sandbox.0.join("precious"));
     #[cfg(unix)]
     std::os::unix::fs::symlink(target, link).unwrap();
     #[cfg(windows)]
@@ -210,9 +216,9 @@ fn refuses_a_cache_folder_that_leads_somewhere_else() {
 #[test]
 fn lists_what_a_cache_would_lose() {
     let sandbox = Sandbox::new();
-    sandbox.write("Local/npm-cache/_cacache/index/a", &"x".repeat(20_000));
-    sandbox.write("Local/npm-cache/_cacache/content/b", &"x".repeat(200_000));
-    sandbox.write("Local/npm-cache/settings", "x");
+    sandbox.write(&format!("{NPM}/_cacache/index/a"), &"x".repeat(20_000));
+    sandbox.write(&format!("{NPM}/_cacache/content/b"), &"x".repeat(200_000));
+    sandbox.write(&format!("{NPM}/settings"), "x");
     let found = find("npm").unwrap().entries(&places(&sandbox), &[]);
     assert_eq!(found.iter().map(|entry| entry.name.as_str()).collect::<Vec<_>>(), ["content", "index"]);
     assert!(found[0].bytes >= 200_000);
@@ -297,7 +303,7 @@ fn keeps_a_folder_with_a_git_project_inside() {
     assert!(sandbox.path("Documents/Mix/note.txt").exists());
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 #[test]
 fn moves_a_folder_to_the_recycle_bin_unless_a_file_is_open() {
     let sandbox = Sandbox::new();
@@ -308,4 +314,16 @@ fn moves_a_folder_to_the_recycle_bin_unless_a_file_is_open() {
     drop(open);
     assert!(matches!(remove_folder(&seen, Way::RecycleBin), Outcome::Done { note: None, .. }));
     assert!(!sandbox.path("Documents/Thesis").exists());
+}
+
+/// An npm that is at work holds its files open. Linux would let them go anyway.
+#[cfg(target_os = "linux")]
+#[test]
+fn leaves_the_part_of_a_cache_that_is_open() {
+    let sandbox = Sandbox::new();
+    for file in ["busy/a", "idle/b"] { sandbox.write(&format!("{NPM}/_cacache/{file}"), &"x".repeat(50_000)) }
+    let open = File::open(sandbox.path(NPM).join("_cacache/busy/a")).unwrap();
+    assert!(matches!(clean(find("npm").unwrap(), &places(&sandbox)), Outcome::Done { note: Some(Note::EntriesKept { count: 1 }), .. }));
+    assert!(sandbox.path(NPM).join("_cacache/busy/a").exists() && !sandbox.path(NPM).join("_cacache/idle").exists());
+    drop(open);
 }

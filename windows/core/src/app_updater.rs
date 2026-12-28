@@ -8,7 +8,7 @@ pub const RELEASE_PAGE: &str = "https://github.com/abdillahadam20/Prune/releases
 const LATEST: &str = "https://api.github.com/repos/abdillahadam20/Prune/releases/latest";
 const DOWNLOADS: &str = "https://github.com/abdillahadam20/Prune/releases/download/";
 /// The installer's name in every release. The Mac app looks for `Prune.dmg` in the same one.
-const INSTALLER: &str = "Prune-Setup.exe";
+const INSTALLER: &str = if cfg!(target_os = "linux") { "Prune.deb" } else { "Prune-Setup.exe" };
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AppUpdate {
@@ -78,6 +78,8 @@ fn numbers(version: &str) -> Option<Vec<u32>> { version.split('.').map(|part| pa
 
 /// Downloads the installer into a new folder of its own and checks it. Nothing is started yet.
 pub fn download(update: &AppUpdate) -> Result<PathBuf, Problem> {
+    // Installing a package takes a password, so on Linux the user does that from the release page.
+    if cfg!(target_os = "linux") { return Err(Problem::NotPermitted) }
     let stamp = std::time::UNIX_EPOCH.elapsed().map_or(0, |passed| passed.as_nanos());
     let folder = std::env::temp_dir().join(format!("prune-update-{stamp}"));
     std::fs::create_dir(&folder).map_err(|_| Problem::NotPermitted)?;

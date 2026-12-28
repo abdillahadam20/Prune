@@ -193,7 +193,7 @@ async fn read_docker(scanned: State<'_, Scanned>) -> Result<Option<docker::Conte
 async fn show_cache(id: String) -> Result<(), String> {
     let place = caches::find(&id).ok_or("not a cache Prune knows")?.place(&Places::of_this_user().ok_or("no home folder")?);
     if !place.is_dir() { return Err("that folder is gone".into()) }
-    spawn_blocking(move || tasks::folder_window(&place).spawn().map(|_| ()).map_err(|error| error.to_string())).await.map_err(|error| error.to_string())?
+    spawn_blocking(move || tasks::show_folder(&place)).await.map_err(|error| error.to_string())?
 }
 
 /// What the question showed when the user confirmed.

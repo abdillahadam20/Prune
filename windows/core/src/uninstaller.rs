@@ -172,5 +172,8 @@ impl Process {
 }
 #[cfg(not(windows))]
 fn start(_: &Uninstall) -> Started { Started::No }
-#[cfg(not(windows))]
+/// The same Trash as the file manager's.
+#[cfg(target_os = "linux")]
+pub(crate) fn recycle(path: &Path) -> bool { crate::trash::put(path) }
+#[cfg(not(any(windows, target_os = "linux")))]
 pub(crate) fn recycle(_: &Path) -> bool { false }

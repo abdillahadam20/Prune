@@ -62,7 +62,8 @@ pub fn places() -> Vec<Place> {
 #[cfg(not(windows))]
 pub fn places() -> Vec<Place> {
     let Some(home) = std::env::home_dir() else { return vec![] };
-    [("Desktop", true), ("Documents", true), ("Downloads", false)].map(|(name, counts_loose)| Place { path: home.join(name), counts_loose }).into()
+    [("XDG_DESKTOP_DIR", "Desktop", true), ("XDG_DOCUMENTS_DIR", "Documents", true), ("XDG_DOWNLOAD_DIR", "Downloads", false)]
+        .map(|(name, usual, counts_loose)| Place { path: crate::desktop::own_folder(name, usual, &home), counts_loose }).into()
 }
 
 /// Looks one level into each place. Folders that hold or sit in a repo are left out:
@@ -116,6 +117,11 @@ pub struct ChosenFolder {
 
 /// Windows, installed programs and what they store. Nobody's work, whatever folder is chosen.
 pub fn off_limits() -> Vec<PathBuf> {
+    if cfg!(target_os = "linux") {
+        let system = ["/bin", "/boot", "/dev", "/etc", "/lib", "/lib32", "/lib64", "/opt", "/proc", "/root", "/run/lock", "/run/systemd", "/run/user", "/sbin", "/snap", "/sys", "/usr", "/var", "/nix"].map(PathBuf::from);
+        let own = std::env::home_dir().into_iter().flat_map(|home| [".cache", ".config", ".local", ".var", "snap"].map(|name| home.join(name)));
+        return system.into_iter().chain(own).collect();
+    }
     ["SystemRoot", "ProgramFiles", "ProgramFiles(x86)", "ProgramW6432", "ProgramData", "APPDATA", "LOCALAPPDATA"].iter()
         .filter_map(std::env::var_os).map(PathBuf::from).collect()
 }

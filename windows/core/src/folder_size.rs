@@ -38,6 +38,7 @@ impl FolderSize {
             size.count(path, &meta);
             return size;
         }
+        let disk = disk(&meta);
         let mut waiting = vec![path.to_path_buf()];
         while let Some(folder) = waiting.pop() {
             let Ok(entries) = std::fs::read_dir(&folder) else { continue };
@@ -46,7 +47,8 @@ impl FolderSize {
                 let Ok(meta) = entry.metadata() else { continue };
                 // Listing a folder kept in the cloud would ask the cloud for it.
                 if is_link(&meta) || is_cloud(&meta) { continue }
-                if meta.is_dir() { waiting.push(entry.path()) } else { size.count(&entry.path(), &meta) }
+                // Another disk or a network folder that is mounted in here takes no room on this one.
+                if meta.is_dir() { if self::disk(&meta) == disk { waiting.push(entry.path()) } } else { size.count(&entry.path(), &meta) }
             }
         }
         size
@@ -61,6 +63,12 @@ impl FolderSize {
         }
     }
 }
+
+#[cfg(unix)]
+fn disk(meta: &Metadata) -> u64 { std::os::unix::fs::MetadataExt::dev(meta) }
+/// Windows mounts through a junction, which is a link and never followed.
+#[cfg(not(unix))]
+fn disk(_: &Metadata) -> u64 { 0 }
 
 #[cfg(unix)]
 fn bytes_on_disk(meta: &Metadata) -> i64 {

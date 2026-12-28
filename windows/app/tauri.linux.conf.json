@@ -1,0 +1,15 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "targets": ["deb", "appimage"],
+    "icon": ["icons/icon.png"],
+    "longDescription": "Prune shows what fills your computer and tidies it safely: caches, large folders, open apps, and git worktrees you are done with. It gives a reason for every choice, and nothing is deleted before you confirm.",
+    "linux": {
+      "deb": {
+        "depends": ["curl", "xdg-utils", "zenity | kdialog"],
+        "recommends": ["git"],
+        "section": "utils"
+      }
+    }
+  }
+}

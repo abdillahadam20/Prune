@@ -59,8 +59,13 @@ pub fn read(source: &IconSource) -> Option<Vec<u8>> {
         found
     }
 }
+/// The picture file itself, PNG or SVG, which the window can draw. An icon is small; anything bigger is not one.
 #[cfg(not(windows))]
-pub fn read(_: &IconSource) -> Option<Vec<u8>> { None }
+pub fn read(source: &IconSource) -> Option<Vec<u8>> {
+    const BIGGEST: u64 = 1_000_000;
+    std::fs::metadata(&source.file).ok().filter(|meta| meta.is_file() && meta.len() <= BIGGEST)?;
+    std::fs::read(&source.file).ok()
+}
 
 /// Windows keeps blue first. Icons from before Windows XP do not say how solid a pixel is; their mask does.
 #[cfg_attr(not(windows), allow(dead_code))]

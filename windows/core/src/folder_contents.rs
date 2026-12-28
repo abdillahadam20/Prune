@@ -95,6 +95,8 @@ impl Guard {
         let mut own_places: Vec<PathBuf> = folders::places().into_iter().map(|place| place.path).collect();
         own_places.extend(["Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos", "Contacts", "Favorites", "Links", "Saved Games", "Searches", "3D Objects"].map(|name| home.join(name)));
         own_places.extend(["OneDrive", "OneDriveConsumer", "OneDriveCommercial"].iter().filter_map(std::env::var_os).map(PathBuf::from));
+        #[cfg(not(windows))]
+        own_places.extend([("XDG_PICTURES_DIR", "Pictures"), ("XDG_MUSIC_DIR", "Music"), ("XDG_VIDEOS_DIR", "Videos"), ("XDG_TEMPLATES_DIR", "Templates"), ("XDG_PUBLICSHARE_DIR", "Public")].map(|(name, usual)| crate::desktop::own_folder(name, usual, &home)));
         let mut off_limits = folders::off_limits();
         if let Some(drive) = std::env::var_os("SystemDrive") {
             let root = PathBuf::from(format!("{}\\", drive.to_string_lossy()));
@@ -119,6 +121,9 @@ impl Guard {
 
     /// The folder itself, or one it holds, is one that has to stay.
     fn protects(&self, path: &Path) -> bool {
+        // On Linux an app's settings and the user's keys lie in the home folder, such as ".ssh". The dot hides them from people.
+        let is_dotted = path.file_name().is_some_and(|name| name.to_string_lossy().starts_with('.'));
+        if !cfg!(windows) && is_dotted && path.parent().is_some_and(|parent| paths::key(parent) == paths::key(&self.home)) { return true }
         self.off_limits.iter().any(|place| paths::is_inside(path, place)) || self.off_limits.iter().chain(&self.own_places).chain([&self.home]).any(|place| paths::is_inside(place, path))
     }
 }

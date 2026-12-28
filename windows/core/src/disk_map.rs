@@ -32,6 +32,11 @@ pub struct Places {
 impl Places {
     pub fn of_this_user() -> Option<Places> {
         let home = std::env::home_dir()?;
+        if cfg!(target_os = "linux") {
+            // Everything of the user is in the home folder; the rest is apps, what they keep for everyone, and Linux itself.
+            let opt = PathBuf::from("/opt");
+            return Some(Places { local: home.join(".cache"), roaming: home.join(".config"), program_files: opt.clone(), program_files_x86: opt, program_data: "/var".into(), windows: "/usr".into(), home });
+        }
         let from_env = |name: &str| std::env::var_os(name).map(PathBuf::from);
         let local = from_env("LOCALAPPDATA").unwrap_or_else(|| home.join("AppData").join("Local"));
         let roaming = from_env("APPDATA").unwrap_or_else(|| home.join("AppData").join("Roaming"));
@@ -107,7 +112,7 @@ pub fn scan_drive(drive: &Path) -> Vec<DiskFolder> {
 }
 
 /// On every disk, closed to the user and not theirs to clean here.
-const OF_WINDOWS: &[&str] = &["system volume information", "$recycle.bin"];
+const OF_WINDOWS: &[&str] = &["system volume information", "$recycle.bin", "lost+found"];
 
 fn file_name(path: &Path) -> String { path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default() }
 
@@ -172,7 +177,8 @@ fn own_name(folder: &Path) -> bool {
 
 fn kind(folder: &Path) -> Kind {
     let name = folder.file_name().map_or_else(String::new, |name| name.to_string_lossy().to_lowercase());
-    if TOOLS.contains(&name.as_str()) { Kind::Tool } else { Kind::Data }
+    // On Linux .local is where every app keeps its data, not a tool.
+    if TOOLS.contains(&name.as_str()) && (cfg!(windows) || name != ".local") { Kind::Tool } else { Kind::Data }
 }
 
 pub(crate) fn biggest_first(a: &Part, b: &Part) -> std::cmp::Ordering {

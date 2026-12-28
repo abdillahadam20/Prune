@@ -7,6 +7,9 @@ use std::process::Stdio;
 
 const FORM: &str = "https://docs.google.com/forms/d/e/1FAIpQLSeiCjphQ3PvhQBpupQNojXpanr-UsBQFsMjjErON3kW-cLNGA/formResponse";
 
+/// As the form and the website know it.
+pub const SYSTEM: &str = if cfg!(target_os = "linux") { "Linux" } else { "Windows" };
+
 #[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Kind { Broken, Idea, Other }
@@ -61,7 +64,7 @@ fn read(answer: &str) -> Sent { if answer.trim() == format!("200 {FORM}") { Sent
 
 fn body(note: &Note, version: &str) -> String {
     let stars = note.stars.filter(|stars| (1..=5).contains(stars)).map(|stars| stars.to_string()).unwrap_or_default();
-    [("1925272755", note.kind.answer()), ("1291145846", note.text.trim()), ("1269211061", "Windows"), ("1534132355", version), ("9136434", note.email.trim()), ("595691737", &stars)]
+    [("1925272755", note.kind.answer()), ("1291145846", note.text.trim()), ("1269211061", SYSTEM), ("1534132355", version), ("9136434", note.email.trim()), ("595691737", &stars)]
         .iter()
         .filter(|(_, value)| !value.is_empty())
         .map(|(question, value)| format!("entry.{question}={}", encoded(value)))

@@ -3,7 +3,8 @@
 use crate::git::background;
 use prune_core::apps::{self, OpenApp};
 use prune_core::icons;
-use prune_core::shell::command;
+use prune_core::shell::start;
+use prune_core::startup;
 use prune_core::work::now;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -83,9 +84,8 @@ pub async fn open_app_icon(run: AppRun, activity: State<'_, Arc<Activity>>) -> R
     background(move || Response::new(source.and_then(|source| icons::read(&source)).unwrap_or_default())).await
 }
 
-/// Windows' own page, where the user turns start-up apps off.
+/// The system's own page, where the user turns start-up apps off.
 #[tauri::command]
 pub async fn open_startup_list() -> Result<(), String> {
-    if !cfg!(windows) { return Err("only on Windows".into()) }
-    command("explorer").arg("ms-settings:startupapps").spawn().map(|_| ()).map_err(|error| error.to_string())
+    background(|| start(&mut startup::settings().ok_or("no such page here")?)).await?
 }

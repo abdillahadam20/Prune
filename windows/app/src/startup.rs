@@ -49,6 +49,6 @@ pub async fn open_startup_item(id: String, about: About, startup: State<'_, Star
             let is_shown = background(move || answer.recv().unwrap_or(false)).await?;
             if is_shown { Ok(()) } else { Err("Windows did not show the page".into()) }
         }
-        _ => tasks::file_window(&file).spawn().map(|_| ()).map_err(|error| error.to_string()),
+        _ => background(move || tasks::show_file(&file)).await?,
     }
 }
