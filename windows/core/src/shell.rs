@@ -6,6 +6,8 @@ use std::time::{Duration, Instant};
 pub fn command(program: &str) -> Command {
     let mut command = Command::new(program);
     command.stdin(Stdio::null());
+    #[cfg(target_os = "linux")]
+    without_our_libraries(&mut command);
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -13,6 +15,27 @@ pub fn command(program: &str) -> Command {
         command.creation_flags(CREATE_NO_WINDOW);
     }
     command
+}
+
+/// Starts something that goes on by itself, such as a window.
+pub fn start(command: &mut Command) -> Result<(), String> {
+    let mut child = command.spawn().map_err(|error| error.to_string())?;
+    // Elsewhere than on Windows an ended program stays on the list until someone asks how it ended.
+    if !cfg!(windows) { std::thread::spawn(move || child.wait()); }
+    Ok(())
+}
+
+/// An AppImage brings its own libraries and points every program it starts at them. Those of the system would break on that.
+#[cfg(target_os = "linux")]
+fn without_our_libraries(command: &mut Command) {
+    let Some(own) = std::env::var_os("APPDIR").filter(|folder| !folder.is_empty()) else { return };
+    let own = own.to_string_lossy().into_owned();
+    for (name, value) in std::env::vars_os() {
+        let value = value.to_string_lossy();
+        if !value.contains(&own) || name == "APPDIR" { continue }
+        let kept: Vec<&str> = value.split(':').filter(|part| !part.is_empty() && !part.starts_with(&own)).collect();
+        if kept.is_empty() { command.env_remove(&name); } else { command.env(&name, kept.join(":")); }
+    }
 }
 
 /// Runs a tool and waits at most `wait`, then kills that child only. Stdout is read on a thread of its own,
@@ -52,7 +75,12 @@ pub fn run_within(program: &Path, arguments: &[&str], folder: Option<&Path>, env
 fn run_git(arguments: &[&str], folder: &Path) -> Option<Output> {
     // Only these hold files on disk against git's own copy, and so send them through filters.
     let reads_files = arguments.iter().any(|word| ["status", "diff", "remove", "hash-object"].contains(word));
-    let filters = if reads_files { filter_guards(folder)? } else { vec![] };
+    let mut filters = if reads_files { filter_guards(folder)? } else { vec![] };
+    // Git looks at the task it is about to remove, and that folder can have settings that the project itself does not show.
+    if arguments.contains(&"remove") {
+        let removed = Path::new(arguments.last()?);
+        if removed.exists() { filters.extend(filter_guards(removed)?) }
+    }
     start_git(&filters, arguments, folder)
 }
 
@@ -61,6 +89,8 @@ fn start_git(guards: &[String], arguments: &[&str], folder: &Path) -> Option<Out
         // Without this, Git for Windows stops at paths over 260 characters, which node_modules is full of.
         .args(["-c", "core.longpaths=true"])
         .args(["-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-c", "log.showSignature=false"])
+        // A diff of a project inside this one would start a second git, without these limits.
+        .args(["-c", "diff.submodule=short"])
         .args(guards)
         .args(arguments)
         .current_dir(folder)
@@ -70,6 +100,8 @@ fn start_git(guards: &[String], arguments: &[&str], folder: &Path) -> Option<Out
         // Nor go online: a project can name the program that git would fetch missing files with.
         .env("GIT_NO_LAZY_FETCH", "1")
         .env("GIT_ALLOW_PROTOCOL", "none")
+        // In some languages git leaves out settings whose names are not proper text, instead of listing them.
+        .env("LC_ALL", "C")
         .output().ok()
 }
 
@@ -80,7 +112,7 @@ fn filter_guards(folder: &Path) -> Option<Vec<String>> {
     let found = start_git(&[], &["config", "-z", "--show-scope", "--name-only", "--get-regexp", wanted], folder)?;
     // 1 means there are none.
     if !matches!(found.status.code(), Some(0 | 1)) { return None }
-    let text = String::from_utf8(found.stdout).ok()?;
+    let text = String::from_utf8(found.stdout).ok().filter(|text| text.is_ascii())?;
     let words: Vec<&str> = text.split('\0').collect();
     let settings: Vec<(bool, &str)> = words.as_chunks::<2>().0.iter().map(|[scope, key]| (["local", "worktree"].contains(scope), *key)).collect();
     // An extension of the project's own would run through the user's LFS filter, so then none is used.

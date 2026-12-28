@@ -4,7 +4,8 @@ use std::path::Path;
 
 /// For comparing only, never for opening: git writes `C:/Work`, Windows `C:\work`.
 pub fn key(path: &Path) -> String {
-    let text = path.to_string_lossy().replace('\\', "/");
+    // Elsewhere '\' is a letter like any other, and a name may hold one.
+    let text = if cfg!(target_os = "linux") { path.to_string_lossy().into_owned() } else { path.to_string_lossy().replace('\\', "/") };
     let text = text.strip_prefix("//?/").unwrap_or(&text).trim_end_matches('/').to_string();
     if cfg!(windows) { text.to_lowercase() } else { text }
 }
@@ -14,6 +15,18 @@ pub fn is_inside(path: &Path, folder: &Path) -> bool {
     let (path, folder) = (key(path), key(folder));
     path == folder || path.starts_with(&format!("{folder}/"))
 }
+
+/// The way a path is written in an address: "/my%20work".
+#[cfg(unix)]
+pub(crate) fn encoded(path: &Path) -> String {
+    use std::os::unix::ffi::OsStrExt;
+    path.as_os_str().as_bytes().iter().map(|byte| match byte {
+        b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'/' | b'-' | b'.' | b'_' | b'~' => char::from(*byte).to_string(),
+        _ => format!("%{byte:02X}"),
+    }).collect()
+}
+#[cfg(unix)]
+pub fn address(path: &Path) -> String { format!("file://{}", encoded(path)) }
 
 /// Symlinks, junctions and anything else that leads somewhere else. Prune never goes through one.
 pub fn is_link(meta: &std::fs::Metadata) -> bool {
@@ -32,7 +45,7 @@ pub fn is_link(meta: &std::fs::Metadata) -> bool {
     }
 }
 
-/// What Explorer does not show, such as AppData, the page file and desktop.ini.
+/// What Explorer does not show, such as AppData, the page file and desktop.ini. On Linux the name says it, with a dot in front.
 pub fn is_hidden(meta: &std::fs::Metadata) -> bool {
     #[cfg(windows)]
     {

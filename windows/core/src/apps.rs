@@ -33,7 +33,32 @@ struct Node { pid: u32, parent: Option<u32>, started_at: u64, name: String, prog
 const OFF_LIMITS: &[&str] = &["explorer", "applicationframehost", "textinputhost", "shellexperiencehost", "startmenuexperiencehost",
                               "searchhost", "searchapp", "lockapp", "dwm", "csrss", "winlogon", "sihost", "taskmgr", "systemsettings"];
 
+/// Biggest first. Linux does not say which windows are open, but it starts every app in a group of its own.
+#[cfg(target_os = "linux")]
+pub fn open_apps() -> Option<Vec<OpenApp>> {
+    let nodes = nodes()?;
+    let launchers: Vec<_> = crate::desktop::launchers().into_iter().filter(|launcher| !launcher.is_hidden).map(|launcher| { let program = launcher.program(); (launcher, program) }).collect();
+    let launcher_of = |node: &Node| {
+        let group = std::fs::read_to_string(format!("/proc/{}/cgroup", node.pid)).ok().and_then(|text| crate::linux::app_of(&text));
+        // Desktops without such groups: then the program itself has to match.
+        group.and_then(|id| launchers.iter().position(|(launcher, _)| launcher.id == id))
+            .or_else(|| { let running = real(node.program.as_deref()?); launchers.iter().position(|(launcher, program)| program.as_ref().is_some_and(|program| launcher.started(program, &running))) })
+    };
+    let kinds: HashMap<u32, usize> = nodes.iter().filter(|node| node.pid != std::process::id()).filter_map(|node| Some((node.pid, launcher_of(node)?))).collect();
+    // The first of its family is the app; the others are its helpers.
+    let apps: HashSet<u32> = nodes.iter().filter(|node| kinds.get(&node.pid).is_some_and(|kind| node.parent.and_then(|parent| kinds.get(&parent)) != Some(kind))).map(|node| node.pid).collect();
+    let loads = loads(&apps, &nodes);
+    let mut open: Vec<OpenApp> = nodes.iter().filter(|node| apps.contains(&node.pid)).filter_map(|node| {
+        let (memory, program) = loads.get(&node.pid).cloned().unwrap_or_default();
+        let (launcher, _) = &launchers[*kinds.get(&node.pid)?];
+        Some(OpenApp { pid: node.pid, name: launcher.name.clone(), started_at: node.started_at, memory, program, icon: launcher.picture() })
+    }).collect();
+    open.sort_by(|a, b| b.memory.cmp(&a.memory).then(a.pid.cmp(&b.pid)));
+    Some(open)
+}
+
 /// Biggest first. None when Windows does not tell.
+#[cfg(not(target_os = "linux"))]
 pub fn open_apps() -> Option<Vec<OpenApp>> {
     let nodes = nodes()?;
     let owners: HashSet<u32> = windows_of_apps().into_iter().map(|(_, pid)| pid).collect();
@@ -50,6 +75,8 @@ pub fn open_apps() -> Option<Vec<OpenApp>> {
 /// Asks the app to close, exactly like its X button. It may still ask about unsaved files; it is never forced.
 /// Call it only from the plan, after the user confirmed.
 pub fn close(app: &OpenApp, patience: Duration) -> Outcome {
+    // Linux has no way to press an app's X for the user. A signal would end it with unsaved work, so Prune only shows it.
+    if cfg!(target_os = "linux") { return Outcome::Skipped { reason: Reason::OffLimits } }
     let Some(nodes) = nodes() else { return Outcome::Failed { reason: Reason::NotResponding } };
     let Some(node) = nodes.iter().find(|node| node.pid == app.pid && node.started_at == app.started_at) else { return Outcome::Skipped { reason: Reason::AlreadyClosed } };
     if is_off_limits(node) { return Outcome::Skipped { reason: Reason::OffLimits } }
@@ -205,7 +232,14 @@ fn started_at(pid: u32) -> Option<u64> {
 
 /// "Google Chrome", from the program file itself, or else the name of the file.
 fn title(node: &Node) -> String {
-    let described = node.program.as_deref().and_then(|program| described(program, FileText::Description));
+    // The list is made every few seconds, and the file only changes with an update.
+    type Known = HashMap<(PathBuf, Option<std::time::SystemTime>), Option<String>>;
+    static KNOWN: std::sync::Mutex<Option<Known>> = std::sync::Mutex::new(None);
+    let described = node.program.as_deref().and_then(|program| {
+        let key = (program.to_path_buf(), std::fs::metadata(program).and_then(|meta| meta.modified()).ok());
+        let Ok(mut known) = KNOWN.lock() else { return described(program, FileText::Description) };
+        known.get_or_insert_default().entry(key).or_insert_with(|| described(program, FileText::Description)).clone()
+    });
     described.unwrap_or_else(|| {
         let mut letters = node.name.chars();
         letters.next().map_or_else(|| "?".into(), |first| first.to_uppercase().chain(letters).collect())

@@ -13,7 +13,7 @@ paths:
 - Return `Option` or `Result` with a small `enum` of problems. The screen turns a problem into words.
 - Wrap slow work in a command with `background`, so the window stays alive.
 - Compare paths without case. Expect both slashes, and paths over 260 characters.
-- Put code that needs Windows behind `#[cfg(windows)]`, so the rest is tested on any computer.
+- Put code that needs Windows behind `#[cfg(windows)]`, so the rest is tested on any computer. Linux uses the same crates: `linux.rs`, `desktop.rs`, `packages.rs` and `trash.rs` are its own.
 - Give every `unsafe` a `SAFETY:` line that says why it holds.
 
 ## Rust, don't
@@ -25,6 +25,7 @@ paths:
 
 ## Vue, do
 
+- Screens are written for Windows. `windows/ui/src/system.ts` knows the system and swaps names such as Recycle Bin; open the demo with `?os=linux` to see it.
 - `<script setup lang="ts">`, with typed props and emits.
 - Call Rust only through `src/api.ts`. A new command also needs a made-up answer in `src/demo.ts`, and its name in `main.rs`.
 - Use the colour names from `style.css`, such as `bg-solid` and `text-dim`.

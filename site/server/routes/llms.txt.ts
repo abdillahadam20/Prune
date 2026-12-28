@@ -13,7 +13,7 @@ export default defineEventHandler(async (event) => {
   setHeader(event, 'Content-Type', 'text/plain; charset=utf-8')
   return `# Prune
 
-> Prune is a free, open source app for macOS 14 or later and Windows 10 or 11. It finds caches, unused apps, idle apps in memory and finished git worktrees, and deletes only what the user confirms.
+> Prune is a free, open source app for macOS 14 or later, Windows 10 or 11, and Linux (.deb and AppImage). It finds caches, unused apps, idle apps in memory and finished git worktrees, and deletes only what the user confirms.
 
 The source code is at https://github.com/abdillahadam20/Prune. Every page is also there in Indonesian, under /id.
 

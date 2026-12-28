@@ -9,6 +9,7 @@ use crate::work::{inspect_repo, now, WorkCategory, WorkItem, WorkState};
 use crate::{paths, processes, uninstaller};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
+#[cfg(not(target_os = "linux"))]
 use std::time::Duration;
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -148,10 +149,12 @@ fn remove(path: &Path, way: Way) -> bool {
 pub fn clean(cache: &'static Cache, places: &Places) -> Outcome {
     let Some(processes) = processes::all() else { return Outcome::Skipped { reason: Reason::ProgramsUnknown } };
     let contents = cache.contents(places, &processes);
+    let Some(open) = Open::now() else { return Outcome::Skipped { reason: Reason::ProgramsUnknown } };
     if contents.is_empty() { return Outcome::Skipped { reason: Reason::InUseOrEmpty } }
     let (mut freed, mut kept) = (0, 0);
     for path in contents {
         let before = FolderSize::measure(&path).freeable();
+        if !open.leaves(&path) { kept += 1; continue }
         // Moved aside first: that fails as a whole when a file in it is open, instead of halfway.
         let Some(aside) = free_name(&path) else { kept += 1; continue };
         if std::fs::rename(&path, &aside).is_err() { kept += 1; continue }
@@ -165,8 +168,33 @@ pub fn clean(cache: &'static Cache, places: &Places) -> Outcome {
     Outcome::Done { freed, note: (kept > 0).then_some(Note::EntriesKept { count: kept }) }
 }
 
+/// What is open right now. Windows guards open files itself; Linux would let them be deleted, so there Prune looks.
+#[cfg(target_os = "linux")]
+struct Open { paths: std::collections::HashSet<PathBuf>, mounts: Vec<crate::linux::Mount> }
+#[cfg(not(target_os = "linux"))]
+struct Open;
+
+#[cfg(target_os = "linux")]
+impl Open {
+    fn now() -> Option<Open> { Some(Open { paths: crate::linux::open_paths()?, mounts: crate::linux::mounts()? }) }
+    /// Nothing in it is open, and no other disk is mounted in it.
+    fn leaves(&self, path: &Path) -> bool {
+        let path = paths::real(path);
+        !crate::linux::holds_mount(&path, &self.mounts) && !self.paths.iter().any(|open| open.starts_with(&path))
+    }
+}
+#[cfg(not(target_os = "linux"))]
+impl Open {
+    fn now() -> Option<Open> { Some(Open) }
+    fn leaves(&self, _: &Path) -> bool { true }
+}
+
+#[cfg(target_os = "linux")]
+fn is_free(folder: &Path) -> bool { Open::now().is_some_and(|open| open.leaves(folder)) }
+
 /// True when nothing in the folder is open. Windows refuses to rename a folder with an open file in it,
 /// or one a program works in, so a rename there and back asks exactly that and changes nothing.
+#[cfg(not(target_os = "linux"))]
 fn is_free(folder: &Path) -> bool {
     let Some(aside) = free_name(folder) else { return false };
     if std::fs::rename(folder, &aside).is_err() { return false }

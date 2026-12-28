@@ -2145,7 +2145,7 @@ dependencies = [
 
 [[package]]
 name = "prune"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "prune-core",
  "serde",
@@ -2155,8 +2155,9 @@ dependencies = [
 
 [[package]]
 name = "prune-core"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
+ "libc",
  "serde",
  "serde_json",
  "sysinfo",

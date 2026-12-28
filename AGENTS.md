@@ -1,6 +1,6 @@
 # Working on Prune with an AI agent
 
-Prune is a free app that cleans up a computer and tidies git work. One repository holds the Mac app, the Windows app and the website. This file is for coding agents. People start with [CONTRIBUTING.md](CONTRIBUTING.md), and its rules hold for agents too: read its "Rules for code" before the first change.
+Prune is a free app that cleans up a computer and tidies git work. One repository holds the Mac app, the Windows and Linux app and the website. This file is for coding agents. People start with [CONTRIBUTING.md](CONTRIBUTING.md), and its rules hold for agents too: read its "Rules for code" before the first change.
 
 ## Where things are
 
@@ -9,9 +9,9 @@ Prune is a free app that cleans up a computer and tidies git work. One repositor
 | Mac: logic, no SwiftUI | `Sources/PruneCore` | Swift 6, macOS 14 or later |
 | Mac: windows and screens | `Sources/PruneApp` | SwiftUI |
 | Mac: command line tool | `Sources/prune` | Swift |
-| Windows: logic | `windows/core` | Rust |
-| Windows: commands the window may call | `windows/app` | Tauri |
-| Windows: windows and screens | `windows/ui` | Vue, TypeScript, Tailwind |
+| Windows and Linux: logic | `windows/core` | Rust |
+| Windows and Linux: commands the window may call | `windows/app` | Tauri |
+| Windows and Linux: windows and screens | `windows/ui` | Vue, TypeScript, Tailwind |
 | Website, live from every push to `main` | `site` | Nuxt |
 
 [docs/ARSITEKTUR.md](docs/ARSITEKTUR.md) explains the Mac layers and the steps for a new feature, in Indonesian.
@@ -25,7 +25,7 @@ Prune is a free app that cleans up a computer and tidies git work. One repositor
 | Website | in `site`: `pnpm typecheck` and `pnpm generate` |
 | Windows logic | in `windows`: `cargo test -p prune-core` and `cargo clippy -p prune-core --all-targets -- -D warnings` |
 
-Without Rust or a Windows PC, say that this part was not run. GitHub checks it in the pull request.
+Without Rust, or a PC with that system, say that this part was not run. GitHub checks it in the pull request.
 
 For anything people can see, look at the real screen, in light and dark and in both languages. The skill `look-at-the-app` says how.
 

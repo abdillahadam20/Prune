@@ -11,7 +11,6 @@ export type Platform = {
   system: System
   // A text key in i18n, for example download.macName.
   name: string
-  available: boolean
   files: DownloadFile[]
 }
 
@@ -24,8 +23,11 @@ export const macFile = `${releasesUrl}/latest/download/Prune.dmg`
 // Always in the same release as the dmg, under exactly this name.
 export const windowsFile = `${releasesUrl}/latest/download/Prune-Setup.exe`
 
+export const debFile = `${releasesUrl}/latest/download/Prune.deb`
+export const appImageFile = `${releasesUrl}/latest/download/Prune.AppImage`
+
 export const downloads: Platform[] = [
-  { system: 'mac', name: 'download.macName', available: true, files: [{ label: 'download.mac', href: macFile }] },
-  { system: 'windows', name: 'download.windows', available: true, files: [{ label: 'download.forWindows', href: windowsFile }] },
-  { system: 'linux', name: 'download.linux', available: false, files: [] },
+  { system: 'mac', name: 'download.macName', files: [{ label: 'download.mac', href: macFile }] },
+  { system: 'windows', name: 'download.windows', files: [{ label: 'download.forWindows', href: windowsFile }] },
+  { system: 'linux', name: 'download.linux', files: [{ label: 'download.deb', href: debFile }, { label: 'download.appImage', href: appImageFile }] },
 ]

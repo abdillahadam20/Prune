@@ -1,10 +1,19 @@
 ---
 title: Yang baru
-description: Apa saja yang berubah di tiap versi Prune, untuk Mac dan Windows.
+description: Apa saja yang berubah di tiap versi Prune, untuk Mac, Windows, dan Linux.
 updated: "2026-12-28"
 ---
 
 Prune memberi tahu sendiri kalau ada versi baru. Kamu juga bisa mengeceknya lewat ikon gerigi di kanan atas.
+
+## 0.9.0
+
+Versi pertama untuk Linux, dan pindaian yang lebih aman dan lebih cepat di semua sistem. Sebaiknya perbarui, karena versi ini juga menutup celah keamanan.
+
+- **Linux.** Prune tersedia sebagai `.deb` untuk Ubuntu, Debian, dan Linux Mint, dan sebagai AppImage untuk Linux lain. Bisa membersihkan cache dan pekerjaan yang selesai, dan menampilkan isi disk, proyek git, dan app kamu. Menutup atau menghapus app belum bisa. [Cara memasangnya](/id/guide/linux).
+- **Lebih aman.** Proyek yang sengaja dibuat jahat bisa menjalankan perintah di Mac, atau menimpa file di Mac dan PC Windows, saat dipindai Prune. Keduanya sudah ditutup.
+- **Lebih cepat.** Pekerjaan yang banyak di satu proyek dibaca beberapa sekaligus. Di Mac, 30 pekerjaan butuh 3 detik, tadinya 9.
+- **Lebih santai.** Layar Git lebih jarang membaca ulang saat kamu memakai app lain.
 
 ## 0.8.0
 

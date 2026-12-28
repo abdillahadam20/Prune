@@ -35,7 +35,7 @@ const explanation = computed(() => {
 
 const cpu = computed(() => state.cpuHistory.at(-1))
 const meters = computed(() => [
-  { name: 'Page file', value: usage.value.swapUsed ? `${memory(usage.value.swapUsed)} ${of.value} ${memory(usage.value.swapTotal)} GB` : tr('Not used', 'Tidak dipakai'), share: usage.value.swapTotal ? usage.value.swapUsed / usage.value.swapTotal : 0 },
+  { name: tr('Page file', 'Page file'), value: usage.value.swapUsed ? `${memory(usage.value.swapUsed)} ${of.value} ${memory(usage.value.swapTotal)} GB` : tr('Not used', 'Tidak dipakai'), share: usage.value.swapTotal ? usage.value.swapUsed / usage.value.swapTotal : 0 },
   { name: 'Disk', value: `${gigabytes(usage.value.diskFree)} ${tr('free', 'kosong')}`, share: 1 - usage.value.diskFree / usage.value.diskTotal },
 ])
 

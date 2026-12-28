@@ -7,9 +7,11 @@ use prune_core::pull_requests::{self, OwnPullRequest, Problem, PullRequest};
 use prune_core::work::{now, WorkCategory};
 use prune_core::work_details::{self, WorkDetails};
 use prune_core::open_in::{self, Homes, Tool};
+use prune_core::shell::start;
 use prune_core::{folder_picker, folders, paths};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
+#[cfg(not(target_os = "linux"))]
 use std::process::Command;
 use tauri::State;
 
@@ -102,12 +104,11 @@ pub async fn open_work(scanned: State<'_, Scanned>, path: PathBuf, with: Opening
     };
     background(move || {
         if !path.is_dir() { return Err("that folder is gone".into()) }
-        let mut program = match with {
-            Opening::Folder => folder_window(&path),
+        match with {
+            Opening::Folder => show_folder(&path),
             Opening::Terminal => terminal(&path),
-            Opening::NewestFile => file_window(&newest.ok_or("no file to show")?),
-        };
-        program.spawn().map(|_| ()).map_err(|error| error.to_string())
+            Opening::NewestFile => show_file(&newest.ok_or("no file to show")?),
+        }
     }).await?
 }
 
@@ -127,8 +128,7 @@ pub async fn open_with(scanned: State<'_, Scanned>, path: PathBuf, tool: String)
     if !scanned.read()?.holds(&path) { return Err("that folder was not in the last scan".into()) }
     background(move || {
         if !path.is_dir() { return Err("that folder is gone".into()) }
-        let mut program = open_in::open(&tool, &path, &Homes::of_this_user()).ok_or("that app is not installed")?;
-        program.spawn().map(|_| ()).map_err(|error| error.to_string())
+        start(&mut open_in::open(&tool, &path, &Homes::of_this_user()).ok_or("that app is not installed")?)
     }).await?
 }
 
@@ -139,48 +139,66 @@ pub async fn choose_folders(title: String, button: String) -> Result<Vec<PathBuf
 }
 
 #[cfg(windows)]
-pub use on_windows::{file_window, folder_window};
+pub use on_windows::{show_file, show_folder};
 #[cfg(windows)]
 use on_windows::terminal;
 #[cfg(windows)]
 mod on_windows {
-    use super::{Command, Path};
+    use super::{start, Command, Path};
     use std::os::windows::process::CommandExt;
 
     /// Explorer opens the Documents folder instead when a path has '/' in it.
     fn quoted(path: &Path) -> String { format!("\"{}\"", path.to_string_lossy().replace('/', "\\")) }
 
-    fn explorer(words: String) -> Command {
-        let mut explorer = prune_core::shell::command("explorer");
-        // Its own way of reading quotes, which the usual quoting breaks.
-        explorer.raw_arg(words);
-        explorer
+    /// Its own way of reading quotes, which the usual quoting breaks.
+    fn explorer(words: String) -> Result<(), String> { start(prune_core::shell::command("explorer").raw_arg(words)) }
+
+    pub fn show_folder(path: &Path) -> Result<(), String> { explorer(quoted(path)) }
+    pub fn show_file(path: &Path) -> Result<(), String> { explorer(format!("/select,{}", quoted(path))) }
+
+    pub fn terminal(path: &Path) -> Result<(), String> {
+        const CREATE_NEW_CONSOLE: u32 = 0x10;
+        start(Command::new("powershell").arg("-NoLogo").current_dir(path).creation_flags(CREATE_NEW_CONSOLE))
+    }
+}
+
+#[cfg(target_os = "linux")]
+pub use on_linux::{show_file, show_folder};
+#[cfg(target_os = "linux")]
+use on_linux::terminal;
+#[cfg(target_os = "linux")]
+mod on_linux {
+    use super::{start, Path};
+    use prune_core::shell::command;
+    use std::process::Stdio;
+
+    pub fn show_folder(path: &Path) -> Result<(), String> { start(command("xdg-open").arg(path)) }
+
+    /// Asks the file manager to point at the file. One that cannot do that shows the folder it is in.
+    pub fn show_file(path: &Path) -> Result<(), String> {
+        let is_shown = command("dbus-send").args(["--session", "--print-reply", "--reply-timeout=5000", "--dest=org.freedesktop.FileManager1", "/org/freedesktop/FileManager1", "org.freedesktop.FileManager1.ShowItems"])
+            .arg(format!("array:string:{}", prune_core::paths::address(path))).arg("string:")
+            .stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|status| status.success());
+        if is_shown { Ok(()) } else { show_folder(path.parent().ok_or("no folder to show")?) }
     }
 
-    pub fn folder_window(path: &Path) -> Command { explorer(quoted(path)) }
-    pub fn file_window(path: &Path) -> Command { explorer(format!("/select,{}", quoted(path))) }
-
-    pub fn terminal(path: &Path) -> Command {
-        const CREATE_NEW_CONSOLE: u32 = 0x10;
-        let mut terminal = Command::new("powershell");
-        terminal.arg("-NoLogo").current_dir(path).creation_flags(CREATE_NEW_CONSOLE);
-        terminal
+    /// The one the user chose where the system knows that, and otherwise the first that is there.
+    pub fn terminal(path: &Path) -> Result<(), String> {
+        let known = ["x-terminal-emulator", "ptyxis", "gnome-terminal", "kgx", "konsole", "xfce4-terminal", "mate-terminal", "alacritty", "kitty", "xterm"];
+        let is_open = known.iter().any(|program| start(command(program).current_dir(path)).is_ok());
+        if is_open { Ok(()) } else { Err("no terminal found".into()) }
     }
 }
 
 /// For trying the app on a Mac.
-#[cfg(not(windows))]
-fn opened(words: &[&str], path: &Path) -> Command {
-    let mut open = Command::new("open");
-    open.args(words).arg(path);
-    open
-}
-#[cfg(not(windows))]
-pub fn folder_window(path: &Path) -> Command { opened(&[], path) }
-#[cfg(not(windows))]
-pub fn file_window(path: &Path) -> Command { opened(&["-R"], path) }
-#[cfg(not(windows))]
-fn terminal(path: &Path) -> Command { opened(&["-a", "Terminal"], path) }
+#[cfg(not(any(windows, target_os = "linux")))]
+fn opened(words: &[&str], path: &Path) -> Result<(), String> { start(Command::new("open").args(words).arg(path)) }
+#[cfg(not(any(windows, target_os = "linux")))]
+pub fn show_folder(path: &Path) -> Result<(), String> { opened(&[], path) }
+#[cfg(not(any(windows, target_os = "linux")))]
+pub fn show_file(path: &Path) -> Result<(), String> { opened(&["-R"], path) }
+#[cfg(not(any(windows, target_os = "linux")))]
+fn terminal(path: &Path) -> Result<(), String> { opened(&["-a", "Terminal"], path) }
 
 #[cfg(test)]
 mod tests {

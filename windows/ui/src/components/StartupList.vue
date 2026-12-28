@@ -6,6 +6,7 @@ import { counted, tr } from '../language'
 import { refreshStartup, state } from '../state'
 import AppBadge from './AppBadge.vue'
 import GroupHeader from './GroupHeader.vue'
+import { isLinux } from '../system'
 
 /** What opens together with Windows. Prune shows it; switching off is done in Windows' settings. */
 onMounted(refreshStartup)
@@ -18,7 +19,7 @@ const about = (item: StartupItem) => item.isMissing ? tr('its file is gone, so n
   : [item.maker ?? item.command, ...(item.isForEveryone ? [tr('for every user', 'untuk semua pengguna')] : [])].join(', ')
 const actions = computed(() => [
   { id: 'folder' as const, icon: FolderOpen, name: tr('Open file location', 'Buka lokasi file'), needsFile: true },
-  { id: 'properties' as const, icon: Info, name: tr('Properties', 'Properti'), needsFile: true },
+  ...isLinux ? [] : [{ id: 'properties' as const, icon: Info, name: tr('Properties', 'Properti'), needsFile: true }],
   { id: 'web' as const, icon: Globe, name: tr('Search online for its name', 'Cari namanya di internet'), needsFile: false },
 ])
 
@@ -28,7 +29,7 @@ function look(item: StartupItem, action: 'folder' | 'properties' | 'web') {
 }
 function openSettings() {
   problem.value = ''
-  openStartupList().catch(() => { problem.value = tr('The page did not open. You find it in Settings, under Apps, Startup.', 'Halamannya tidak terbuka. Kamu bisa menemukannya di Pengaturan, Aplikasi, Startup.') })
+  openStartupList().catch(() => { problem.value = isLinux ? tr('It did not open. Look for Startup Applications in your app menu.', 'Tidak terbuka. Cari Startup Applications di menu aplikasi kamu.') : tr('The page did not open. You find it in Settings, under Apps, Startup.', 'Halamannya tidak terbuka. Kamu bisa menemukannya di Pengaturan, Aplikasi, Startup.') })
 }
 </script>
 
@@ -36,7 +37,7 @@ function openSettings() {
   <section>
     <GroupHeader :title="tr('Opens when your PC starts', 'Ikut menyala saat PC dinyalakan')" :remark="state.startup ? counted(starting, 'program', 'program') : ''" />
     <div class="flex items-center gap-5 border-b border-line py-3.5 text-sm">
-      <p class="flex-1 text-dim">{{ tr('The more programs open by themselves, the longer your PC takes to start. You turn them off in Windows Settings.', 'Makin banyak program yang terbuka sendiri, makin lama PC menyala. Mematikannya lewat Pengaturan Windows.') }}</p>
+      <p class="flex-1 text-dim">{{ isLinux ? tr('The more programs open by themselves, the longer your PC takes to start. You turn them off in the startup settings of your desktop.', 'Makin banyak program yang terbuka sendiri, makin lama PC menyala. Mematikannya lewat pengaturan startup di desktop kamu.') : tr('The more programs open by themselves, the longer your PC takes to start. You turn them off in Windows Settings.', 'Makin banyak program yang terbuka sendiri, makin lama PC menyala. Mematikannya lewat Pengaturan Windows.') }}</p>
       <button type="button" class="flex shrink-0 items-center gap-1.5 text-[13px] font-semibold text-accent" @click="openSettings">{{ tr('Turn off in Settings', 'Matikan di Pengaturan') }}<ArrowUpRight :size="13" :stroke-width="2.5" /></button>
     </div>
     <p v-if="problem" role="alert" class="border-b border-line py-3 text-[13px] text-amber">{{ problem }}</p>
@@ -51,6 +52,6 @@ function openSettings() {
         <button v-for="action in actions" :key="action.id" type="button" :disabled="action.needsFile && !item.file" :title="action.name" :aria-label="`${action.name}: ${item.name}`" class="grid size-8 place-items-center rounded-lg border border-line bg-surface hover:bg-rail disabled:opacity-45" @click="look(item, action.id)"><component :is="action.icon" :size="15" /></button>
       </span>
     </div>
-    <p class="mt-5 rounded-lg bg-rail p-4 text-[13px] text-dim">{{ tr('Services, scheduled tasks and Microsoft Store apps can start by themselves too. They are not listed here. Searching online sends only the name and the maker of the program to Google, in your browser.', 'Layanan, tugas terjadwal, dan app Microsoft Store juga bisa menyala sendiri, tapi tidak ada di daftar ini. Pencarian di internet hanya mengirim nama program dan pembuatnya ke Google, lewat browser kamu.') }}</p>
+    <p class="mt-5 rounded-lg bg-rail p-4 text-[13px] text-dim">{{ isLinux ? tr('Services can start by themselves too. They are not listed here. Searching online sends only the name of the program to Google, in your browser.', 'Layanan juga bisa menyala sendiri, tapi tidak ada di daftar ini. Pencarian di internet hanya mengirim nama program ke Google, lewat browser kamu.') : tr('Services, scheduled tasks and Microsoft Store apps can start by themselves too. They are not listed here. Searching online sends only the name and the maker of the program to Google, in your browser.', 'Layanan, tugas terjadwal, dan app Microsoft Store juga bisa menyala sendiri, tapi tidak ada di daftar ini. Pencarian di internet hanya mengirim nama program dan pembuatnya ke Google, lewat browser kamu.') }}</p>
   </section>
 </template>

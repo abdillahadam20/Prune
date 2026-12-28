@@ -1,7 +1,7 @@
 //! Looking through folders. The window only names a path; what it may be is decided from what was read here before.
 
 use crate::git::background;
-use crate::tasks::{file_window, folder_window};
+use crate::tasks::{show_file, show_folder};
 use crate::{Scan, Scanned};
 use prune_core::folder_contents::{self, Blocker, FolderContents, FolderEntry, Guard, Kind};
 use prune_core::{paths, thumbnails, work};
@@ -64,7 +64,7 @@ pub async fn show_entry(path: PathBuf, inside: bool, scanned: State<'_, Scanned>
     background(move || {
         // A file would be started.
         if inside && !path.is_dir() { return Err("that folder is gone".into()) }
-        if inside { folder_window(&path) } else { file_window(&path) }.spawn().map(|_| ()).map_err(|error| error.to_string())
+        if inside { show_folder(&path) } else { show_file(&path) }
     }).await?
 }
 

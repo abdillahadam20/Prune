@@ -7,6 +7,14 @@ public struct ReleaseNotes: Equatable, Sendable, Identifiable {
     /// The newest version first. A new version gets its lines at the top, before it is released.
     public static var all: [ReleaseNotes] {
         [
+            ReleaseNotes(version: "0.9.0", lines: [
+                tr("Safer: a project from someone else can no longer start commands or write over files when Prune reads it.",
+                   "Lebih aman: proyek dari orang lain tidak bisa lagi menjalankan perintah atau menimpa file saat dibaca Prune."),
+                tr("Faster: a project with many tasks is read about three times as fast.",
+                   "Lebih cepat: proyek dengan banyak pekerjaan dibaca sekitar tiga kali lebih cepat."),
+                tr("The Git screen does less while you work in another app.",
+                   "Layar Git lebih santai saat kamu memakai app lain."),
+            ]),
             ReleaseNotes(version: "0.8.0", lines: [
                 tr("Work shows the folder of each task next to its project, so you can find the one you see in Finder.",
                    "Pekerjaan menampilkan nama folder tiap pekerjaan di samping proyeknya, jadi gampang dicocokkan dengan yang kamu lihat di Finder."),

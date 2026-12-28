@@ -3,6 +3,7 @@
 use crate::disk_map::Places;
 use crate::folder_size::FolderSize;
 use crate::icons::IconSource;
+use crate::parallel;
 use crate::paths::{is_inside, is_link, key};
 use crate::processes::RunningProcess;
 use crate::registry::{Hive, Key};
@@ -25,6 +26,8 @@ pub enum Evidence { Opened, DataChanged, Installed }
 pub enum Blocker {
     /// Its uninstaller is not a program Prune can name and start.
     NoUninstaller,
+    /// Linux removes apps with a password and may take others along, so that stays with its own app store.
+    AppStore,
 }
 
 /// The program and what it is given, never read by a shell.
@@ -77,16 +80,30 @@ pub(crate) struct Entry {
 /// Biggest first, with sizes.
 pub fn scan(places: &Places, processes: &[RunningProcess]) -> Vec<InstalledApp> {
     let mut apps = find(places, processes);
-    for app in &mut apps {
-        if let Some(folder) = &app.folder { app.app_bytes = FolderSize::measure(folder).freeable() }
-        app.leftover_sizes = app.leftovers.iter().map(|folder| FolderSize::measure(folder).freeable()).collect();
+    let size = |folder: &PathBuf| FolderSize::measure(folder).freeable();
+    let sizes = parallel::each(&apps, parallel::SIZES, |app| (app.folder.as_ref().map(size), app.leftovers.iter().map(size).collect()));
+    for (app, (own, leftovers)) in apps.iter_mut().zip(sizes) {
+        if let Some(bytes) = own { app.app_bytes = bytes }
+        app.leftover_sizes = leftovers;
         app.leftover_bytes = app.leftover_sizes.iter().sum();
     }
     apps.sort_by(|a, b| (b.app_bytes + b.leftover_bytes).cmp(&(a.app_bytes + a.leftover_bytes)).then_with(|| a.name.cmp(&b.name)));
     apps
 }
 
+/// The apps in the menu. Prune only lists them on Linux.
+#[cfg(target_os = "linux")]
+pub fn find(_: &Places, processes: &[RunningProcess]) -> Vec<InstalledApp> {
+    let packages = crate::packages::sizes();
+    crate::desktop::launchers().into_iter().filter(|launcher| !launcher.is_hidden && launcher.id != "prune" && launcher.id != "Prune").map(|launcher| InstalledApp {
+        app_bytes: packages.of(&launcher), is_running: crate::desktop::is_running(&launcher, processes), icon: launcher.picture(),
+        id: launcher.id, name: launcher.name, publisher: None, folder: None, uninstall: None, last_sign: None, evidence: None, installed_at: None,
+        leftovers: vec![], leftover_sizes: vec![], leftover_bytes: 0, blocker: Some(Blocker::AppStore),
+    }).collect()
+}
+
 /// Everything except the measured sizes, so an app can be checked again quickly before it is removed.
+#[cfg(not(target_os = "linux"))]
 pub fn find(places: &Places, processes: &[RunningProcess]) -> Vec<InstalledApp> {
     describe(&entries(), places, processes, &openings(places))
 }

@@ -6,6 +6,9 @@ const baseURL = env?.NUXT_APP_BASE_URL || '/'
 // The address, in one place. Override with NUXT_PUBLIC_SITE_URL.
 const siteUrl = env?.NUXT_PUBLIC_SITE_URL || 'https://getprune.web.id'
 
+// Runs before anything is drawn, so the new year's dress (27 December to 5 January) is there from the first moment.
+const newYear = `(function(){var d=new Date(),m=d.getMonth(),n=d.getDate(),r=document.documentElement;if(m===11&&n>26||m===0&&n<6){r.dataset.newYear='';r.style.setProperty('--new-year','"'+(d.getFullYear()+(m===11?1:0))+'"')}})()`
+
 export default defineNuxtConfig({
   compatibilityDate: '2025-08-01',
   telemetry: false,
@@ -41,6 +44,7 @@ export default defineNuxtConfig({
     head: {
       charset: 'utf-8',
       viewport: 'width=device-width, initial-scale=1',
+      script: [{ innerHTML: newYear, tagPosition: 'head' }],
       // Without JavaScript nothing can be opened, so everything is shown.
       noscript: [{ innerHTML: '<style>[data-slot=accordion-content],[data-slot=tabs-content]{display:block!important}</style>' }],
     },
@@ -65,7 +69,8 @@ export default defineNuxtConfig({
       failOnError: true,
       // /guide is guide.html, so the host answers without a redirect to /guide/.
       autoSubfolderIndex: false,
-      routes: ['/robots.txt', '/llms.txt'],
+      // The language menu is closed in the page's HTML, so /id is named here.
+      routes: ['/id', '/robots.txt', '/llms.txt'],
     },
   },
 })

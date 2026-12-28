@@ -1,6 +1,6 @@
 //! Git worktrees and how far along each of them is. Only reads.
 
-use crate::paths;
+use crate::{parallel, paths};
 use crate::processes::{self, RunningProcess};
 use crate::pull_requests::PullRequest;
 use crate::servers::{self, RunningServer};
@@ -116,11 +116,13 @@ fn has_drive(path: &Path) -> bool {
     path.ancestors().last().is_some_and(Path::exists)
 }
 
-pub fn parse(porcelain: &str) -> Vec<Worktree> {
-    let text = porcelain.replace("\r\n", "\n");
-    let blocks = text.split("\n\n").filter_map(|block| {
+pub fn parse(porcelain: &str) -> Vec<Worktree> { parse_until(&porcelain.replace("\r\n", "\n"), '\n') }
+
+fn parse_until(text: &str, end: char) -> Vec<Worktree> {
+    let gap = format!("{end}{end}");
+    let blocks = text.split(&gap).filter_map(|block| {
         let mut tree = Worktree { path: PathBuf::new(), head: String::new(), branch: None, is_main: false, is_prunable: false, is_locked: false };
-        for line in block.lines() {
+        for line in block.split(end) {
             let (word, rest) = line.split_once(' ').unwrap_or((line, ""));
             match word {
                 "worktree" => tree.path = PathBuf::from(rest),
@@ -131,7 +133,9 @@ pub fn parse(porcelain: &str) -> Vec<Worktree> {
                 _ => {}
             }
         }
-        (!tree.path.as_os_str().is_empty()).then_some(tree)
+        // It goes to git again later, and there anything else could be an option.
+        let is_commit = tree.head.is_empty() || [40, 64].contains(&tree.head.len()) && tree.head.bytes().all(|byte| byte.is_ascii_hexdigit());
+        (is_commit && !tree.path.as_os_str().is_empty()).then_some(tree)
     });
     // Git lists the repo's own folder first.
     blocks.enumerate().map(|(index, tree)| Worktree { is_main: index == 0, ..tree }).collect()
@@ -147,20 +151,10 @@ pub fn scan(roots: &[PathBuf]) -> WorkScan {
     repos.sort_by_key(|repo| paths::key(repo));
     repos.dedup_by_key(|repo| paths::key(repo));
     let processes = processes::all().unwrap_or_default();
-    let next = std::sync::atomic::AtomicUsize::new(0);
-    let items = std::sync::Mutex::new(vec![]);
-    // Git waits for the disk most of the time, but too many at once would slow the PC down.
-    std::thread::scope(|threads| {
-        for _ in 0..repos.len().min(6) {
-            threads.spawn(|| {
-                while let Some(repo) = repos.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
-                    let found = inspect_repo(repo, &processes);
-                    items.lock().unwrap().extend(found);
-                }
-            });
-        }
-    });
-    let mut items: Vec<WorkItem> = items.into_inner().unwrap();
+    // First the worktrees of every project, then all of those together: one project alone can have dozens.
+    let found = parallel::each(&repos, parallel::GIT, |repo| { let bases = base_refs(repo); worktrees(repo).into_iter().map(|tree| (repo, bases.clone(), tree)).collect::<Vec<_>>() });
+    let found: Vec<_> = found.into_iter().flatten().collect();
+    let mut items = parallel::each(&found, parallel::GIT, |(repo, bases, tree)| inspect(tree.clone(), repo, bases, &processes));
     items.sort_by(|a, b| a.worktree.path.cmp(&b.worktree.path));
     let folders: Vec<PathBuf> = items.iter().map(|item| item.worktree.path.clone()).collect();
     let found = servers::scan(&folders);
@@ -168,11 +162,30 @@ pub fn scan(roots: &[PathBuf]) -> WorkScan {
     WorkScan { repos, items }
 }
 
+/// Only folders that belong to this project. Its list is a file that someone else may have written, and can name any folder on the PC.
+fn worktrees(repo: &Path) -> Vec<Worktree> {
+    // Ended by a zero, because a path can hold a new line and so look like more than one entry. Git before 2.36 cannot do that.
+    let list = git(&["worktree", "list", "--porcelain", "-z"], repo).map(|list| parse_until(&list, '\0'))
+        .or_else(|| git(&["worktree", "list", "--porcelain"], repo).map(|list| parse(&list)));
+    let mut found = list.unwrap_or_default();
+    if found.iter().all(|tree| tree.is_main) { return found }
+    // Where the project keeps its notes about each worktree.
+    let records = git(&["rev-parse", "--git-common-dir"], repo).and_then(|folder| repo.join(folder.trim()).join("worktrees").canonicalize().ok());
+    found.retain(|tree| tree.is_main || !tree.path.exists() || records.as_ref().is_some_and(|records| belongs(&tree.path, records)));
+    found
+}
+
+/// A worktree has a file named .git that leads back to the project's own note about it.
+fn belongs(folder: &Path, records: &Path) -> bool {
+    std::fs::read_to_string(folder.join(".git")).ok()
+        .and_then(|text| folder.join(text.strip_prefix("gitdir: ")?.trim()).canonicalize().ok())
+        .is_some_and(|note| note.parent() == Some(records))
+}
+
 /// Every worktree of one repo.
 pub fn inspect_repo(repo: &Path, processes: &[RunningProcess]) -> Vec<WorkItem> {
-    let Some(list) = git(&["worktree", "list", "--porcelain"], repo) else { return vec![] };
     let bases = base_refs(repo);
-    parse(&list).into_iter().map(|tree| inspect(tree, repo, &bases, processes)).collect()
+    worktrees(repo).into_iter().map(|tree| inspect(tree, repo, &bases, processes)).collect()
 }
 
 /// The refs a finished branch ends up in: origin's default branch and its local twin,
@@ -181,7 +194,8 @@ pub fn base_refs(repo: &Path) -> Vec<String> {
     let exists = |name: &str| git_succeeds(&["rev-parse", "--verify", "--quiet", &format!("{name}^{{commit}}")], repo);
     let head = git(&["symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"], repo).unwrap_or_default();
     let head = head.trim();
-    if !head.is_empty() {
+    // Git would take a name that starts with a dash for an option.
+    if !head.is_empty() && !head.starts_with('-') && !head.starts_with("origin/-") {
         return match head.strip_prefix("origin/") {
             Some(local) if exists(local) => vec![head.into(), local.into()],
             _ => vec![head.into()],

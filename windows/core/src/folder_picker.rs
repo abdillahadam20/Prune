@@ -1,4 +1,4 @@
-//! Windows' own window for choosing folders.
+//! The system's own window for choosing folders.
 
 use std::path::PathBuf;
 
@@ -10,8 +10,20 @@ pub fn pick(title: &str, button: &str) -> Option<Vec<PathBuf>> {
     std::thread::spawn(move || on_windows::pick(&title, &button)).join().ok()?
 }
 
+/// The desktop's own window, through the small tool that GNOME or KDE brings along. Empty when the user cancels.
+#[cfg(target_os = "linux")]
+pub fn pick(title: &str, _: &str) -> Option<Vec<PathBuf>> {
+    let ask = |program: &str, words: &[&str]| crate::shell::command(&crate::desktop::in_path(program)?.to_string_lossy()).args(words).output().ok();
+    let title = format!("--title={title}");
+    let answer = ask("zenity", &["--file-selection", "--directory", "--multiple", "--separator=\n", &title])
+        .or_else(|| ask("kdialog", &[&title, "--multiple", "--separate-output", "--getexistingdirectory"]))?;
+    // 1 stands for "cancelled".
+    if !answer.status.success() { return (answer.status.code() == Some(1)).then(Vec::new) }
+    Some(String::from_utf8_lossy(&answer.stdout).lines().map(PathBuf::from).filter(|path| path.is_absolute() && path.is_dir()).collect())
+}
+
 /// For trying the app on a Mac.
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "linux")))]
 pub fn pick(_: &str, _: &str) -> Option<Vec<PathBuf>> { Some(vec![]) }
 
 #[cfg(windows)]

@@ -13,13 +13,21 @@ const images = Object.fromEntries(screens.map(name => [name, useAsset(`/img/${lo
 
 const label = (name: Screen) => t(`screens.tabs.${name}.label`)
 
+// The other pictures come once the tabs are on screen, so opening the page does not wait for them.
+const section = useTemplateRef('section')
 onMounted(() => {
-  screens.forEach(name => { new Image().src = images[name] })
+  const watcher = new IntersectionObserver(([entry]) => {
+    if (!entry?.isIntersecting) return
+    watcher.disconnect()
+    screens.forEach(name => { new Image().src = images[name] })
+  })
+  if (section.value) watcher.observe(section.value)
+  onBeforeUnmount(() => watcher.disconnect())
 })
 </script>
 
 <template>
-  <section id="screens" class="mx-auto max-w-[1344px] overflow-hidden rounded-[32px] bg-night bg-dots-night px-gutter pt-[84px] text-center text-white max-sm:rounded-3xl max-sm:pt-[60px]">
+  <section id="screens" ref="section" class="mx-auto max-w-[1344px] overflow-hidden rounded-[32px] bg-night bg-dots-night px-gutter pt-[84px] text-center text-white max-sm:rounded-3xl max-sm:pt-[60px]">
     <h2 class="text-[clamp(36px,5vw,64px)]">{{ t('screens.title') }}</h2>
     <Tabs v-model="active" :aria-label="t('screens.tablist')" class="mt-9 gap-0">
       <TabsList class="flex h-auto w-full flex-wrap justify-center gap-1.5 bg-transparent p-0">

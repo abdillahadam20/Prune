@@ -10,6 +10,7 @@ import { dressesUp, season } from '../season'
 import { chooseGlass, glass } from '../theme'
 import { showTour } from '../tour'
 import { sections } from '../wording'
+import { isLinux } from '../system'
 import AskDialog from './AskDialog.vue'
 import FeedbackDialog from './FeedbackDialog.vue'
 import LanguageSwitch from './LanguageSwitch.vue'
@@ -96,7 +97,7 @@ function open(section: Section) {
       </div>
     </div>
     <AskDialog v-if="updates.isAsking && update" :icon="ArrowDown" :title="tr(`Prune ${update.version} is out`, `Prune ${update.version} sudah ada`)" :action="tr('Update', 'Perbarui')" :cancel="tr('Later', 'Nanti')" @cancel="updates.isAsking = false" @confirm="install">
-      {{ tr(`You have ${updates.version}. Prune downloads the new version, closes and opens again. Your settings stay.`, `Kamu memakai ${updates.version}. Prune mengunduh versi baru, menutup, lalu terbuka lagi. Pengaturanmu tetap ada.`) }}
+      {{ isLinux ? tr(`You have ${updates.version}. The download page opens in your browser; install the new version from there.`, `Kamu memakai ${updates.version}. Halaman unduhan akan terbuka di browser, lalu pasang versi barunya dari sana.`) : tr(`You have ${updates.version}. Prune downloads the new version, closes and opens again. Your settings stay.`, `Kamu memakai ${updates.version}. Prune mengunduh versi baru, menutup, lalu terbuka lagi. Pengaturanmu tetap ada.`) }}
     </AskDialog>
     <UpdatedDialog v-if="updates.showsNews" @close="updates.showsNews = false" />
     <NewsDialog v-if="showsNews" @close="showsNews = false" />

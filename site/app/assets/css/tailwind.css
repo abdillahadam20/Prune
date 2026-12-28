@@ -269,3 +269,7 @@
     color: var(--color-muted-foreground);
   }
 }
+
+/* The new year's dress. nuxt.config.ts marks the page on its days. */
+html:not([data-new-year]) .new-year { display: none; }
+.new-year-number::after { content: var(--new-year); }

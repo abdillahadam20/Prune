@@ -2,11 +2,10 @@
 //! Only reads, never through a link or into a file that is only in the cloud.
 
 use crate::folder_size::FolderSize;
+use crate::parallel;
 use crate::paths::{is_cloud, is_link, key};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::Mutex;
 
 /// Six at once: the disk answers one at a time, and more only queues.
 const THREADS: usize = 6;
@@ -32,6 +31,11 @@ pub struct Places {
 impl Places {
     pub fn of_this_user() -> Option<Places> {
         let home = std::env::home_dir()?;
+        if cfg!(target_os = "linux") {
+            // Everything of the user is in the home folder; the rest is apps, what they keep for everyone, and Linux itself.
+            let opt = PathBuf::from("/opt");
+            return Some(Places { local: home.join(".cache"), roaming: home.join(".config"), program_files: opt.clone(), program_files_x86: opt, program_data: "/var".into(), windows: "/usr".into(), home });
+        }
         let from_env = |name: &str| std::env::var_os(name).map(PathBuf::from);
         let local = from_env("LOCALAPPDATA").unwrap_or_else(|| home.join("AppData").join("Local"));
         let roaming = from_env("APPDATA").unwrap_or_else(|| home.join("AppData").join("Roaming"));
@@ -107,7 +111,7 @@ pub fn scan_drive(drive: &Path) -> Vec<DiskFolder> {
 }
 
 /// On every disk, closed to the user and not theirs to clean here.
-const OF_WINDOWS: &[&str] = &["system volume information", "$recycle.bin"];
+const OF_WINDOWS: &[&str] = &["system volume information", "$recycle.bin", "lost+found"];
 
 fn file_name(path: &Path) -> String { path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default() }
 
@@ -172,7 +176,8 @@ fn own_name(folder: &Path) -> bool {
 
 fn kind(folder: &Path) -> Kind {
     let name = folder.file_name().map_or_else(String::new, |name| name.to_string_lossy().to_lowercase());
-    if TOOLS.contains(&name.as_str()) { Kind::Tool } else { Kind::Data }
+    // On Linux .local is where every app keeps its data, not a tool.
+    if TOOLS.contains(&name.as_str()) && (cfg!(windows) || name != ".local") { Kind::Tool } else { Kind::Data }
 }
 
 pub(crate) fn biggest_first(a: &Part, b: &Part) -> std::cmp::Ordering {
@@ -192,23 +197,10 @@ fn children(folder: &Path) -> Option<Vec<PathBuf>> {
     Some(entries.flatten().filter(|entry| plain(&entry.path()).is_some()).map(|entry| entry.path()).collect())
 }
 
-/// Every job on its own thread from a fixed pool, so an unreadable or slow folder holds no other.
+/// A few at once, so an unreadable or slow folder holds no other.
 fn measure(jobs: &[(usize, PathBuf)]) -> Vec<(usize, Part)> {
-    let threads = jobs.len().min(THREADS).min(std::thread::available_parallelism().map_or(1, |count| count.get()));
-    if threads == 0 { return vec![] }
-    let next = AtomicUsize::new(0);
-    let found: Mutex<Vec<(usize, Part)>> = Mutex::new(Vec::with_capacity(jobs.len()));
-    std::thread::scope(|scope| {
-        for _ in 0..threads {
-            scope.spawn(|| loop {
-                let index = next.fetch_add(1, Ordering::Relaxed);
-                let Some((folder, path)) = jobs.get(index) else { break };
-                let part = one(path);
-                if let Ok(mut found) = found.lock() { found.push((*folder, part)) }
-            });
-        }
-    });
-    found.into_inner().unwrap_or_default()
+    let threads = THREADS.min(std::thread::available_parallelism().map_or(1, |count| count.get()));
+    parallel::each(jobs, threads, |(folder, path)| (*folder, one(path)))
 }
 
 fn one(path: &Path) -> Part {

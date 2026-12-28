@@ -8,13 +8,19 @@ use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-/// Where Windows keeps things for this user. Tests put their own folders here.
+/// Where Windows or Linux keeps things for this user. Tests put their own folders here.
+/// On Linux `local` is ~/.cache and `roaming` ~/.config, which hold the same kinds of things.
 #[derive(Clone, Debug)]
 pub struct Places { pub home: PathBuf, pub local: PathBuf, pub roaming: PathBuf, pub temp: PathBuf }
 
 impl Places {
     pub fn of_this_user() -> Option<Places> {
         let home = std::env::home_dir()?;
+        if cfg!(target_os = "linux") {
+            let folder = |name: &str, usual: &str| std::env::var_os(name).map(PathBuf::from).filter(|path| path.is_absolute()).unwrap_or_else(|| home.join(usual));
+            // /tmp belongs to everyone, holds what running programs need, and Linux empties it by itself.
+            return Some(Places { local: folder("XDG_CACHE_HOME", ".cache"), roaming: folder("XDG_CONFIG_HOME", ".config"), temp: home.join(".cache").join("no-temp"), home });
+        }
         let local = std::env::var_os("LOCALAPPDATA").map_or_else(|| home.join("AppData").join("Local"), PathBuf::from);
         let roaming = std::env::var_os("APPDATA").map_or_else(|| home.join("AppData").join("Roaming"), PathBuf::from);
         // Not %TEMP%: that can point anywhere.
@@ -48,7 +54,31 @@ const fn electron(id: &'static str, name: &'static str, program: &'static str, f
     Cache { id, name, kind: Kind::App { program, root: Root::Roaming, folder, has_profiles: false, caches: CHROMIUM } }
 }
 
-pub static ALL: &[Cache] = &[
+const fn firefox(id: &'static str, name: &'static str, root: Root, folder: &'static [&'static str]) -> Cache {
+    Cache { id, name, kind: Kind::App { program: "firefox", root, folder, has_profiles: true, caches: &["cache2"] } }
+}
+
+pub static ALL: &[Cache] = if cfg!(target_os = "linux") { ON_LINUX } else { ON_WINDOWS };
+
+const ON_LINUX: &[Cache] = &[
+    Cache { id: "npm", name: "npm", kind: Kind::Tool(Root::Home, &[".npm", "_cacache"]) },
+    Cache { id: "pnpm", name: "pnpm", kind: Kind::Tool(Root::Home, &[".local", "share", "pnpm", "store"]) },
+    Cache { id: "gradle", name: "Gradle", kind: Kind::Tool(Root::Home, &[".gradle", "caches"]) },
+    browser("chrome", "Google Chrome", "chrome", &["google-chrome"]),
+    browser("chromium", "Chromium", "chromium", &["chromium"]),
+    browser("edge", "Microsoft Edge", "msedge", &["microsoft-edge"]),
+    browser("brave", "Brave", "brave", &["BraveSoftware", "Brave-Browser"]),
+    firefox("firefox", "Firefox", Root::Local, &["mozilla", "firefox"]),
+    // Ubuntu's own Firefox is a snap, which keeps everything in a folder of its own.
+    firefox("firefox-snap", "Firefox (snap)", Root::Home, &["snap", "firefox", "common", ".cache", "mozilla", "firefox"]),
+    electron("vscode", "Visual Studio Code", "code", &["Code"]),
+    electron("cursor", "Cursor", "cursor", &["Cursor"]),
+    electron("slack", "Slack", "slack", &["Slack"]),
+    electron("discord", "Discord", "discord", &["discord"]),
+    electron("postman", "Postman", "postman", &["Postman"]),
+];
+
+const ON_WINDOWS: &[Cache] = &[
     Cache { id: "temp", name: "Temp", kind: Kind::Temp },
     Cache { id: "npm", name: "npm", kind: Kind::Tool(Root::Local, &["npm-cache", "_cacache"]) },
     Cache { id: "pnpm", name: "pnpm", kind: Kind::Tool(Root::Local, &["pnpm", "store"]) },
@@ -56,8 +86,7 @@ pub static ALL: &[Cache] = &[
     browser("chrome", "Google Chrome", "chrome", &["Google", "Chrome", "User Data"]),
     browser("edge", "Microsoft Edge", "msedge", &["Microsoft", "Edge", "User Data"]),
     browser("brave", "Brave", "brave", &["BraveSoftware", "Brave-Browser", "User Data"]),
-    Cache { id: "firefox", name: "Firefox", kind: Kind::App {
-        program: "firefox", root: Root::Local, folder: &["Mozilla", "Firefox", "Profiles"], has_profiles: true, caches: &["cache2"] } },
+    firefox("firefox", "Firefox", Root::Local, &["Mozilla", "Firefox", "Profiles"]),
     electron("vscode", "Visual Studio Code", "code", &["Code"]),
     electron("cursor", "Cursor", "cursor", &["Cursor"]),
     electron("slack", "Slack", "slack", &["Slack"]),
@@ -100,7 +129,7 @@ impl Cache {
                 children(&folder).into_iter().filter(|child| is_older(child, limit) && !is_busy(child, processes)).collect()
             }
             Kind::App { program, root, folder, has_profiles, caches } => {
-                if processes.iter().any(|process| process.name == *program) { return vec![] }
+                if processes.iter().any(|process| process.is_named(program)) { return vec![] }
                 let Some(base) = reach(root.of(places), folder) else { return vec![] };
                 let homes = if *has_profiles { children(&base) } else { vec![base] };
                 homes.iter().flat_map(|home| caches.iter().filter_map(|name| reach(home, &[name]))).flat_map(|cache| children(&cache)).collect()

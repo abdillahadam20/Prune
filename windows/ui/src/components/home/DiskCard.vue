@@ -8,6 +8,7 @@ import { useSize } from '../../size'
 import { state } from '../../state'
 import BlockLabel from '../BlockLabel.vue'
 import { tiles } from '../disk/tiles'
+import { isLinux } from '../../system'
 import HomeCard from './HomeCard.vue'
 
 const box = useTemplateRef<HTMLElement>('box')
@@ -39,7 +40,7 @@ const parts = computed(() => {
 <template>
   <HomeCard section="disk" title="Disk" icon-class="" class="bg-rail">
     <span v-if="usage" class="mt-1 truncate text-[13px] text-dim">{{ tr(`${gigabytes(usage.diskFree)} free of ${gigabytes(usage.diskTotal)}`, `${gigabytes(usage.diskFree)} kosong dari ${gigabytes(usage.diskTotal)}`) }}</span>
-    <span v-for="drive in others" :key="drive.path" class="truncate text-[13px] text-dim">{{ drive.path.slice(0, 2) }} {{ tr(`${gigabytes(drive.free)} free of ${gigabytes(drive.total)}`, `${gigabytes(drive.free)} kosong dari ${gigabytes(drive.total)}`) }}</span>
+    <span v-for="drive in others" :key="drive.path" class="truncate text-[13px] text-dim">{{ isLinux ? drive.label : drive.path.slice(0, 2) }} {{ tr(`${gigabytes(drive.free)} free of ${gigabytes(drive.total)}`, `${gigabytes(drive.free)} kosong dari ${gigabytes(drive.total)}`) }}</span>
     <span ref="box" class="relative mt-2.5 block min-h-0 flex-1">
       <span v-for="part in parts" :key="part.name" class="absolute rounded-lg" :style="{ left: `${part.x}px`, top: `${part.y}px`, width: `${part.width}px`, height: `${part.height}px`, background: color(part.tint, 0.45) }"><BlockLabel v-bind="part" /></span>
     </span>

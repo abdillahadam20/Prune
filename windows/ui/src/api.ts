@@ -1,3 +1,4 @@
+import { isLinux } from './system'
 import { invoke, isTauri } from '@tauri-apps/api/core'
 
 export interface Usage { memoryUsed: number; memoryTotal: number; swapUsed: number; swapTotal: number; diskFree: number; diskTotal: number }
@@ -141,7 +142,7 @@ export interface InstalledApp {
   leftoverBytes: number
   /** A program from its own folder is open. Prune closes it before the uninstaller starts. */
   isRunning: boolean
-  blocker: 'noUninstaller' | null
+  blocker: 'noUninstaller' | 'appStore' | null
   isRare: boolean
 }
 
@@ -200,9 +201,10 @@ export interface BranchLine extends GitBranch { tip: string; ahead: number; isMa
 /** In a browser there is no core to ask, so the screens show made-up data. Never in the app itself. */
 async function ask<T>(command: string, input?: Record<string, unknown>): Promise<T> {
   if (isTauri()) return invoke<T>(command, input)
-  const { answers } = await import('./demo')
+  const { answers, asOnLinux, asOnWindows } = await import('./demo')
   const answer = answers[command]
-  return (typeof answer === 'function' ? answer(input) : answer) as T
+  const found = await (typeof answer === 'function' ? answer(isLinux ? asOnWindows(input) : input) : answer)
+  return (isLinux ? asOnLinux(found) : found) as T
 }
 
 export const readUsage = () => ask<Reading | null>('read_usage')

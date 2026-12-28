@@ -1,5 +1,5 @@
 ---
-title: What is Prune? A free cleaner for Mac and Windows that asks first
+title: What is Prune? A free cleaner for Mac, Windows and Linux that asks first
 description: What Prune finds, what it never touches, how it differs from cleaning by hand, and when you do not need it.
 date: "2026-12-27"
 image: /og/what-is-prune.png
@@ -7,7 +7,7 @@ tags: [prune, disk]
 ---
 
 ::short-answer
-Prune is a free, open source app that shows what fills up your Mac or Windows PC and deletes only what you confirm. It finds caches, apps you never open, apps sitting idle in memory, and old git worktrees.
+Prune is a free, open source app that shows what fills up your Mac, Windows PC or Linux PC and deletes only what you confirm. It finds caches, apps you never open, apps sitting idle in memory, and old git worktrees.
 ::
 
 ## What does Prune clean?
@@ -49,7 +49,7 @@ It costs nothing, has no ads and needs no account. The [source code is on GitHub
 
 What it finds stays on your computer. Prune asks GitHub once a day whether there is a new version, which you can turn off. The [privacy page](/privacy) lists everything else that goes online, and when.
 
-Prune is still young, and few people have tried the Windows version. Read the confirmation before you accept it.
+Prune is still young, and few people have tried the Windows and Linux versions. Read the confirmation before you accept it.
 
 ## Why does my computer warn me about it?
 
@@ -59,8 +59,7 @@ macOS and Windows both warn about apps without a paid developer signature, and P
 
 - **Mac:** macOS 14 or later, with Apple silicon or Intel.
 - **Windows:** Windows 10 or 11, 64-bit.
-
-There is no Linux version yet.
+- **Linux:** Ubuntu 22.04, Debian 12, Linux Mint 21 or later, or any other 64-bit Linux with the AppImage. The [Linux guide](/guide/linux) says what it cannot do yet.
 
 ::try-prune{title="See what is filling yours up"}
 Install Prune, let it scan, and look around. Nothing changes until you confirm. [Your first clean-up](/guide) takes five steps.

@@ -18,6 +18,25 @@ pub struct Device {
     pub system: Option<String>,
 }
 
+#[cfg(target_os = "linux")]
+pub fn read() -> Device {
+    use crate::linux::text;
+    let of_board = |name: &str| text(format!("/sys/class/dmi/id/{name}")).filter(|text| is_filled_in(text));
+    let vendor = of_board("sys_vendor");
+    // Lenovo puts a number in the name and the name people know in the version.
+    let name = if vendor.as_deref().is_some_and(|vendor| vendor.eq_ignore_ascii_case("lenovo")) { of_board("product_version") } else { None }.or_else(|| of_board("product_name"));
+    let line = |path: &str, name: &str, sign: char| std::fs::read_to_string(path).ok().and_then(|text| {
+        text.lines().filter_map(|line| line.split_once(sign)).find(|(own, _)| own.trim() == name).map(|(_, value)| value.trim().trim_matches('"').to_string())
+    });
+    Device {
+        model: model(vendor, name), processor: line("/proc/cpuinfo", "model name", ':').map(|name| tidy(&name)),
+        threads: std::thread::available_parallelism().map_or(0, |count| count.get()),
+        // Linux knows it only as a number.
+        graphics: vec![], system: line("/etc/os-release", "PRETTY_NAME", '='),
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
 pub fn read() -> Device {
     let bios = Key::open(Hive::Pc64, r"HARDWARE\DESCRIPTION\System\BIOS");
     let of_bios = |name: &str| bios.as_ref().and_then(|key| key.text(name)).filter(|text| is_filled_in(text));
@@ -84,7 +103,22 @@ pub struct DiskState {
     pub celsius: Option<i32>,
 }
 
+/// The kind and, when the disk tells it to everyone, how warm it is. Its health needs an administrator, so that stays unknown.
+#[cfg(target_os = "linux")]
+pub fn disks(places: &[PathBuf]) -> Vec<DiskState> {
+    use crate::linux::{block, mounts, text};
+    let mounts = mounts().unwrap_or_default();
+    places.iter().map(|path| {
+        let disk = mounts.iter().find(|mount| mount.place == *path).and_then(|mount| block(&mount.source));
+        let kind = disk.as_ref().and_then(|disk| text(disk.join("queue/rotational"))).and_then(|answer| match answer.as_str() { "0" => Some("SSD"), "1" => Some("HDD"), _ => None });
+        let celsius = disk.and_then(|disk| std::fs::read_dir(disk.join("device")).ok()?.flatten().find(|entry| entry.file_name().to_string_lossy().starts_with("hwmon")).map(|entry| entry.path()))
+            .and_then(|sensor| text(sensor.join("temp1_input"))?.parse::<i32>().ok()).map(|thousandths| thousandths / 1000).filter(|celsius| (1..=120).contains(celsius));
+        DiskState { path: path.clone(), kind, health: None, celsius }
+    }).collect()
+}
+
 /// Takes a second or two, because Windows' own disk tool is asked.
+#[cfg(not(target_os = "linux"))]
 pub fn disks(letters: &[PathBuf]) -> Vec<DiskState> {
     let known = told();
     letters.iter().map(|path| {

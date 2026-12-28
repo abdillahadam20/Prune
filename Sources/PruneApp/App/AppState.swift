@@ -296,9 +296,9 @@ final class AppState {
 
     func folderWork(at url: URL) -> FolderWork? { allFolders.first { $0.url.path == url.path } }
 
-    private func refreshChosen(_ roots: [URL]) async {
+    private func refreshChosen(_ roots: [URL], known: [WorkItem] = []) async {
         for root in roots {
-            let found = await FolderScanner.scan(chosen: root)
+            let found = await FolderScanner.scan(chosen: root, known: known)
             // It may have been taken off the list in the meantime.
             if chosenRoots.contains(root) { chosen[root] = found }
         }
@@ -850,7 +850,7 @@ final class AppState {
             await MainActor.run { self?.hasGitHubTasks = onGitHub }
         }
         Task { await loadPullRequests() }
-        await refreshChosen(chosenRoots)
+        await refreshChosen(chosenRoots, known: scan.items)
         // Sizes take longer, so the list is already on screen while they are measured.
         scanStep = .sizes
         async let found = Task.detached(priority: .utility) { DockerScanner.contents() }.value

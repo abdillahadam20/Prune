@@ -1,4 +1,4 @@
-//! Programs that open together with Windows. Only reads: turning one off happens in Windows' own settings.
+//! Programs that open together with Windows or a Linux desktop. Only reads: turning one off happens in its own settings.
 
 use crate::apps::{described, FileText};
 use crate::icons::IconSource;
@@ -31,7 +31,23 @@ pub struct StartupItem {
 const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 const APPROVED: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved";
 
+/// By name. Services start in another way and are not in here.
+#[cfg(target_os = "linux")]
+pub fn items(_: &Folders) -> Vec<StartupItem> {
+    let mut found: Vec<StartupItem> = crate::desktop::autostart().into_iter().map(|(launcher, is_for_everyone)| {
+        let first = crate::desktop::words(&launcher.command).into_iter().find(|word| word != "env" && !word.contains('='));
+        StartupItem {
+            id: format!("{}:{}", if is_for_everyone { "all" } else { "own" }, launcher.id), maker: None, is_for_everyone, is_on: !launcher.is_off,
+            is_missing: first.is_none_or(|program| crate::desktop::in_path(&program).is_none()), icon: launcher.picture(),
+            name: launcher.name, command: launcher.command, file: Some(launcher.file),
+        }
+    }).collect();
+    found.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()).then_with(|| a.id.cmp(&b.id)));
+    found
+}
+
 /// By name. Tasks, services and Store apps start in other ways and are not in here.
+#[cfg(not(target_os = "linux"))]
 pub fn items(folders: &Folders) -> Vec<StartupItem> {
     let mut found = vec![];
     // Windows keeps the switches of 32-bit programs beside those of the others.
@@ -56,6 +72,8 @@ pub struct Folders { pub user: PathBuf, pub everyone: PathBuf }
 
 impl Folders {
     pub fn of_this_user() -> Option<Folders> {
+        // The folders of a Linux desktop are known to `desktop`.
+        if cfg!(target_os = "linux") { return Some(Folders { user: PathBuf::new(), everyone: PathBuf::new() }) }
         let menu = |name: &str| Some(["Microsoft", "Windows", "Start Menu", "Programs", "Startup"].iter().fold(PathBuf::from(std::env::var_os(name)?), |path, part| path.join(part)));
         Some(Folders { user: menu("APPDATA")?, everyone: menu("ProgramData")? })
     }
@@ -116,6 +134,32 @@ pub fn search_page(item: &StartupItem) -> String {
     let written: String = words.bytes().map(|byte| if byte.is_ascii_alphanumeric() { char::from(byte).to_string() } else { format!("%{byte:02X}") }).collect();
     format!("https://www.google.com/search?q={written}")
 }
+
+/// The system's own page where programs that start by themselves are switched off. None when this desktop has none Prune knows.
+pub fn settings() -> Option<std::process::Command> {
+    own_page("ms-settings:startupapps", &[("gnome-session-properties", ""), ("cinnamon-settings", "startup"), ("mate-session-properties", ""), ("xfce4-session-settings", ""), ("systemsettings", "kcm_autostart"), ("gnome-tweaks", "")])
+}
+
+/// The system's own list of apps, where they are removed.
+pub fn app_list() -> Option<std::process::Command> {
+    own_page("ms-settings:appsfeatures", &[("mintinstall", ""), ("snap-store", ""), ("gnome-software", ""), ("plasma-discover", "")])
+}
+
+#[cfg(windows)]
+fn own_page(page: &str, _: &[(&str, &str)]) -> Option<std::process::Command> {
+    let mut explorer = crate::shell::command("explorer");
+    explorer.arg(page);
+    Some(explorer)
+}
+#[cfg(target_os = "linux")]
+fn own_page(_: &str, programs: &[(&str, &str)]) -> Option<std::process::Command> {
+    let (program, word) = programs.iter().find_map(|(program, word)| Some((crate::desktop::in_path(program)?, word)))?;
+    let mut command = crate::shell::command(&program.to_string_lossy());
+    if !word.is_empty() { command.arg(word); }
+    Some(command)
+}
+#[cfg(not(any(windows, target_os = "linux")))]
+fn own_page(_: &str, _: &[(&str, &str)]) -> Option<std::process::Command> { None }
 
 #[cfg(test)]
 mod tests {

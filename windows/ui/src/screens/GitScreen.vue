@@ -29,7 +29,8 @@ let timer = 0
 async function keepReading() {
   if (document.visibilityState === 'visible') await readCopy()
   // Still on this screen after the wait?
-  if (timer !== -1) timer = window.setTimeout(keepReading, 4000)
+  // Reading starts some twenty git programs, so less often beside another app. Coming back looks at once.
+  if (timer !== -1) timer = window.setTimeout(keepReading, document.hasFocus() ? 4000 : 30_000)
 }
 function lookAgain() {
   git.looks++

@@ -2,13 +2,13 @@
 
 use crate::git::background;
 use prune_core::feedback::{self, Note, Sent};
-use prune_core::shell::command;
+use prune_core::shell::{command, start};
 
 /// Hands the address straight to the browser, without a shell that would read it.
 pub fn open(page: &str) -> Result<(), String> {
-    let mut browser = if cfg!(windows) { command("rundll32") } else { command("open") };
+    let mut browser = command(if cfg!(windows) { "rundll32" } else if cfg!(target_os = "linux") { "xdg-open" } else { "open" });
     if cfg!(windows) { browser.arg("url.dll,FileProtocolHandler"); }
-    browser.arg(page).spawn().map(|_| ()).map_err(|error| error.to_string())
+    start(browser.arg(page))
 }
 
 /// What the user wrote and pressed Send for, and nothing else but the version.
@@ -38,7 +38,7 @@ pub async fn open_feedback(is_indonesian: bool) -> Result<(), String> {
 
 fn feedback_page(is_indonesian: bool) -> String {
     let language = if is_indonesian { "/id" } else { "" };
-    format!("https://getprune.web.id{language}/feedback?system=Windows&version={}", env!("CARGO_PKG_VERSION"))
+    format!("https://getprune.web.id{language}/feedback?system={}&version={}", feedback::SYSTEM, env!("CARGO_PKG_VERSION"))
 }
 
 #[cfg(test)]

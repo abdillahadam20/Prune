@@ -31,7 +31,7 @@ pub struct RunningServer {
 /// They open ports for themselves, not for someone to visit.
 const NOT_SERVERS: &[&str] = &["claude", "adb"];
 /// Windows hands out ports from here on by itself. Nobody picked them, so nobody visits them.
-const FIRST_TEMPORARY: u16 = 49152;
+const FIRST_TEMPORARY: u16 = if cfg!(target_os = "linux") { 32768 } else { 49152 };
 
 pub fn scan(folders: &[PathBuf]) -> Vec<RunningServer> {
     let ports = listening();
@@ -176,9 +176,14 @@ fn rows<T: Copy>(family: u16) -> Vec<T> {
     vec![]
 }
 
-/// For trying the app on a Mac: there the Mac app has its own way.
+/// Empty on a Mac, where the Mac app has its own way.
 #[cfg(not(windows))]
-fn listening() -> Ports { let _ = FIRST_TEMPORARY; Ports::new() }
+fn listening() -> Ports {
+    let mut found = crate::linux::ports();
+    for ports in found.values_mut() { ports.retain(|port| *port < FIRST_TEMPORARY) }
+    found.retain(|_, ports| !ports.is_empty());
+    found
+}
 
 #[cfg(test)]
 mod tests {

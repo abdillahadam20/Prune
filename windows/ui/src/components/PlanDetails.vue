@@ -17,7 +17,7 @@ const measured = computed(() => {
   const deleted = state.results.some(({ item, outcome, isInBin }) => !item.app && !isInBin && outcome.kind === 'done')
   const lines = [
     ...(closed ? [{ name: tr('Memory used', 'Memori terpakai'), value: `${memory(before.memoryUsed)} → ${memory(after.memoryUsed)} GB` }] : []),
-    ...(closed && before.swapUsed ? [{ name: 'Page file', value: `${memory(before.swapUsed)} → ${memory(after.swapUsed)} GB` }] : []),
+    ...(closed && before.swapUsed ? [{ name: tr('Page file', 'Page file'), value: `${memory(before.swapUsed)} → ${memory(after.swapUsed)} GB` }] : []),
     ...(deleted ? [{ name: tr('Free disk space', 'Disk kosong'), value: `${gigabytes(before.diskFree)} → ${gigabytes(after.diskFree)}` }] : []),
   ]
   const freed = state.results.reduce((sum, { item, outcome }) => sum + (item.app && outcome.kind === 'done' ? outcome.freed : 0), 0)

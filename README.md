@@ -6,6 +6,7 @@
   <a href="https://github.com/abdillahadam20/Prune/releases/latest"><img src="https://img.shields.io/github/v/release/abdillahadam20/Prune?style=for-the-badge&label=release&color=267A4C" alt="Latest release"></a>
   <img src="https://img.shields.io/badge/macOS-14%2B-2F6FDE?style=for-the-badge&logo=apple&logoColor=white" alt="macOS 14 or later">
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-2F6FDE?style=for-the-badge" alt="Windows 10 or 11">
+  <img src="https://img.shields.io/badge/Linux-.deb%20%7C%20AppImage-2F6FDE?style=for-the-badge&logo=linux&logoColor=white" alt="Linux, as a .deb or an AppImage">
   <img src="https://img.shields.io/badge/Swift-6-B9770E?style=for-the-badge&logo=swift&logoColor=white" alt="Swift 6">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-7A5AD6?style=for-the-badge" alt="MIT license"></a>
 </p>
@@ -14,12 +15,13 @@
   <a href="https://getprune.web.id"><b>Website</b></a> &nbsp;&nbsp;
   <a href="https://github.com/abdillahadam20/Prune/releases/latest/download/Prune.dmg"><b>Mac</b></a> &nbsp;&nbsp;
   <a href="https://github.com/abdillahadam20/Prune/releases/latest/download/Prune-Setup.exe"><b>Windows</b></a> &nbsp;&nbsp;
+  <a href="https://getprune.web.id/guide/linux"><b>Linux</b></a> &nbsp;&nbsp;
   <a href="https://getprune.web.id/guide"><b>Guide</b></a> &nbsp;&nbsp;
   <a href="https://getprune.web.id/feedback"><b>Feedback</b></a> &nbsp;&nbsp;
   <a href="https://github.com/sponsors/abdillahadam20"><b>Sponsor</b></a>
 </p>
 
-Prune finds what fills up your Mac or Windows PC: caches that rebuild themselves, apps you never open, apps sitting idle in memory, and the git worktrees your AI coding agents left behind. You see the list first, and nothing goes until you confirm.
+Prune finds what fills up your Mac, Windows PC or Linux PC: caches that rebuild themselves, apps you never open, apps sitting idle in memory, and the git worktrees your AI coding agents left behind. You see the list first, and nothing goes until you confirm.
 
 <p align="center">
   <img src="design/readme/overview.webp" width="880" alt="Prune's Home screen: a health score, and cards for Clean, Disk, Optimize and Uninstall">
@@ -42,6 +44,16 @@ macOS blocks the first start, because Prune is not signed with a paid Apple deve
 ### Windows
 
 Download [Prune-Setup.exe](https://github.com/abdillahadam20/Prune/releases/latest/download/Prune-Setup.exe) and open it. Windows warns about it, because Prune has no paid signature: click **More info**, then **Run anyway**. The Windows version is new and few people have tried it. The [Windows guide](https://getprune.web.id/guide/windows) lists what is different; the rest of this page describes the Mac app.
+
+### Linux
+
+For Ubuntu 22.04, Debian 12, Linux Mint 21 or later, download [Prune.deb](https://github.com/abdillahadam20/Prune/releases/latest/download/Prune.deb) and install it:
+
+```sh
+sudo apt install ./Prune.deb
+```
+
+For any other 64-bit Linux, download [Prune.AppImage](https://github.com/abdillahadam20/Prune/releases/latest/download/Prune.AppImage), allow it to run as a program and open it. This is the first version for Linux: it does not close or uninstall apps yet. The [Linux guide](https://getprune.web.id/guide/linux) lists what is different.
 
 ## A look inside
 
@@ -116,7 +128,11 @@ The installer is then in `windows\target\release\bundle\nsis`.
 
 When a newer version is released, an app you built offers it too. Installing it replaces your own build.
 
-The Windows app lives in `windows/`: a Rust core, a Tauri shell and Vue screens. [Its plan](windows/PLAN.md) explains how it is put together.
+### Linux
+
+Requires [Rust](https://rustup.rs), Node.js 24, pnpm and [the libraries Tauri needs](https://tauri.app/start/prerequisites/#linux). Run the same four commands as on Windows, with `/` in the paths. The `.deb` and the AppImage are then in `windows/target/release/bundle`.
+
+The Windows and Linux app lives in `windows/`: a Rust core, a Tauri shell and Vue screens. [Its plan](windows/PLAN.md) explains how it is put together.
 
 ## Contributing
 

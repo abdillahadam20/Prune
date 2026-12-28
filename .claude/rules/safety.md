@@ -21,6 +21,10 @@ A `.git` folder can come from someone else's zip, and its settings can name prog
 
 - Run git only through `Shell` on the Mac and `shell.rs` on Windows. They switch off hooks, filters, the pager and the network.
 - Pass arguments as a list. Never build a shell command from a path, a branch or a file name, and put `--` before paths.
+- Text from the project that goes to git as an argument, such as a branch or a commit, may start with `-`. Check it, or git reads it as an option such as `--output=<file>`.
+- Read names from git as bytes or refuse what is not plain ASCII. Swift takes some different names for the same one.
+- A project's list of worktrees can name any folder. Only one whose `.git` leads back to the project counts.
+- `GitWriter.swift` and `git_writer.rs` are the exception: they run what the user clicked, with the project's own hooks, like a terminal does.
 - A new git command needs a case in `HostileProjectTests.swift` and `windows/core/tests/hostile.rs`.
 
 ## Online and updates

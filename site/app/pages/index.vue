@@ -14,7 +14,7 @@ useJsonLd(() => ({
   '@type': 'SoftwareApplication',
   name: 'Prune',
   description: t('meta.description'),
-  operatingSystem: 'macOS 14 or later, Windows 10 or 11',
+  operatingSystem: 'macOS 14 or later, Windows 10 or 11, Linux',
   applicationCategory: 'UtilitiesApplication',
   offers: { '@type': 'Offer', price: 0, priceCurrency: 'USD' },
   license: 'https://opensource.org/licenses/MIT',
@@ -28,6 +28,7 @@ useJsonLd(() => ({
     <HeroSection />
     <div class="px-[clamp(8px,1.6vw,24px)]"><ScreenTabs /></div>
     <PromisesSection />
+    <VideoSection />
     <InstallSection />
     <FaqSection />
     <div class="px-[clamp(8px,1.6vw,24px)]"><GetSection /></div>

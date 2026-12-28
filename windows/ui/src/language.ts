@@ -1,4 +1,5 @@
 import { ref, watch } from 'vue'
+import { forThisSystem, keyOf } from './system'
 
 export type Language = 'en' | 'id'
 
@@ -13,7 +14,7 @@ watch(language, (value) => {
 document.documentElement.lang = language.value
 
 /** Both languages side by side, so a text can never be missing in one of them. */
-export const tr = (english: string, indonesian: string) => (language.value === 'id' ? indonesian : english)
+export const tr = (english: string, indonesian: string) => forThisSystem(language.value === 'id' ? indonesian : english)
 
 /** "1 task", "3 tasks", "3 pekerjaan". */
 export const counted = (count: number, english: string, indonesian: string) =>
@@ -23,9 +24,8 @@ const locale = () => (language.value === 'id' ? 'id-ID' : 'en-US')
 const number = (value: number, digits = 1) =>
   value.toLocaleString(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits })
 
-/** Upper and lower case, and both slashes, mean the same folder on Windows. */
 export const sameFolder = (a: string | null | undefined, b: string | null | undefined) =>
-  !!a && !!b && a.replaceAll('\\', '/').toLowerCase() === b.replaceAll('\\', '/').toLowerCase()
+  !!a && !!b && keyOf(a) === keyOf(b)
 
 /** Counted like Windows does, 1024 to the next step, so the numbers match File Explorer. */
 export function gigabytes(bytes: number) {

@@ -1,11 +1,10 @@
 import { markRaw, reactive, shallowReactive } from 'vue'
 import { readFolder, type FolderContents, type FolderEntry, type FolderGroup, type FolderKind } from './api'
+import { keyOf } from './system'
 
 export type Order = 'groups' | 'biggest' | 'oldest' | 'name'
 export type Look = 'grid' | 'list'
 
-/** Upper and lower case, both slashes, and one at the end mean the same path on Windows. */
-export const keyOf = (path: string) => path.replaceAll('/', '\\').replace(/\\+$/, '').toLowerCase()
 export const parentOf = (path: string) => path.replace(/[\\/]+[^\\/]+[\\/]*$/, '')
 
 /** Looking through folders on the Work screen: which one is open, what it holds, and what the user ticked in it. */

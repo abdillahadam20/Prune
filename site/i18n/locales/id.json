@@ -1,16 +1,17 @@
 {
   "meta": {
-    "title": "Prune: pembersih gratis untuk Mac dan Windows",
-    "description": "App gratis untuk Mac dan Windows. Membersihkan cache, worktree git yang selesai, dan app tak terpakai. Semua menunggu persetujuanmu.",
+    "title": "Prune: pembersih gratis untuk Mac, Windows, Linux",
+    "description": "App gratis untuk Mac, Windows, dan Linux. Membersihkan cache, worktree git yang selesai, dan app tak terpakai. Semua menunggu persetujuanmu.",
     "guideTitle": "Panduan Prune: {title}"
   },
   "nav": {
-    "screens": "Layar",
+    "screens": "Fitur",
     "safety": "Keamanan",
     "questions": "Pertanyaan",
     "guide": "Panduan",
     "blog": "Blog",
     "github": "GitHub",
+    "support": "Dukung",
     "download": "Unduh",
     "menu": "Menu"
   },
@@ -51,11 +52,12 @@
     }
   },
   "hero": {
+    "newYear": "Selamat tahun baru",
     "line1": "Mac kamu mulai penuh?",
     "line2": "Rapikan dengan Prune.",
-    "sub": "Prune menemukan worktree git yang sudah selesai, cache, app yang menganggur, dan app yang tidak pernah kamu buka. Kamu yang pilih mana yang dibuang.",
-    "guide": "Baca panduan",
-    "small": "Gratis dan open source, untuk macOS 14 ke atas dan Windows 10 atau 11",
+    "sub": "Prune menemukan pekerjaan yang sudah selesai, cache, dan app yang tidak pernah kamu buka. Kamu yang pilih mana yang dibuang.",
+    "video": "Lihat videonya",
+    "small": "Gratis dan open source, untuk macOS 14 ke atas, Windows 10 atau 11, dan Linux",
     "downloads": "Sudah diunduh {count} kali"
   },
   "download": {
@@ -66,10 +68,10 @@
     "versions": "Semua versi",
     "macName": "Mac",
     "windows": "Windows",
-    "noLinux": "Belum ada untuk Linux",
     "linux": "Linux",
-    "notYet": "Belum tersedia",
-    "notYetShort": "belum"
+    "forLinux": "Unduh untuk Linux",
+    "deb": "Linux, file .deb",
+    "appImage": "Linux, AppImage"
   },
   "demo": {
     "hint": "Coba: centang, hapus centang, jalankan rencana. Ini cuma demo, jadi tidak ada yang berubah di komputermu.",
@@ -218,6 +220,13 @@
       "text": "Buka Prune-Setup.exe. Windows akan memberi peringatan, karena Prune belum punya tanda tangan berbayar. Klik Info selengkapnya, lalu Tetap jalankan.",
       "link": "Lihat caranya",
       "button": "Unduh untuk Windows"
+    },
+    "linux": {
+      "title": "Di Linux",
+      "text": "Untuk Ubuntu, Debian, dan Linux Mint, unduh file .deb lalu pasang dengan sudo apt install ./Prune.deb. Untuk Linux lain, pakai AppImage.",
+      "link": "Lihat caranya",
+      "deb": "Unduh .deb",
+      "appImage": "AppImage"
     }
   },
   "faq": {
@@ -244,6 +253,10 @@
       "question": "Versi Windows-nya sama?",
       "answer": "Hampir sama. Layar dan konfirmasinya sama. Bedanya di uninstall: app Windows membawa uninstaller sendiri, jadi Prune membuka yang itu, dan hasilnya tidak bisa dibatalkan. Versi Windows masih baru dan belum banyak yang mencobanya. Gambar di halaman ini diambil dari app Mac."
     },
+    "linux": {
+      "question": "Versi Linux-nya sudah lengkap?",
+      "answer": "Belum sepenuhnya. Ketujuh layarnya ada, dan bersih-bersihnya jalan. Untuk app, Prune baru menampilkan pemakaian memori dan ukurannya. Menutup app kamu lakukan sendiri, dan menghapusnya lewat toko aplikasi. Ini versi Linux pertama, jadi kabari kami kalau ada yang aneh."
+    },
     "finishedYet": {
       "question": "Sudah jadi?",
       "answer": "Belum, umurnya masih muda. Semua yang ada di halaman ini berfungsi, tapi belum banyak orang yang mencobanya. Baca konfirmasinya sebelum kamu setujui."
@@ -253,12 +266,25 @@
     "title": "Saatnya beres-beres",
     "sub": "Gratis, open source, dalam bahasa Inggris dan Indonesia.",
     "source": "Lihat kodenya",
-    "small": "macOS 14 atau lebih baru, atau Windows 10 dan 11"
+    "small": "macOS 14 atau lebih baru, Windows 10 dan 11, atau Linux"
   },
   "error": {
     "title": "Halaman ini tidak ada",
     "description": "Alamatnya mungkin sudah berubah, atau halamannya memang belum ditulis. Panduan dan halaman awal masih di tempatnya.",
     "back": "Kembali ke awal"
+  },
+  "video": {
+    "title": "Lihat Prune bekerja.",
+    "sub": "Setengah menit, direkam dari aplikasinya dengan data contoh.",
+    "label": "Prune memindai Mac, menampilkan yang bisa dihapus, bertanya, lalu membersihkan"
+  },
+  "support": {
+    "title": "Dukung Prune",
+    "text": "Prune gratis. Kalau terbantu, kamu bisa ikut mendukung.",
+    "saweria": "QRIS dan e-wallet",
+    "sponsors": "Pakai kartu, lewat GitHub",
+    "star": "Beri bintang di GitHub",
+    "starNote": "Gratis, dan sangat membantu"
   },
   "footer": {
     "license": "Lisensi MIT",
@@ -275,7 +301,7 @@
     "support": "Prune gratis. Kamu bisa ikut mendukungnya.",
     "label": "Lainnya tentang Prune",
     "updated": "Terakhir diubah",
-    "note": "Gratis dan open source, untuk macOS 14 ke atas dan Windows 10 atau 11. Prune tidak berafiliasi dengan Apple atau Microsoft."
+    "note": "Gratis dan open source, untuk macOS 14 ke atas, Windows 10 atau 11, dan Linux. Prune tidak berafiliasi dengan Apple atau Microsoft."
   },
   "analytics": {
     "title": "Boleh pakai cookie?",

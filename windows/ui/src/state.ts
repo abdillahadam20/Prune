@@ -1,11 +1,12 @@
 import { computed, reactive } from 'vue'
 import { checkTasks, chooseFolders, openApps, readDevice, readDiskStates, readDocker, readUsage, runPlan, scanClean, scanInstalled, scanStartup, scanWork, type Category, type Cleanable, type Device, type DiskState, type DockerThing, type FolderEntry, type FolderWork, type InstalledApp, type OpenApp, type Outcome, type Reading, type StartupItem, type Usage, type Work, type WorkItem } from './api'
-import { browser, closeFolders, isTicked, keyOf, openFolder, parentOf, readAgain, setTicked, takeOff } from './browser'
+import { browser, closeFolders, isTicked, openFolder, parentOf, readAgain, setTicked, takeOff } from './browser'
 import { close, disk, measure, measureAgain } from './disk'
 import { nameOf, progress } from './folders'
 import { sameFolder, tr } from './language'
 import { loadPulls } from './pulls'
 import { displayName, folderName, removalBlocker, thingName } from './wording'
+import { isLinux, keyOf, slash } from './system'
 
 export type Section = 'overview' | 'clean' | 'optimize' | 'uninstall' | 'disk' | 'work' | 'git'
 /** What a scan is busy with, in order. */
@@ -164,7 +165,7 @@ export const fileItems = computed((): PlanItem[] => {
   const loose = new Set(picked.filter((folder) => folder.isLoose).map((folder) => keyOf(folder.path)))
   return ticked.filter((entry) => {
     const key = keyOf(entry.path)
-    return !own.has(key) && !whole.some((folder) => key.startsWith(`${folder}\\`)) && !(entry.kind !== 'folder' && loose.has(keyOf(parentOf(entry.path))))
+    return !own.has(key) && !whole.some((folder) => key.startsWith(folder + slash)) && !(entry.kind !== 'folder' && loose.has(keyOf(parentOf(entry.path))))
   }).sort((a, b) => b.bytes - a.bytes).map((file) => ({ id: `file:${file.path}`, name: folderName(file.path), bytes: file.bytes, path: file.path, work: null, isOpenTask: true, file }))
 })
 /** What the plan would do with a task. Null when it cannot go, or before its size is known. */
@@ -183,7 +184,8 @@ export const total = (items: PlanItem[]) => items.reduce((sum, item) => sum + it
 /** Windows gives pids out again, so the start belongs to it. */
 export const runOf = (app: OpenApp) => `${app.pid} ${app.startedAt}`
 const IDLE_AFTER = 30 * 60
-export const isIdle = (app: OpenApp) => !app.program && app.idleSeconds >= IDLE_AFTER
+/** Linux does not tell which app is in front, so there nobody can say how long one was left alone. */
+export const isIdle = (app: OpenApp) => !isLinux && !app.program && app.idleSeconds >= IDLE_AFTER
 
 /** An old result would hide the button for what is ticked now. One that is still being made stays. */
 export function dismissResults() { if (!state.isRunningPlan) state.results = null }
@@ -438,7 +440,7 @@ export function start() {
 
 /** Only while someone looks at the list, or ticked something on it. */
 export async function watchApps() {
-  if (state.hasStarted && !state.isRunningPlan && (state.section === 'optimize' || state.section === 'overview' || state.ticked.size)) await refreshApps()
+  if (!document.hidden && state.hasStarted && !state.isRunningPlan && (state.section === 'optimize' || state.section === 'overview' || state.ticked.size)) await refreshApps()
   setTimeout(watchApps, 3000)
 }
 

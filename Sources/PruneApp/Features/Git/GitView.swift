@@ -30,7 +30,8 @@ struct GitView: View {
         .task(id: git.folder) {
             while !Task.isCancelled {
                 await git.refresh()
-                try? await Task.sleep(for: .seconds(4))
+                // Reading starts some twenty git programs, so less often behind another app. Coming back looks at once.
+                try? await Task.sleep(for: .seconds(NSApplication.shared.isActive ? 4 : 30))
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in Task { await git.refresh() } }

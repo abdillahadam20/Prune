@@ -3,9 +3,8 @@ import { computed, reactive, type Component } from 'vue'
 import { diskContents, diskMap, readDrives, type DiskContents, type DiskFolder, type Drive } from './api'
 import type { Tint } from './colors'
 import { tr } from './language'
+import { isLinux, keyOf as key, slash } from './system'
 
-/** Windows does not care about case or slashes when it compares folders. */
-const key = (path: string) => path.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase()
 
 export const disk = reactive({
   /** The one Windows is on comes first. */
@@ -45,14 +44,15 @@ export const groups: Record<DiskGroup, { title: () => string; tint: Tint; icon: 
   apps: { title: () => tr('Apps', 'Aplikasi'), tint: 'violet', icon: AppWindow },
   appData: { title: () => tr('App data', 'Data app'), tint: 'amber', icon: Settings },
   tools: { title: () => tr('Developer tools', 'Alat developer'), tint: 'green', icon: Wrench },
-  windows: { title: () => 'Windows', tint: 'dim', icon: LayoutGrid },
+  windows: { title: () => tr('Windows', 'Windows'), tint: 'dim', icon: LayoutGrid },
 }
 export function groupOf({ path, kind }: DiskFolder, drive = disk.drive): DiskGroup {
   if (kind === 'tool') return 'tools'
   const place = key(path)
   // Only the disk Windows is on has its folders.
   if (drive) return 'files'
-  return place.includes('/appdata') ? 'appData' : /\/program(data| files)/.test(place) ? 'apps' : /^[a-z]:\/windows/.test(place) ? 'windows' : 'files'
+  if (isLinux) return /\/\.(cache|config|local|var)$/.test(place) ? 'appData' : /^\/(opt|var)$/.test(place) ? 'apps' : place === '/usr' ? 'windows' : 'files'
+  return place.includes('\\appdata') ? 'appData' : /\\program(data| files)/.test(place) ? 'apps' : /^[a-z]:\\windows/.test(place) ? 'windows' : 'files'
 }
 
 type DiskShares = Partial<Record<DiskGroup, number>>
@@ -183,4 +183,4 @@ export function name(path: string) {
   return parts.at(-2)?.toLowerCase() === 'appdata' ? parts.slice(-2).join('\\') : parts.at(-1) ?? path
 }
 
-export const join = (folder: string, child: string) => `${folder.replace(/[\\/]+$/, '')}\\${child}`
+export const join = (folder: string, child: string) => `${folder.replace(/[\\/]+$/, '')}${slash}${child}`

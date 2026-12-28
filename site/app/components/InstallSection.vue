@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { ArrowRight, Download } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
-import { macFile, windowsFile } from '@/data/downloads'
+import { appImageFile, debFile, macFile, windowsFile } from '@/data/downloads'
 
 const { t } = useI18n()
 const localePath = useLocalePath()
 const icon = useAsset('/img/prune-icon.svg')
 const guideWindows = computed(() => localePath('/guide/windows'))
+const guideLinux = computed(() => localePath('/guide/linux'))
 const guideInstall = computed(() => localePath('/guide/install'))
 
 const step = 'min-w-0 md:border-l md:border-border md:first:border-l-0 max-md:border-t max-md:border-border max-md:first:border-t-0'
@@ -86,6 +87,21 @@ const code = 'rounded-[5px] bg-muted px-1.5 py-0.5 font-mono text-[.9em]'
         <Button as-child size="pill-lg" variant="secondary" class="justify-self-start md:justify-self-end">
           <a class="no-underline" :href="windowsFile"><Download class="size-5" aria-hidden="true" />{{ t('install.windows.button') }}</a>
         </Button>
+      </div>
+
+      <div id="linux" class="grid grid-cols-2 items-center gap-x-10 gap-y-5 border-t border-border p-7 max-md:grid-cols-1 max-sm:p-5">
+        <div>
+          <h3 :class="title" class="flex items-center gap-2.5"><SystemMark system="linux" class="size-6" />{{ t('install.linux.title') }}</h3>
+          <p class="text-muted-foreground">{{ t('install.linux.text') }} <NuxtLink :to="guideLinux">{{ t('install.linux.link') }}</NuxtLink></p>
+        </div>
+        <div class="flex flex-wrap gap-3 md:justify-end">
+          <Button as-child size="pill-lg" variant="secondary">
+            <a class="no-underline" :href="debFile"><Download class="size-5" aria-hidden="true" />{{ t('install.linux.deb') }}</a>
+          </Button>
+          <Button as-child size="pill-lg" variant="secondary">
+            <a class="no-underline" :href="appImageFile"><Download class="size-5" aria-hidden="true" />{{ t('install.linux.appImage') }}</a>
+          </Button>
+        </div>
       </div>
     </div>
   </section>

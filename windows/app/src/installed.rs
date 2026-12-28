@@ -4,8 +4,8 @@ use crate::git::background;
 use prune_core::disk_map::Places;
 use prune_core::installed::{self, InstalledApp};
 use prune_core::icons;
-use prune_core::shell::command;
-use prune_core::{processes, work};
+use prune_core::shell::start;
+use prune_core::{processes, startup, work};
 use serde::Serialize;
 use std::sync::Mutex;
 use tauri::ipc::Response;
@@ -44,9 +44,8 @@ pub async fn installed_icon(id: String, installed: State<'_, Installed>) -> Resu
     background(move || Response::new(source.and_then(|source| icons::read(&source)).unwrap_or_default())).await
 }
 
-/// Windows' own list, for apps whose uninstaller Prune does not start.
+/// The system's own list, for apps whose uninstaller Prune does not start.
 #[tauri::command]
 pub async fn open_app_settings() -> Result<(), String> {
-    if !cfg!(windows) { return Err("only on Windows".into()) }
-    command("explorer").arg("ms-settings:appsfeatures").spawn().map(|_| ()).map_err(|error| error.to_string())
+    background(|| start(&mut startup::app_list().ok_or("no such page here")?)).await?
 }
