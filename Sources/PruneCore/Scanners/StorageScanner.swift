@@ -18,6 +18,9 @@ public enum StorageScanner {
             applications: sum(applications).total)
     }
 
+    /// What deleting each of these folders would free.
+    public static func sizes(of folders: [URL]) async -> [String: Int64] { await measure(folders).mapValues(\.freeable) }
+
     /// Drops folders that sit inside another one, so nothing is added twice.
     static func outermost(_ folders: [URL]) -> [URL] {
         let paths = Set(folders.map(\.path))

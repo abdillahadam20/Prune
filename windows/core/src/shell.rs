@@ -51,7 +51,7 @@ pub fn run_within(program: &Path, arguments: &[&str], folder: Option<&Path>, env
 /// someone else's zip, and Prune looks at every project it finds without being asked.
 fn run_git(arguments: &[&str], folder: &Path) -> Option<Output> {
     // Only these hold files on disk against git's own copy, and so send them through filters.
-    let reads_files = arguments.iter().any(|word| ["status", "diff", "remove"].contains(word));
+    let reads_files = arguments.iter().any(|word| ["status", "diff", "remove", "hash-object"].contains(word));
     let filters = if reads_files { filter_guards(folder)? } else { vec![] };
     start_git(&filters, arguments, folder)
 }

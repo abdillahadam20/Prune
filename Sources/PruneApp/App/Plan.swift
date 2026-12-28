@@ -13,6 +13,8 @@ struct PlanItem: Identifiable, Equatable {
         case file(FolderEntry)
         case cache(CacheKind)
         case docker(DockerPart)
+        /// A container, volume or image picked by hand.
+        case dockerThing(DockerThing)
         case app(OpenApp)
         case uninstall(InstalledApp)
     }
@@ -28,6 +30,7 @@ struct PlanItem: Identifiable, Equatable {
     var isWorktree: Bool { if case .worktree = target { true } else { false } }
     var isCache: Bool { if case .cache = target { true } else { false } }
     var isDocker: Bool { if case .docker = target { true } else { false } }
+    var dockerThing: DockerThing? { if case .dockerThing(let thing) = target { thing } else { nil } }
     var isUninstall: Bool { if case .uninstall = target { true } else { false } }
     /// Gone for good, unlike other apps, which go to the Trash.
     var isDeletedByHomebrew: Bool { if case .uninstall(let app) = target { app.isDeletedByHomebrew } else { false } }
@@ -57,6 +60,7 @@ struct PlanItem: Identifiable, Equatable {
         case .file(let entry): "file:" + entry.id
         case .cache(let kind): "cache:" + kind.rawValue
         case .docker(let part): "docker:" + part.rawValue
+        case .dockerThing(let thing): "docker-\(thing.kind):" + thing.id
         case .app(let app): "app:\(app.pid)"
         case .uninstall(let app): "uninstall:" + app.url.path
         }
@@ -69,6 +73,7 @@ struct PlanItem: Identifiable, Equatable {
         case .file(let entry): entry.name
         case .cache(let kind): kind.name
         case .docker(let part): part.name
+        case .dockerThing(let thing): thing.title
         case .app(let app): app.name
         case .uninstall(let app): app.name
         }
@@ -112,6 +117,14 @@ enum OpenApps {
     }
 }
 
+extension DockerThing {
+    /// A volume nobody named has 64 letters and numbers for a name.
+    var title: String {
+        if kind == .volume, name.count == 64 { return tr("Volume without a name, ", "Volume tanpa nama, ") + name.prefix(8) }
+        return name.isEmpty ? tr("Without a name", "Tanpa nama") : name
+    }
+}
+
 extension [PlanItem] {
     var total: Int64 { reduce(0) { $0 + $1.bytes } }
 }
@@ -130,7 +143,7 @@ private extension ActionOutcome.Note {
     }
 }
 
-private extension ActionOutcome.Reason {
+extension ActionOutcome.Reason {
     var text: String {
         switch self {
         case .alreadyGone: tr("it is already gone", "sudah tidak ada")
@@ -150,6 +163,7 @@ private extension ActionOutcome.Reason {
         case .twinGone: tr("the other copy is gone or changed, so this one stays", "kembarannya sudah tidak ada atau berubah, jadi yang ini disimpan")
         case .dockerClosed: tr("Docker is not running", "Docker sedang tidak jalan")
         case .dockerRefused: tr("Docker kept it, maybe because it is in use", "Docker tidak menghapusnya, mungkin karena sedang dipakai")
+        case .startedAgain: tr("another program started it again. Stop it where it was started, such as the terminal or Claude", "dinyalakan lagi oleh program lain. Hentikan dari tempat menyalakannya, misalnya terminal atau Claude")
         case .notResponding: tr("the app does not respond", "app tidak merespons")
         }
     }

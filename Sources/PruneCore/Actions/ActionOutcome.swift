@@ -24,6 +24,8 @@ public enum ActionOutcome: Equatable, Sendable {
         /// The same file it was a copy of is gone or changed.
         case twinGone
         case dockerClosed, dockerRefused
+        /// Another program started the server again.
+        case startedAgain
     }
 
     case done(freed: Int64, note: Note?)

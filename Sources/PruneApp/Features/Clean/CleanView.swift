@@ -8,7 +8,9 @@ struct CleanView: View {
     private var part: CleanPart { state.cleanPart }
 
     var body: some View {
-        if let opened = state.cleanItems.first(where: { $0.id == state.openedClean }) {
+        if state.opensDocker {
+            DockerView()
+        } else if let opened = state.cleanItems.first(where: { $0.id == state.openedClean }) {
             CleanContentsView(item: opened)
         } else {
             list
@@ -129,6 +131,7 @@ struct CleanView: View {
                   remark: tr("apps make them again when needed", "app membuatnya lagi saat butuh"),
                   items: shownCaches,
                   empty: tr("No temporary files can be deleted right now.", "Tidak ada file sementara yang bisa dihapus sekarang."))
+            if part == .all || part == .developer { DockerLink() }
             group(tr("Finished tasks", "Pekerjaan selesai"),
                   remark: shownWorktrees.isEmpty ? nil : "\(counted(shownWorktrees.count, "task", "pekerjaan")), \(ByteFormat.gigabytes(shownWorktrees.total))",
                   items: shownWorktrees,
@@ -195,7 +198,7 @@ struct CleanView: View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             Image(systemName: "lock").font(.system(size: 13))
             VStack(alignment: .leading, spacing: 6) {
-                Text(tr("Tasks that are in use, have uncommitted files, or hold local files such as .env never show up here.", "Pekerjaan yang sedang dipakai, punya file belum disimpan, atau punya file lokal seperti .env tidak pernah muncul di sini."))
+                Text(tr("Tasks that are in use, have uncommitted files, or hold local files such as .env never show up here.", "Pekerjaan yang sedang dipakai, punya file yang belum di-commit, atau punya file lokal seperti .env tidak pernah muncul di sini."))
                 Text(tr("Temporary files of open apps and of macOS are skipped. Quit an app to include its files.", "File sementara milik app yang sedang terbuka dan milik macOS dilewati. Tutup app-nya kalau mau ikut dibersihkan."))
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -218,7 +221,7 @@ private struct CleanRow: View {
         case .worktree: Theme.green
         case .cache(let kind): kind == .apps ? Theme.amber : Theme.blue
         case .docker: Theme.blue
-        case .app, .uninstall, .task, .folder, .file: Theme.green
+        case .dockerThing, .app, .uninstall, .task, .folder, .file: Theme.green
         }
     }
 
@@ -252,7 +255,7 @@ private struct CleanRow: View {
                     temporary("folder.fill", "~/" + kind.path, tr("Rebuilt automatically", "Dibuat ulang otomatis"))
                 case .docker(let part):
                     temporary("shippingbox.fill", part.detail, part == .buildCache ? tr("Rebuilt automatically", "Dibuat ulang otomatis") : tr("Not used now", "Sedang tidak dipakai"))
-                case .app, .uninstall, .task, .folder, .file:
+                case .dockerThing, .app, .uninstall, .task, .folder, .file:
                     EmptyView()
                 }
                 Text(ByteFormat.gigabytes(item.bytes)).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.ink)

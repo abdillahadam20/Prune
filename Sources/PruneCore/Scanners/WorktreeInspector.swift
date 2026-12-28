@@ -28,11 +28,40 @@ public enum WorktreeInspector {
         } else {
             state = .detached
         }
+        let uncommitted = exists ? uncommittedFiles(in: folder) : 0
+        let isInMain = switch state { case .merged, .noCommits: true; default: false }
         return WorkItem(repo: repo, worktree: worktree, state: state,
-                        uncommittedFiles: exists ? uncommittedFiles(in: folder) : 0,
+                        uncommittedFiles: uncommitted,
                         lastCommit: commitDate(worktree.head, repo: repo),
                         localOnlyFiles: exists && !worktree.isMain ? localOnlyFiles(in: folder, repo: repo) : [],
-                        runningProgram: ProcessScanner.main(in: worktree.path, among: processes))
+                        runningProgram: ProcessScanner.main(in: worktree.path, among: processes),
+                        createdAt: exists ? try? folder.resourceValues(forKeys: [.creationDateKey]).creationDate : nil,
+                        hasOnlyMainFiles: isInMain && uncommitted != 0 && hasOnlyMainFiles(folder, base: bases.first))
+    }
+
+    /// True when every uncommitted file was in `base` exactly like this at some time, so git still has it.
+    /// Anything unusual, such as a deleted file or a link, counts as no.
+    static func hasOnlyMainFiles(_ folder: URL, base: String?) -> Bool {
+        guard let base, let status = try? Shell.gitStatus(["-z", "--untracked-files=all"], in: folder) else { return false }
+        let entries = status.split(separator: "\0")
+        guard !entries.isEmpty, entries.count <= 300, entries.allSatisfy({ ["??", " M", "M ", "MM", "A ", "AM"].contains($0.prefix(2)) }) else { return false }
+        let paths = entries.map { String($0.dropFirst(3)) }
+        let isPlain = { (path: String) in
+            (try? FileManager.default.attributesOfItem(atPath: folder.appendingPathComponent(path).path))?[.type] as? FileAttributeType == .typeRegular
+        }
+        // As they are on disk: a filter is a program the project names.
+        guard paths.allSatisfy(isPlain), let hashes = try? Shell.git(["hash-object", "--no-filters", "--"] + paths, in: folder).split(separator: "\n"),
+              hashes.count == paths.count,
+              let log = try? Shell.git(["--literal-pathspecs", "log", "--first-parent", "--diff-merges=first-parent", "--format=", "--raw", "--no-abbrev", "--no-renames", "-z",
+                                        base, "--"] + paths, in: folder) else { return false }
+        // ":100644 100644 <old> <new> M" and then the path.
+        let words = log.split(separator: "\0").map(String.init)
+        var known: Set<String> = []
+        for (entry, path) in zip(words, words.dropFirst()) where entry.hasPrefix(":") {
+            let parts = entry.split(separator: " ")
+            if parts.count == 5 { known.insert(parts[3] + " " + path) }
+        }
+        return zip(hashes, paths).allSatisfy { known.contains($0 + " " + $1) }
     }
 
     static func branchState(branch: String, head: String, repo: URL, bases: [String]) -> WorkState {

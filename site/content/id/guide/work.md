@@ -13,7 +13,24 @@ Pekerjaan tanpa git juga muncul. **Folder yang baru berubah** mendaftar folder d
 | --- | --- |
 | Sedang dikerjakan | Ada program yang memakainya, atau ada pekerjaan baru yang belum digabung. |
 | Selesai, aman dihapus | Semuanya sudah ada di versi utama dan tidak ada yang cuma ada di sini. |
-| Perlu dicek dulu | Sudah digabung tapi masih menyimpan file lokal, atau 30 hari tidak disentuh. |
+| Perlu dicek dulu | Sudah digabung tapi masih menyimpan file lokal, dibiarkan kosong lebih dari 3 hari, atau 30 hari tidak disentuh. |
+
+Prune juga memberi tahu kalau semua file yang belum di-commit di sebuah pekerjaan sudah ada di versi utama. Pekerjaan itu tetap tidak dicentang otomatis.
+
+Panah melingkar di samping tiap daftar mengecek ulang pekerjaanmu. Hanya butuh beberapa detik, karena ukurannya tidak dihitung lagi.
+
+## Per folder
+
+Kalau proyekmu ada di lebih dari satu folder, misalnya `Sites` dan `Clients`, tiap folder dapat satu kartu berisi pekerjaan dan server yang jalan. Klik satu kartu untuk melihat folder itu saja, dan klik lagi untuk melihat semuanya.
+
+## Server yang jalan
+
+Dev server sering masih jalan setelah pekerjaannya selesai, misalnya yang dinyalakan Claude di sebuah pekerjaan. Prune mendaftar tiap server yang membuka port dan bekerja di dalam proyekmu, termasuk yang kamu nyalakan sendiri dengan `npm run dev`. Kamu bisa lihat jenisnya, port-nya, siapa yang menyalakan, dan memori yang dipakai.
+
+- **Buka** menampilkan halamannya di browser.
+- **Hentikan** ada di Mac. Prune bertanya dulu, lalu meminta server-nya berhenti, dan tidak pernah memaksa. Di Windows, tekan Ctrl+C di jendela tempat kamu menyalakannya, atau minta Claude menghentikannya.
+
+Pekerjaan tidak bisa dihapus selama masih ada server yang jalan di dalamnya. Server di dalam Docker tidak ada di daftar ini.
 
 ## Pilih folder yang dicek
 

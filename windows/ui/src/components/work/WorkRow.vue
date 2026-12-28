@@ -13,7 +13,7 @@ defineEmits<{ open: [] }>()
     <button type="button" :title="hint" class="flex min-w-0 flex-1 items-center gap-3.5 py-3 text-left" @click="$emit('open')">
       <span class="grid size-8 shrink-0 place-items-center rounded-lg" :class="tint"><component :is="icon" :size="15" :stroke-width="2.25" /></span>
       <span class="min-w-0 flex-1"><span class="block truncate text-[15px] font-medium">{{ title }}</span><span class="block truncate text-[12.5px] text-dim">{{ subtitle }}</span></span>
-      <span class="line-clamp-2 w-[200px] shrink-0 text-[13px] break-words text-dim">{{ reason }}</span>
+      <span class="line-clamp-3 w-[200px] shrink-0 text-[13px] break-words text-dim">{{ reason }}</span>
       <span v-if="size !== undefined" class="w-16 shrink-0 text-right text-[15px] font-medium">{{ size }}</span>
       <ChevronRight :size="15" class="shrink-0 text-faint" />
     </button>

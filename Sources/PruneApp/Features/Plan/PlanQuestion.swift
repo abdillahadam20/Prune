@@ -15,10 +15,12 @@ struct PlanQuestion: View {
     private var worktrees: [PlanItem] { items.filter(\.isWorktree) }
     private var caches: [PlanItem] { items.filter(\.isCache) }
     private var docker: [PlanItem] { items.filter(\.isDocker) }
+    private var things: [PlanItem] { items.filter { $0.dockerThing != nil } }
+    private func things(_ kind: DockerThing.Kind) -> [PlanItem] { items.filter { $0.dockerThing?.kind == kind } }
     private var uninstalls: [PlanItem] { items.filter(\.isUninstall) }
     private var apps: [PlanItem] { items.filter(\.isApp) }
     private var own: [PlanItem] { items.filter(\.isOwnWork) }
-    private var deleted: [PlanItem] { worktrees + caches + docker + (way == .permanent ? own : []) }
+    private var deleted: [PlanItem] { worktrees + caches + docker + things + (way == .permanent ? own : []) }
     private var trashed: [PlanItem] { way == .trash ? own : [] }
 
     private func asChosen(_ item: PlanItem) -> PlanItem {
@@ -49,6 +51,16 @@ struct PlanQuestion: View {
             // As tall as the list, until it would push the buttons off a small screen.
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
+                    // What nothing brings back comes first, where nobody has to scroll for it.
+                    group(tr("Docker volumes, picked by you", "Volume Docker, pilihanmu"), things(.volume),
+                          tr("A volume can hold a database or uploaded files. Once deleted, nothing brings it back.",
+                             "Volume bisa berisi database atau file upload. Setelah dihapus, tidak bisa dikembalikan."), isWarning: true)
+                    group(tr("Docker containers, picked by you", "Container Docker, pilihanmu"), things(.container),
+                          tr("What was changed inside them is gone for good. Their volumes stay.",
+                             "Yang diubah di dalamnya hilang permanen. Volume-nya tetap ada."))
+                    group(tr("Docker images, picked by you", "Image Docker, pilihanmu"), things(.image),
+                          tr("Deleted for good. Docker downloads them again when needed, but one you built yourself has to be built again.",
+                             "Dihapus permanen. Docker mengunduhnya lagi saat butuh, tapi image buatanmu sendiri harus di-build ulang."))
                     if !own.isEmpty {
                         group(tr("Your work, picked by you", "Pekerjaan yang kamu pilih sendiri"), own.filter { !$0.isFile }, ownNote)
                         group(tr("Files and folders you ticked", "File dan folder yang kamu centang"), own.filter(\.isFile),
@@ -68,8 +80,8 @@ struct PlanQuestion: View {
                           tr("Deleted for good, not to the Trash. Apps make them again when they need them.",
                              "Dihapus permanen, tidak masuk ke Trash. App membuatnya lagi saat butuh."))
                     group("Docker", docker,
-                          tr("Docker deletes this for good. The next build takes longer once. Volumes, containers and images with a name stay.",
-                             "Docker menghapusnya permanen. Build berikutnya lebih lama, sekali saja. Volume, container, dan image yang punya nama tetap ada."))
+                          tr("Docker deletes this for good. The next build takes longer once.",
+                             "Docker menghapusnya permanen. Build berikutnya lebih lama, sekali saja."))
                     group("Uninstall", uninstalls.filter { !$0.isDeletedByHomebrew },
                           tr("The apps and the ticked files move to the Trash, so you can still put them back.",
                              "App dan file yang dicentang dipindah ke Trash, jadi masih bisa dikembalikan."))
@@ -169,7 +181,7 @@ struct PlanQuestion: View {
         .padding(.leading, 2).padding(.top, -3)
     }
 
-    @ViewBuilder private func group(_ heading: String, _ items: [PlanItem], _ note: String) -> some View {
+    @ViewBuilder private func group(_ heading: String, _ items: [PlanItem], _ note: String, isWarning: Bool = false) -> some View {
         if !items.isEmpty {
             VStack(alignment: .leading, spacing: 9) {
                 Text(heading).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.ink)
@@ -185,7 +197,8 @@ struct PlanQuestion: View {
                         Text(task.reason).font(.system(size: 12.5)).foregroundStyle(Theme.amber).padding(.top, -6)
                     }
                 }
-                Text(note).font(.system(size: 12.5)).fixedSize(horizontal: false, vertical: true)
+                Text(note).font(.system(size: 12.5, weight: isWarning ? .medium : .regular)).foregroundStyle(isWarning ? Theme.amber : Theme.dim)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }

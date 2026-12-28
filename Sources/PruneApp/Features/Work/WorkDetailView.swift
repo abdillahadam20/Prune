@@ -26,6 +26,7 @@ struct WorkDetailView: View {
                 }
                 facts
                 buttons
+                if !item.servers.isEmpty { ServerList(servers: item.servers.map { ($0, item) }) }
                 if let details {
                     if let files = item.localOnlyFiles, !files.isEmpty {
                         DetailList(title: tr("Local files that exist only here", "File lokal yang hanya ada di sini"), lines: files.map { .init(text: $0) })
@@ -167,6 +168,9 @@ private extension WorkItem {
             return tr("This is the project itself, so Prune only shows it. Extra copies made for one task are listed separately.",
                       "Ini proyeknya sendiri, jadi Prune hanya menampilkannya. Salinan untuk tugas tertentu muncul terpisah.")
         }
+        if !servers.isEmpty {
+            return tr("It cannot be deleted while its server runs. Stop the server below first.", "Tidak bisa dihapus selama server-nya masih jalan. Hentikan dulu server di bawah.")
+        }
         if runningProgram != nil {
             return tr("It cannot be deleted while a program uses it. Close the program first, then scan again.",
                       "Tidak bisa dihapus selama masih dipakai. Tutup programnya dulu, lalu pindai ulang.")
@@ -179,6 +183,15 @@ private extension WorkItem {
             }
             return tr("Deleting it loses nothing and frees \(size) once you run the plan.",
                       "Menghapusnya tidak menghilangkan apa pun, dan membebaskan \(size) setelah rencana dijalankan.")
+        }
+        if hasOnlyMainFiles, localOnlyFiles == [] {
+            return tr("Every uncommitted file here was in the main version exactly like this, so git still has it. Prune does not tick it for you. Add it to the plan if it may go.",
+                      "Semua file yang belum di-commit di sini pernah ada di versi utama persis seperti ini, jadi git masih menyimpannya. Prune tidak mencentangnya sendiri. Masukkan ke rencana kalau boleh dihapus.")
+        }
+        if isLeftEmpty(now: Date()) {
+            return localOnlyFiles == []
+                ? tr("Nobody committed or changed anything here. Add it to the plan if you no longer need it.", "Belum ada commit atau perubahan di sini. Masukkan ke rencana kalau sudah tidak dibutuhkan.")
+                : tr("Nobody committed anything here, but the files below exist only in this folder. Copy what you need first.", "Belum ada commit di sini, tapi file di bawah ini hanya ada di folder ini. Salin dulu yang kamu butuhkan.")
         }
         if uncommittedFiles != 0 {
             return tr("It has changes that are not committed, so Prune does not tick it for you. Commit them first, or add it to the plan if they may go.",

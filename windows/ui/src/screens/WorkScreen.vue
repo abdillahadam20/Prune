@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Check, Folder, FolderPlus, GitPullRequest, Layers, LoaderCircle, Lock, Pencil } from 'lucide-vue-next'
-import { computed, ref, watch } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
 import type { Category, WorkItem } from '../api'
 import { browser, contentsOf } from '../browser'
 import { color } from '../colors'
@@ -17,14 +17,16 @@ import FolderRows from '../components/work/FolderRows.vue'
 import PlanTick from '../components/work/PlanTick.vue'
 import PullList from '../components/work/PullList.vue'
 import PullNotice from '../components/work/PullNotice.vue'
+import ServerList from '../components/work/ServerList.vue'
 import SearchScope from '../components/work/SearchScope.vue'
 import WorkDetail from '../components/work/WorkDetail.vue'
+import WorkFolders from '../components/work/WorkFolders.vue'
 import WorkRow from '../components/work/WorkRow.vue'
 import { byKind, bytesOf, kinds } from '../files'
 import { progress, progresses } from '../folders'
-import { counted, gigabytes, tr } from '../language'
+import { ago, counted, gigabytes, tr } from '../language'
 import { pulls, setPulls } from '../pulls'
-import { allFolders as folders, chooseMore, openWork, openWorkPage, planItemOf, planItems, rescan, state, total, type WorkFilter } from '../state'
+import { allFolders as folders, checkWork, chooseMore, openWork, openWorkPage, planItemOf, planItems, rescan, shownServers, shownWork, state, total, type WorkFilter } from '../state'
 import { displayName, groups, reason, removalBlocker, subtitle } from '../wording'
 
 const hasChosen = computed(() => state.chosenRoots.length > 0)
@@ -50,9 +52,9 @@ const title = computed(() => {
 const about = computed(() => state.work && !openWork.value.length && hasChosen.value ? tr('Projects and folders in the places you chose.', 'Proyek dan folder di tempat yang kamu pilih.') : state.work && !openWork.value.length ? tr('Folders and files you changed in the last 30 days.', 'Folder dan file yang kamu ubah dalam 30 hari terakhir.')
   : tr('Each task is a copy of a project (a git worktree) opened for one job.', 'Tiap pekerjaan adalah salinan proyek yang dibuka untuk satu tugas.'))
 const filter = computed({ get: () => state.workFilter, set: (value) => { state.workFilter = value } })
-const of = (category: Category) => openWork.value.filter((item) => item.category === category)
+const of = (category: Category) => shownWork.value.filter((item) => item.category === category)
 const cards = computed(() => [
-  { id: 'all' as WorkFilter, icon: Layers, title: tr('All', 'Semua'), note: tr('tasks and folders', 'pekerjaan dan folder'), count: openWork.value.length + folders.value.length },
+  { id: 'all' as WorkFilter, icon: Layers, title: tr('All', 'Semua'), note: tr('tasks and folders', 'pekerjaan dan folder'), count: shownWork.value.length + (state.workFolder ? 0 : folders.value.length) },
   { id: 'active' as WorkFilter, icon: Pencil, title: tr('In progress', 'Dikerjakan'), note: tr('still open', 'masih terbuka'), count: of('active').length },
   { id: 'needsCheck' as WorkFilter, icon: Lock, title: tr('Needs a look', 'Perlu dicek'), note: tr('check these first', 'cek sebelum dihapus'), count: of('needsCheck').length },
   { id: 'done' as WorkFilter, icon: Check, title: tr('Finished', 'Selesai'), note: tr('safe to delete', 'aman dihapus'), count: of('done').length },
@@ -62,13 +64,21 @@ const cards = computed(() => [
 watch(cards, (now) => { if (!state.work) return; if (!now.find((card) => card.id === filter.value)?.isEnabled) filter.value = 'all' })
 const notes: Record<Category, () => string> = {
   active: () => tr('A program is using it, or it holds new work that is not merged yet.', 'Sedang dipakai program, atau ada pekerjaan baru yang belum digabung.'),
-  needsCheck: () => tr('Merged but still holding files of its own, or untouched for 30 days.', 'Sudah digabung tapi masih menyimpan file sendiri, atau 30 hari tidak disentuh.'),
+  needsCheck: () => tr('Merged but still holding files of its own, left empty, or untouched for 30 days.', 'Sudah digabung tapi masih menyimpan file sendiri, dibiarkan kosong, atau 30 hari tidak disentuh.'),
   done: () => tr('Everything is in the main version, and nothing exists only here.', 'Semuanya sudah ada di versi utama, dan tidak ada yang cuma ada di sini.'),
 }
 const lists = computed(() => (['active', 'needsCheck', 'done'] as Category[])
   .filter((category) => filter.value === 'all' || filter.value === category)
   .map((category) => ({ category, ...groups[category], items: of(category) }))
   .filter((list) => list.items.length))
+
+/** Turns "just now" into "1 minute ago" while the screen stays open. */
+const now = ref(Date.now() / 1000)
+const clock = setInterval(() => { now.value = Date.now() / 1000 }, 20_000)
+onUnmounted(() => clearInterval(clock))
+const checked = computed(() => state.checkedAt === null ? '' : now.value - state.checkedAt < 60 ? tr(', checked just now', ', baru saja dicek') : tr(', checked ', ', dicek ') + ago(state.checkedAt))
+const remark = (category: Category, count: number) => (category === 'done' ? tr('ticked ones are in the plan', 'yang dicentang masuk rencana') : counted(count, 'task', 'pekerjaan')) + (category === lists.value[0]?.category ? checked.value : '')
+const showsServers = computed(() => shownServers.value.length > 0 && (filter.value === 'all' || filter.value === 'active'))
 
 /** What is ticked here, biggest first and fading out. */
 const panel = computed(() => {
@@ -109,7 +119,8 @@ const placesPanel = computed(() => {
   }
 })
 const showsPulls = computed(() => filter.value === 'all' || filter.value === 'pulls')
-const showsFolders = computed(() => filter.value === 'all')
+/** They belong to no project, so not to a picked folder either. */
+const showsFolders = computed(() => filter.value === 'all' && !state.workFolder)
 </script>
 
 <template>
@@ -134,10 +145,12 @@ const showsFolders = computed(() => filter.value === 'all')
     </template>
     <template v-else-if="state.work">
       <ToolCards v-model="filter" :cards="cards" class="mb-6" />
+      <WorkFolders v-if="filter !== 'folders' && filter !== 'pulls'" />
       <SplitView>
         <template v-if="showsPulls"><PullNotice /><PullList /></template>
+        <ServerList v-if="showsServers" :servers="shownServers" />
         <section v-for="list in lists" :key="list.category" class="mb-8">
-          <GroupHeader :title="list.title()" :remark="list.category === 'done' ? tr('ticked ones are in the plan', 'yang dicentang masuk rencana') : counted(list.items.length, 'task', 'pekerjaan')" :note="notes[list.category]()" />
+          <GroupHeader :title="list.title()" :remark="remark(list.category, list.items.length)" :note="notes[list.category]()" can-refresh :is-refreshing="state.isScanning" @refresh="checkWork" />
           <WorkRow v-for="item in list.items" :key="item.worktree.path" :icon="list.icon" :tint="list.tint" :title="displayName(item)" :subtitle="subtitle(item)" :reason="reason(item)" :size="sizeOf(item)" :hint="item.worktree.path" @open="openWorkPage(item.worktree.path)">
             <template #tick><PlanTick :item="planItemOf(item)" :name="displayName(item)" :blocker="blocker(item)" /></template>
           </WorkRow>

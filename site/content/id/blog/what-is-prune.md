@@ -31,7 +31,7 @@ Memindai cuma membaca. Waktu kamu membersihkan pun, Prune punya batas:
 - Cache milik app yang sedang terbuka dilewati, begitu juga milik macOS sendiri.
 - Pengaturan, password, dan data tersimpan tidak ditawarkan untuk dibersihkan.
 - Pekerjaan yang tidak ada salinannya, seperti perubahan yang belum di-commit atau file `.env` lokal, tidak pernah dicentang otomatis.
-- Volume, container, dan image Docker yang punya nama tetap ada.
+- Volume, container, dan image Docker yang punya nama tetap ada, kecuali kamu mencentangnya sendiri.
 
 Ada yang tidak bisa dikembalikan. Cache dihapus permanen, karena app pemiliknya akan membuatnya lagi. App yang di-uninstall di Mac masuk Trash, kecuali yang dipasang lewat Homebrew. Daftar lengkapnya ada di panduan [apa yang bisa dibatalkan](/id/guide/undo).
 

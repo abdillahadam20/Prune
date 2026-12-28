@@ -49,6 +49,7 @@ struct WorkView: View {
                 } else {
                     WorkCards(selection: $filter)
                         .padding(.horizontal, layout.gutter)
+                    if filter != .folders, filter != .pullRequests { WorkFolderCards().padding(.horizontal, layout.gutter) }
                     SplitView {
                         filteredContent
                     } right: {
@@ -113,17 +114,18 @@ struct WorkView: View {
             case .all:
                 PullRequestNotice()
                 PullRequestList()
-                ForEach(WorkCategory.allCases, id: \.self) { category in
-                    let rows = state.openWork.filter { $0.category() == category }
-                    if !rows.isEmpty {
-                        WorkGroupView(category: category, items: rows)
-                    }
+                servers
+                let shown = WorkCategory.allCases.filter { category in state.shownWork.contains { $0.category() == category } }
+                ForEach(shown, id: \.self) { category in
+                    WorkGroupView(category: category, items: state.shownWork.filter { $0.category() == category }, saysWhen: category == shown.first)
                 }
                 if state.openWork.isEmpty, state.folders.isEmpty, state.chosenRoots.isEmpty { nothingLately }
-                folders
+                // They belong to no project, so not to a picked folder either.
+                if state.workFolder == nil { folders }
             case .active, .needsCheck, .done:
+                if filter == .active { servers }
                 if let category = filter.category {
-                    WorkGroupView(category: category, items: state.openWork.filter { $0.category() == category })
+                    WorkGroupView(category: category, items: state.shownWork.filter { $0.category() == category }, saysWhen: true)
                 }
             case .folders:
                 PlacesView()
@@ -132,6 +134,10 @@ struct WorkView: View {
                 PullRequestList()
             }
         }
+    }
+
+    @ViewBuilder private var servers: some View {
+        if !state.shownServers.isEmpty { ServerList(servers: state.shownServers) }
     }
 
     @ViewBuilder private var folders: some View {
@@ -145,23 +151,37 @@ struct WorkView: View {
 }
 
 private struct WorkGroupView: View {
+    @Environment(AppState.self) private var state
     let category: WorkCategory
     let items: [WorkItem]
+    /// Once per list is enough.
+    let saysWhen: Bool
 
     private var note: String {
         switch category {
         case .active: tr("A program is using it, or it holds new work that is not merged yet.",
                           "Sedang dipakai program, atau ada pekerjaan baru yang belum digabung.")
-        case .needsCheck: tr("Merged but still holding files of its own, or untouched for 30 days.",
-                          "Sudah digabung tapi masih menyimpan file sendiri, atau 30 hari tidak disentuh.")
+        case .needsCheck: tr("Merged but still holding files of its own, left empty, or untouched for 30 days.",
+                          "Sudah digabung tapi masih menyimpan file sendiri, dibiarkan kosong, atau 30 hari tidak disentuh.")
         case .done: tr("Everything is in the main version, and nothing exists only here.",
                           "Semuanya sudah ada di versi utama, dan tidak ada yang cuma ada di sini.")
         }
     }
 
+    private func remark(now: Date) -> String {
+        let count = category == .done ? tr("ticked ones are in the plan", "yang dicentang masuk rencana") : counted(items.count, "task", "pekerjaan")
+        guard saysWhen, let checkedAt = state.checkedAt else { return count }
+        let when = now.timeIntervalSince(checkedAt) < 60 ? tr("checked just now", "baru saja dicek") : tr("checked ", "dicek ") + ago(checkedAt, now: now)
+        return count + ", " + when
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            GroupHeader(title: category.title, remark: category == .done ? tr("ticked ones are in the plan", "yang dicentang masuk rencana") : counted(items.count, "task", "pekerjaan"), note: note)
+            // Turns "just now" into "1 minute ago" while the screen stays open.
+            TimelineView(.periodic(from: .now, by: 20)) { time in
+                GroupHeader(title: category.title, remark: remark(now: time.date), note: note,
+                            refresh: .init(isRunning: state.isScanningWork) { Task { await state.checkWork() } })
+            }
             ForEach(items, id: \.worktree.path) { item in
                 WorkRow(item: item, category: category)
                 Rectangle().fill(Theme.line).frame(height: 1)
@@ -265,7 +285,7 @@ struct TaskRow: View {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Image(systemName: reasonSymbol).font(.system(size: 11, weight: .semibold)).foregroundStyle(tint)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(reason).font(.system(size: 13)).foregroundStyle(Theme.dim).lineLimit(2)
+                    Text(reason).font(.system(size: 13)).foregroundStyle(Theme.dim).lineLimit(3).fixedSize(horizontal: false, vertical: true)
                     if layout.isCompact, let size {
                         Text(size).font(.system(size: 12.5, weight: .medium)).foregroundStyle(Theme.ink)
                     }
@@ -359,6 +379,7 @@ extension WorkItem {
     var removalBlocker: String? {
         if canBeRemoved { return nil }
         if worktree.isMain { return tr("This is the project itself", "Ini proyeknya sendiri") }
+        if let server = servers.first { return tr("Stop the server on \(server.portText) first", "Hentikan dulu server di \(server.portText)") }
         if let program = runningProgram { return tr("Close \(ProgramName.friendly(program)) first", "Tutup dulu \(ProgramName.friendly(program))") }
         return worktree.isLocked ? tr("Locked with git worktree lock", "Dikunci dengan git worktree lock") : tr("The folder is gone", "Foldernya sudah tidak ada")
     }
@@ -367,9 +388,12 @@ extension WorkItem {
         let unsaved: String? = switch uncommittedFiles {
         case nil: tr("changes cannot be read", "perubahan tidak bisa dibaca")
         case 0?: nil
-        case let count?: counted(count, "uncommitted file", "file belum disimpan")
+        case let count?: counted(count, "uncommitted file", "file belum di-commit")
         }
-        if let program = runningProgram { return tr("In use by ", "Sedang dipakai ") + ProgramName.friendly(program) }
+        let use = servers.first.map { tr("server on ", "server jalan di ") + $0.portText } ?? runningProgram.map { tr("in use by ", "dipakai ") + ProgramName.friendly($0) }
+        // Both, because work that is not committed matters more than who has the folder open.
+        if let use { return unsaved.map { $0 + ", " + use } ?? use.prefix(1).uppercased() + use.dropFirst() }
+        if hasOnlyMainFiles, let unsaved { return unsaved + tr(", all already in the main version", ", semuanya sudah ada di versi utama") }
         if isMergedOnGitHub, let pullRequest {
             let merged = "PR #\(pullRequest.number)" + tr(" merged", " sudah digabung")
             if let unsaved { return merged + ", " + unsaved }
@@ -386,7 +410,12 @@ extension WorkItem {
             guard let first = files.first else { return tr("Merged into the main version", "Sudah digabung ke versi utama") }
             return tr("Local files not copied: ", "File lokal belum disalin: ") + first
                 + (files.count > 1 ? tr(" and \(files.count - 1) more", " dan \(files.count - 1) lagi") : "")
-        case .noCommits: return unsaved ?? tr("Just made, no changes yet", "Baru dibuat, belum ada perubahan")
+        case .noCommits:
+            if isLeftEmpty(now: Date()), let createdAt {
+                return tr("Empty, made ", "Kosong, dibuat ") + ago(createdAt)
+                    + (localOnlyFiles == [] ? "" : tr(", with local files", ", ada file lokal"))
+            }
+            return unsaved ?? tr("Just made, no changes yet", "Baru dibuat, belum ada perubahan")
         case .detached: return isStale(now: Date()) ? tr("Not on any branch, untouched for long", "Tidak di branch mana pun, lama tidak disentuh") : tr("Not on any branch", "Tidak di branch mana pun")
         case .unmerged(let ahead):
             if isStale(now: Date()) { return tr("Not merged, untouched for long", "Belum digabung, lama tidak disentuh") }

@@ -239,6 +239,9 @@ mod tests {
             last_commit: None,
             local_only_files: None,
             running_program: None,
+            created_at: None,
+            has_only_main_files: false,
+            servers: vec![],
             pull_request: None,
         }
     }

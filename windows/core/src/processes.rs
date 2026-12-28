@@ -19,9 +19,8 @@ pub fn all() -> Option<Vec<RunningProcess>> {
     let own = std::process::id();
     let found: Vec<RunningProcess> = system.processes().values().filter(|process| process.pid().as_u32() != own).map(|process| {
         let program = process.exe().filter(|path| !path.as_os_str().is_empty()).map(real);
-        let name = process.name().to_string_lossy().to_lowercase();
         RunningProcess {
-            name: name.strip_suffix(".exe").unwrap_or(&name).to_string(),
+            name: short_name(process.name()),
             program,
             folder: process.cwd().filter(|path| path.parent().is_some()).map(real),
         }
@@ -29,23 +28,50 @@ pub fn all() -> Option<Vec<RunningProcess>> {
     (!found.is_empty()).then_some(found)
 }
 
+pub(crate) fn short_name(name: &std::ffi::OsStr) -> String {
+    let name = name.to_string_lossy().to_lowercase();
+    name.strip_suffix(".exe").unwrap_or(&name).to_string()
+}
+
+/// A small tool of Windows or of Git, often gone a moment later. It says little about who works here.
+fn is_helper(process: &RunningProcess) -> bool {
+    let program = process.program.as_deref().map(crate::paths::key).unwrap_or_default().to_lowercase();
+    !is_shell(&process.name) && ["/windows/system32/", "/windows/syswow64/", "/usr/bin/", "/mingw64/bin/", "/mingw64/libexec/"].iter().any(|place| program.contains(place))
+}
+
 pub fn is_shell(name: &str) -> bool {
     ["cmd", "powershell", "pwsh", "conhost", "openconsole", "bash", "sh", "zsh", "fish", "login"].contains(&name)
 }
 
-/// The most telling program inside `folder`: Claude first, a bare shell last.
+/// The most telling program inside `folder`: Claude first, then what is neither a shell nor a small tool.
 pub fn main_in(folder: &Path, processes: &[RunningProcess]) -> Option<String> {
     let folder = &real(folder);
-    let inside: Vec<&String> = processes.iter()
-        .filter(|process| process.folder.as_ref().is_some_and(|place| is_inside(place, folder)))
-        .map(|process| &process.name).collect();
-    inside.iter().find(|name| name.as_str() == "claude")
-        .or_else(|| inside.iter().find(|name| !is_shell(name)))
-        .or(inside.first()).map(|name| name.to_string())
+    let inside: Vec<&RunningProcess> = processes.iter()
+        .filter(|process| process.folder.as_ref().is_some_and(|place| is_inside(place, folder))).collect();
+    inside.iter().find(|process| process.name == "claude")
+        .or_else(|| inside.iter().find(|process| !is_shell(&process.name) && !is_helper(process)))
+        .or_else(|| inside.iter().find(|process| is_shell(&process.name)))
+        .or(inside.first()).map(|process| process.name.clone())
 }
 
 /// Anything that works in the folder or was started from it.
 pub fn is_busy(folder: &Path, processes: &[RunningProcess]) -> bool {
     let folder = &real(folder);
     processes.iter().any(|process| [&process.folder, &process.program].into_iter().flatten().any(|place| is_inside(place, folder)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn names_the_program_that_matters() {
+        let process = |name: &str, program: &str| RunningProcess { name: name.into(), program: Some(program.into()), folder: Some("/r/w/web".into()) };
+        let (stat, shell, node) = (process("stat", "C:/Program Files/Git/usr/bin/stat.exe"), process("pwsh", "C:/pwsh.exe"), process("node", "C:/nodejs/node.exe"));
+        let main = |list: &[&RunningProcess]| main_in(Path::new("/r/w"), &list.iter().map(|one| (*one).clone()).collect::<Vec<_>>());
+        assert_eq!(main(&[&stat, &shell, &node]).as_deref(), Some("node"));
+        assert_eq!(main(&[&stat, &shell]).as_deref(), Some("pwsh"));
+        // Still in use, even when it is only a small tool.
+        assert_eq!(main(&[&stat]).as_deref(), Some("stat"));
+    }
 }

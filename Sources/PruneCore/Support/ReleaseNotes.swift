@@ -7,6 +7,16 @@ public struct ReleaseNotes: Equatable, Sendable, Identifiable {
     /// The newest version first. A new version gets its lines at the top, before it is released.
     public static var all: [ReleaseNotes] {
         [
+            ReleaseNotes(version: "0.7.0", lines: [
+                tr("Work lists the dev servers that still run in your projects, with their port and who started them. You can open or stop them.",
+                   "Pekerjaan menampilkan dev server yang masih jalan di proyekmu, lengkap dengan port dan siapa yang menyalakannya. Bisa dibuka atau dihentikan."),
+                tr("Choose which Docker volumes, containers and images to delete, one by one. Nothing is ticked for you.",
+                   "Pilih volume, container, dan image Docker mana yang dihapus, satu per satu. Tidak ada yang dicentang otomatis."),
+                tr("See your tasks by folder, and check them again in seconds with the round arrow.",
+                   "Lihat pekerjaan per folder, dan cek ulang dalam hitungan detik dengan panah melingkar."),
+                tr("Clearer tasks: uncommitted files are always counted, and Prune says when a task was left empty or is already in the main version.",
+                   "Status pekerjaan lebih jelas: file yang belum di-commit selalu dihitung, dan Prune memberi tahu kalau pekerjaan dibiarkan kosong atau sudah ada di versi utama."),
+            ]),
             ReleaseNotes(version: "0.6.0", lines: [
                 tr("Clean shows what Docker no longer needs: its build cache, and old images without a name. Volumes and containers are never touched.",
                    "Bersihkan menampilkan yang tidak lagi dibutuhkan Docker: cache build-nya dan image lama tanpa nama. Volume dan container tidak pernah disentuh."),

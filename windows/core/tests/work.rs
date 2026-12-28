@@ -42,6 +42,48 @@ fn merged_work_is_not_done_while_something_would_be_lost() {
 }
 
 #[test]
+fn an_empty_task_is_worth_a_look_after_some_days() {
+    let sandbox = Sandbox::new();
+    let repo = sandbox.repo();
+    let item = inspect_repo(&repo, &[]).into_iter().find(|item| !item.worktree.is_main).unwrap();
+    let made = item.created_at.unwrap();
+    let day = 24 * 3600;
+    assert_eq!([1, 6].map(|days| item.category(made + days * day)), [WorkCategory::Active, WorkCategory::NeedsCheck]);
+    for files in [Some(1), None] {
+        let mut busy = item.clone();
+        busy.uncommitted_files = files;
+        assert_eq!(busy.category(made + 6 * day), WorkCategory::Active);
+    }
+}
+
+#[test]
+fn knows_when_main_already_has_the_changes() {
+    let sandbox = Sandbox::new();
+    let repo = sandbox.repo();
+    // The same work came into main another way, and main went on after that.
+    for text in ["two\n", "three\n"] {
+        sandbox.write("app/page.txt", text);
+        sandbox.write("app/new [1].txt", text);
+        sandbox.git("app", &["add", "."]);
+        sandbox.git("app", &["commit", "-qm", "more"]);
+    }
+    let item = || inspect_repo(&repo, &[]).into_iter().find(|item| !item.worktree.is_main).unwrap();
+    assert!(!item().has_only_main_files);
+    sandbox.write("fix/page.txt", "two\n");
+    sandbox.write("fix/new [1].txt", "two\n");
+    let found = item();
+    // Never "done": only the user ticks these.
+    assert!(found.has_only_main_files && found.uncommitted_files == Some(2) && found.category(now()) == WorkCategory::NeedsCheck);
+    // One of them exists only here, or sits under another name.
+    sandbox.write("fix/new [1].txt", "mine\n");
+    assert!(!item().has_only_main_files);
+    std::fs::remove_file(sandbox.0.join("fix/new [1].txt")).unwrap();
+    assert!(item().has_only_main_files);
+    sandbox.write("fix/other.txt", "two\n");
+    assert!(!item().has_only_main_files);
+}
+
+#[test]
 fn a_locked_worktree_is_never_done() {
     let sandbox = Sandbox::new();
     let repo = sandbox.repo();

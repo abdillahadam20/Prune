@@ -144,14 +144,19 @@ final class AppState {
 
     /// The row whose contents are open on the Clean screen.
     var openedClean: String?
+    /// The page with everything Docker holds.
+    var opensDocker = false
     var cleanPart = CleanPart.all
 
     /// Goes to where something in the plan lives.
     func open(_ item: PlanItem) {
         switch item.target {
-        case .cache, .docker:
+        case .cache:
             go(to: .clean)
             openedClean = item.id
+        case .docker, .dockerThing:
+            go(to: .clean)
+            opensDocker = true
         case .worktree(let work), .task(let work): open(work)
         case .folder(let folder): open(folder)
         case .file(let file):
@@ -184,6 +189,7 @@ final class AppState {
         openedWork = nil
         openedDiskFolder = nil
         openedClean = nil
+        opensDocker = false
         cleanPart = .all
         browser.close()
         if section == .git, git.repo == nil, let first = gitRepos.first { git.open(repo: first, folder: first) }
@@ -499,6 +505,74 @@ final class AppState {
     /// Worktrees made for a task, without each repo's own folder.
     var openWork: [WorkItem] { work?.items.filter { !$0.worktree.isMain } ?? [] }
 
+    /// The folder picked on the Work screen, such as ~/Sites. Nil shows all of them.
+    var workFolder: String?
+
+    /// Folders that hold projects with open tasks or running servers, the one with the most tasks first.
+    var workFolders: [WorkFolder] {
+        Dictionary(grouping: work?.items ?? [], by: { $0.repo.deletingLastPathComponent().path })
+            .map { WorkFolder(path: $0, items: $1.filter { !$0.worktree.isMain }, servers: $1.reduce(0) { $0 + $1.servers.count }) }
+            .filter { !$0.items.isEmpty || $0.servers > 0 }
+            .sorted { ($1.items.count, $0.path) < ($0.items.count, $1.path) }
+    }
+
+    private func isShown(_ item: WorkItem) -> Bool { workFolder == nil || item.repo.deletingLastPathComponent().path == workFolder }
+
+    /// Tasks in the picked folder.
+    var shownWork: [WorkItem] { openWork.filter(isShown) }
+
+    /// Servers in the picked folder, each with the task or project it works in.
+    var shownServers: [(server: RunningServer, item: WorkItem)] {
+        (work?.items ?? []).filter(isShown).flatMap { item in item.servers.map { ($0, item) } }.sorted { $0.0.ports[0] < $1.0.ports[0] }
+    }
+
+    /// When the state of the tasks was last read.
+    private(set) var checkedAt: Date?
+
+    private var workRoots: [URL] { (searchesHome ? [FileManager.default.homeDirectoryForCurrentUser] : []) + chosenRoots }
+
+    /// Only what is going on in the tasks. The sizes stay from the last full scan, so this takes seconds.
+    func checkWork() async {
+        guard canRunPlan else { return }
+        isScanningWork = true
+        var scan = await WorkScanner.scan(roots: workRoots)
+        let known = Dictionary(openWork.map { ($0.worktree.path, $0.pullRequest) }) { first, _ in first }
+        for index in scan.items.indices { scan.items[index].pullRequest = known[scan.items[index].worktree.path] ?? nil }
+        take(scan)
+        let new = scan.items.filter { $0.state != .missing && storage?.worktrees[$0.worktree.path] == nil }.map { URL(fileURLWithPath: $0.worktree.path) }
+        if storage != nil, !new.isEmpty {
+            for (path, bytes) in await StorageScanner.sizes(of: new) { storage?.worktrees[path] = bytes }
+        }
+        isScanningWork = false
+        await loadPullRequests()
+    }
+
+    private func take(_ scan: WorkScan) {
+        work = scan
+        checkedAt = Date()
+        if let workFolder, !workFolders.contains(where: { $0.path == workFolder }) { self.workFolder = nil }
+    }
+
+    /// Servers that are being stopped, and what came of it when that did not work.
+    private(set) var stoppingServers: Set<String> = []
+    private(set) var serverProblems: [String: String] = [:]
+
+    /// Only the dialog that named the server calls this.
+    func stop(_ server: RunningServer) async {
+        guard stoppingServers.insert(server.id).inserted else { return }
+        serverProblems[server.id] = nil
+        let outcome = await Task.detached(priority: .userInitiated) { await ServerStopper.stop(server) }.value
+        stoppingServers.remove(server.id)
+        switch outcome {
+        case .skipped(.alreadyClosed), .done: break
+        case .skipped(.stillOpen): serverProblems[server.id] = tr("It did not stop. Stop it where it was started, such as the terminal or Claude.", "Belum mau berhenti. Hentikan dari tempat menyalakannya, misalnya terminal atau Claude.")
+        case .skipped(let reason), .failed(let reason): serverProblems[server.id] = reason.text.prefix(1).uppercased() + reason.text.dropFirst() + "."
+        }
+        await checkWork()
+        // Started again means another pid, so the words go to the one that is there now.
+        if let problem = serverProblems[server.id], let now = shownServers.map(\.server).first(where: { !Set($0.ports).isDisjoint(with: server.ports) }) { serverProblems = [now.id: problem] }
+    }
+
     /// Merged worktrees with nothing unsaved.
     var doneWork: [WorkItem] { openWork.filter { $0.category() == .done } }
 
@@ -507,8 +581,28 @@ final class AppState {
 
     var doneWorkSize: Int64 { doneWork.reduce(0) { $0 + (storage?.worktrees[$1.worktree.path] ?? 0) } }
 
-    /// What Docker can miss. Empty when it is not running.
-    private(set) var docker: [DockerItem] = []
+    /// Everything Docker holds. Nil when it is not running.
+    private(set) var dockerContents: DockerContents?
+
+    /// What Docker can miss.
+    var docker: [DockerItem] { dockerContents?.items ?? [] }
+
+    /// Containers, volumes and images the user may pick. Never ticked for them.
+    var dockerThings: [PlanItem] {
+        guard let dockerContents else { return [] }
+        return DockerThing.Kind.allCases.flatMap { dockerContents.entries($0) }.compactMap(\.thing).map(planItem)
+    }
+
+    func planItem(_ thing: DockerThing) -> PlanItem { PlanItem(target: .dockerThing(thing), bytes: thing.bytes ?? 0) }
+
+    private(set) var isReadingDocker = false
+
+    func readDocker() async {
+        guard !isReadingDocker, !isRunningPlan else { return }
+        isReadingDocker = true
+        dockerContents = await Task.detached(priority: .userInitiated) { DockerScanner.contents() }.value
+        isReadingDocker = false
+    }
 
     /// Everything on the Bersihkan screen: finished worktrees, caches and Docker.
     var cleanable: Int64? { storage.map { doneWorkSize + $0.cacheTotal + docker.reduce(0) { $0 + $1.bytes } } }
@@ -573,7 +667,7 @@ final class AppState {
         }.map(planItem)
     }
 
-    var planItems: [PlanItem] { (cleanItems + ownItems + appItems + uninstallItems).filter(isPlanned) + fileItems }
+    var planItems: [PlanItem] { (cleanItems + dockerThings + ownItems + appItems + uninstallItems).filter(isPlanned) + fileItems }
 
     func isPlanned(_ item: PlanItem) -> Bool {
         if case .app(let app) = item.target { return app.program == nil && tickedApps.contains(item.id) }
@@ -622,7 +716,9 @@ final class AppState {
         // Before the caches, so an app's cache goes to the Trash with it.
         // Copies before the file they are a copy of, which has to be there for them to go.
         let copies = items.filter(\.isCopy)
-        for item in items.filter(\.isUninstall) + items.filter(\.isCleanup) + copies + items.filter({ $0.isOwnWork && !$0.isCopy }) {
+        // A container holds on to its image and its volumes, so it goes first.
+        let things = items.filter { $0.dockerThing != nil }.sorted { ($0.dockerThing?.kind.rawValue ?? 0) < ($1.dockerThing?.kind.rawValue ?? 0) }
+        for item in items.filter(\.isUninstall) + items.filter(\.isCleanup) + things + copies + items.filter({ $0.isOwnWork && !$0.isCopy }) {
             outcomes[item.id] = await Task.detached(priority: .userInitiated) {
                 switch item.target {
                 case .worktree(let work): Cleaner.removeWorktree(work)
@@ -631,6 +727,7 @@ final class AppState {
                 case .file(let entry): Remover.remove(entry, way)
                 case .cache(let kind): Cleaner.clean(kind, openApps: openApps)
                 case .docker(let part): DockerCleaner.clean(part)
+                case .dockerThing(let thing): DockerCleaner.delete(thing)
                 case .uninstall(let app): await Uninstaller.quitAndUninstall(app)
                 case .app: .skipped(.offLimits)
                 }
@@ -664,7 +761,8 @@ final class AppState {
             for root in chosen.keys { chosen[root]?.folders.removeAll(where: isGone) }
         case .file(let entry): browser.remove(entry)
         case .cache(let kind): storage?.cleaned(kind, freed: freed, isComplete: note == nil)
-        case .docker(let part): docker.removeAll { $0.part == part }
+        case .docker(let part): dockerContents?.remove(part)
+        case .dockerThing(let thing): dockerContents?.remove(thing)
         case .uninstall(let app): installed?.removeAll { $0.url == app.url }
         case .app: break
         }
@@ -742,9 +840,9 @@ final class AppState {
         isScanningWork = true
         scanStep = .projects
         defer { isScanningWork = false; scanStep = nil }
-        let scan = await WorkScanner.scan(roots: (searchesHome ? [FileManager.default.homeDirectoryForCurrentUser] : []) + chosenRoots)
+        let scan = await WorkScanner.scan(roots: workRoots)
         folders = searchesHome ? await FolderScanner.scan(repos: scan.repos) : []
-        work = scan
+        take(scan)
         // Whether the offer is worth showing: at least one project on GitHub. The answer comes in later.
         let repos = Set(openWork.map(\.repo))
         Task.detached(priority: .utility) { [weak self] in
@@ -755,9 +853,9 @@ final class AppState {
         await refreshChosen(chosenRoots)
         // Sizes take longer, so the list is already on screen while they are measured.
         scanStep = .sizes
-        async let found = Task.detached(priority: .utility) { DockerScanner.scan() }.value
+        async let found = Task.detached(priority: .utility) { DockerScanner.contents() }.value
         storage = await StorageScanner.scan(scan, openApps: OpenApps.names())
-        docker = await found
+        dockerContents = await found
         scanStep = .apps
         installed = await InstalledAppScanner.scan()
         scannedAt = Date()

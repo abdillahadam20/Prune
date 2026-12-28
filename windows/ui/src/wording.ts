@@ -1,6 +1,6 @@
 import { Check, GitBranch, GitGraph, Grid2x2, House, Lock, MemoryStick, PackageX, Trash2 } from 'lucide-vue-next'
 import type { Component } from 'vue'
-import type { Category, Outcome, Reason, WorkItem } from './api'
+import type { Category, DockerThing, Outcome, Reason, RunningServer, WorkItem } from './api'
 import { ago, counted, tr } from './language'
 import { pullSummary } from './pulls'
 import type { Section } from './state'
@@ -37,9 +37,28 @@ export const groups: Record<Category, { title: () => string; icon: typeof Check;
 export const isMergedOnGitHub = ({ state, worktree, pullRequest }: WorkItem) =>
   state.kind === 'unmerged' && !!pullRequest?.isInMain && pullRequest.head !== '' && pullRequest.head === worktree.head
 
+export const portText = ({ ports }: RunningServer) => `port ${ports.join(', ')}`
+
+/** A volume nobody named has 64 letters and numbers for a name. */
+export const thingName = ({ kind, name }: DockerThing) => kind === 'volume' && name.length === 64
+  ? tr('Volume without a name, ', 'Volume tanpa nama, ') + name.slice(0, 8) : name || tr('Without a name', 'Tanpa nama')
+
+const isLeftEmpty = (item: WorkItem) => item.category === 'needsCheck' && item.state.kind === 'noCommits' && item.uncommittedFiles === 0 && item.createdAt !== null
+  && Date.now() / 1000 - item.createdAt > 3 * 86_400
+const hasNothingOwn = (item: WorkItem) => item.localOnlyFiles?.length === 0
+
+/** What to say about a task that main already has everything of. Null for any other. */
+export function leftoverAdvice(item: WorkItem): string | null {
+  if (item.hasOnlyMainFiles && hasNothingOwn(item)) return tr('Every uncommitted file here was in the main version exactly like this, so git still has it. Prune does not tick it for you. Add it to the plan if it may go.', 'Semua file yang belum di-commit di sini pernah ada di versi utama persis seperti ini, jadi git masih menyimpannya. Prune tidak mencentangnya sendiri. Masukkan ke rencana kalau boleh dihapus.')
+  if (!isLeftEmpty(item)) return null
+  return hasNothingOwn(item) ? tr('Nobody committed or changed anything here. Add it to the plan if you no longer need it.', 'Belum ada commit atau perubahan di sini. Masukkan ke rencana kalau sudah tidak dibutuhkan.')
+    : tr('Nobody committed anything here, but the files below exist only in this folder. Copy what you need first.', 'Belum ada commit di sini, tapi file di bawah ini hanya ada di folder ini. Salin dulu yang kamu butuhkan.')
+}
+
 /** Null when the user may pick it by hand. */
 export function removalBlocker(item: WorkItem): string | null {
   if (item.worktree.isMain) return tr('This is the project itself', 'Ini proyeknya sendiri')
+  if (item.servers[0]) return tr(`Stop the server on ${portText(item.servers[0])} first`, `Hentikan dulu server di ${portText(item.servers[0])}`)
   if (item.runningProgram) return tr(`Close ${item.runningProgram} first`, `Tutup dulu ${item.runningProgram}`)
   if (item.worktree.isLocked) return tr('Locked with git worktree lock', 'Dikunci dengan git worktree lock')
   return item.state.kind === 'missing' ? tr('The folder is gone', 'Foldernya sudah tidak ada') : null
@@ -48,9 +67,12 @@ export function removalBlocker(item: WorkItem): string | null {
 export function reason(item: WorkItem): string {
   const files = item.uncommittedFiles
   const unsaved = files === null ? tr('changes cannot be read', 'perubahan tidak bisa dibaca')
-    : files > 0 ? counted(files, 'uncommitted file', 'file belum disimpan') : null
+    : files > 0 ? counted(files, 'uncommitted file', 'file belum di-commit') : null
   const isStale = item.category === 'needsCheck'
-  if (item.runningProgram) return tr('In use by ', 'Sedang dipakai ') + item.runningProgram
+  const use = item.servers[0] ? tr('server on ', 'server jalan di ') + portText(item.servers[0]) : item.runningProgram ? tr('in use by ', 'dipakai ') + item.runningProgram : null
+  // Both, because work that is not committed matters more than who has the folder open.
+  if (use) return unsaved ? `${unsaved}, ${use}` : use.charAt(0).toUpperCase() + use.slice(1)
+  if (item.hasOnlyMainFiles && unsaved) return unsaved + tr(', all already in the main version', ', semuanya sudah ada di versi utama')
   if (item.pullRequest && isMergedOnGitHub(item)) {
     const merged = `PR #${item.pullRequest.number}${tr(' merged', ' sudah digabung')}`
     if (unsaved) return `${merged}, ${unsaved}`
@@ -60,7 +82,9 @@ export function reason(item: WorkItem): string {
   switch (item.state.kind) {
     case 'missing': return tr('The folder is gone', 'Foldernya sudah tidak ada')
     case 'main': return unsaved ?? tr('Everything is committed', 'Semua sudah di-commit')
-    case 'noCommits': return unsaved ?? tr('Just made, no changes yet', 'Baru dibuat, belum ada perubahan')
+    case 'noCommits':
+      if (isLeftEmpty(item)) return tr('Empty, made ', 'Kosong, dibuat ') + ago(item.createdAt!) + (hasNothingOwn(item) ? '' : tr(', with local files', ', ada file lokal'))
+      return unsaved ?? tr('Just made, no changes yet', 'Baru dibuat, belum ada perubahan')
     case 'detached': return isStale ? tr('Not on any branch, untouched for long', 'Tidak di branch mana pun, lama tidak disentuh') : tr('Not on any branch', 'Tidak di branch mana pun')
     case 'merged': {
       if (unsaved) return tr(`Merged, ${unsaved}`, `Sudah digabung, ${unsaved}`)
