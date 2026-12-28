@@ -52,7 +52,7 @@
     }
   },
   "hero": {
-    "newYear": "Happy new year {year}",
+    "newYear": "Happy new year",
     "line1": "Your Mac grew wild.",
     "line2": "Prune it back.",
     "sub": "Prune finds finished work, caches and apps you never open. You pick what goes.",

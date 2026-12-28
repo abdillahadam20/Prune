@@ -52,7 +52,7 @@
     }
   },
   "hero": {
-    "newYear": "Selamat tahun baru {year}",
+    "newYear": "Selamat tahun baru",
     "line1": "Mac kamu mulai penuh?",
     "line2": "Rapikan dengan Prune.",
     "sub": "Prune menemukan pekerjaan yang sudah selesai, cache, dan app yang tidak pernah kamu buka. Kamu yang pilih mana yang dibuang.",
