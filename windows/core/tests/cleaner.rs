@@ -204,7 +204,8 @@ fn refuses_a_cache_folder_that_leads_somewhere_else() {
     let sandbox = Sandbox::new();
     sandbox.write("precious/keep.txt", "x");
     std::fs::create_dir_all(sandbox.path(NPM)).unwrap();
-    let (link, target) = (sandbox.path(NPM).join("_cacache"), sandbox.0.join("precious"));
+    // Put together from its parts, because mklink takes a '/' in a path for one of its options.
+    let (link, target) = (sandbox.path(NPM).join("_cacache").components().collect::<std::path::PathBuf>(), sandbox.0.join("precious"));
     #[cfg(unix)]
     std::os::unix::fs::symlink(target, link).unwrap();
     #[cfg(windows)]
