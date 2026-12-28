@@ -6,12 +6,13 @@ import { git, openGit, selectCommit } from '../../git'
 import { ago, counted, gigabytes, tr } from '../../language'
 import { pullSummary } from '../../pulls'
 import { go, planItemOf, state } from '../../state'
-import { displayName, groups, isMergedOnGitHub, reason, subtitle } from '../../wording'
+import { displayName, groups, isMergedOnGitHub, leftoverAdvice, reason, subtitle } from '../../wording'
 import ActionButton from './ActionButton.vue'
 import DetailList from './DetailList.vue'
 import DetailPage from './DetailPage.vue'
 import OpenInMenu from './OpenInMenu.vue'
 import PlanButton from './PlanButton.vue'
+import ServerList from './ServerList.vue'
 
 const props = defineProps<{ item: WorkItem }>()
 const details = ref<WorkDetails | null>(null)
@@ -46,6 +47,7 @@ const statement = computed(() => {
 const advice = computed(() => {
   const { item } = props
   if (item.worktree.isMain) return tr('This is the project itself, so Prune only shows it. Extra copies made for one task are listed separately.', 'Ini proyeknya sendiri, jadi Prune hanya menampilkannya. Salinan untuk tugas tertentu muncul terpisah.')
+  if (item.servers.length) return tr('It cannot be deleted while its server runs. Stop the server below first.', 'Tidak bisa dihapus selama server-nya masih jalan. Hentikan dulu server di bawah.')
   if (item.runningProgram) return tr('It cannot be deleted while a program uses it. Close the program first, then scan again.', 'Tidak bisa dihapus selama masih dipakai. Tutup programnya dulu, lalu pindai ulang.')
   if (item.category === 'done') {
     const size = bytes.value === null ? tr('its space', 'ruangnya') : gigabytes(bytes.value)
@@ -54,6 +56,8 @@ const advice = computed(() => {
   }
   if (isMissing.value) return tr('Its drive may not be connected. Connect it, then scan again.', 'Mungkin drive-nya belum tersambung. Sambungkan, lalu pindai ulang.')
   if (item.worktree.isLocked) return tr('Someone locked it with git worktree lock. Unlock it there first.', 'Dikunci dengan git worktree lock. Buka dulu kuncinya di git.')
+  const leftover = leftoverAdvice(item)
+  if (leftover) return leftover
   if (item.uncommittedFiles !== 0) return tr('It has changes that are not committed, so Prune does not tick it for you. Commit them first, or add it to the plan if they may go.', 'Masih ada perubahan yang belum di-commit, jadi Prune tidak mencentangnya sendiri. Commit dulu, atau masukkan ke rencana kalau boleh hilang.')
   if (item.state.kind === 'merged' || isMergedOnGitHub(item)) return item.localOnlyFiles
     ? tr('The code is merged, but the files below are not in git and differ from your main folder. Deleting the task would lose them. Copy what you need to the main folder, then scan again.', 'Kodenya sudah digabung, tapi file di bawah ini tidak ada di git dan berbeda dengan yang di folder utama. Kalau pekerjaan ini dihapus, file itu hilang. Salin yang kamu butuhkan ke folder utama, lalu pindai ulang.')
@@ -107,6 +111,7 @@ function showInGit() {
       <ActionButton v-if="item.pullRequest" :icon="ArrowUpRight" @click="attempt(openPullRequest(item.pullRequest.url))">{{ tr('Open PR', 'Buka PR') }}</ActionButton>
       <PlanButton v-if="planItem" :item="planItem" />
     </template>
+    <ServerList v-if="item.servers.length" :servers="item.servers.map((server) => ({ server, item }))" />
     <DetailList :title="tr('Local files that exist only here', 'File lokal yang hanya ada di sini')" :lines="localFiles" />
     <p v-if="detailsFailed" class="text-[13.5px] text-amber">{{ tr('The commits and files could not be read.', 'Commit dan filenya tidak bisa dibaca.') }}</p>
     <LoaderCircle v-else-if="!details" :size="16" class="animate-spin text-dim" />

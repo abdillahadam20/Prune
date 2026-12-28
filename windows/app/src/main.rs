@@ -67,6 +67,8 @@ pub struct Scan {
     pub places: Vec<PathBuf>,
     /// Projects in the folders the user chose. Listed too, so their size is wanted.
     pub chosen_repos: Vec<PathBuf>,
+    /// Containers, volumes and images the window last saw, as they were then.
+    pub docker: Vec<docker::Thing>,
     /// Pages of the user's own pull requests, from GitHub's last answer.
     pub own_pages: Vec<String>,
 }
@@ -86,7 +88,10 @@ struct TaskSize { path: PathBuf, bytes: i64 }
 struct FoundCache { id: &'static str, name: &'static str, is_tool: bool, starts_ticked: bool, path: PathBuf, bytes: i64 }
 
 #[derive(Serialize)]
-struct Cleanable { worktrees: Vec<TaskSize>, caches: Vec<FoundCache> }
+struct Cleanable { worktrees: Vec<TaskSize>, caches: Vec<FoundCache>, docker: Option<docker::Contents> }
+
+#[derive(Serialize)]
+struct Checked { repos: Vec<PathBuf>, items: Vec<Row> }
 
 #[derive(Serialize)]
 struct Ran { id: String, outcome: Outcome }
@@ -115,9 +120,27 @@ async fn scan_work(scanned: State<'_, Scanned>, searches_home: bool, chosen: Vec
         (scan, folders, chosen, places, has_github)
     }).await.map_err(|error| error.to_string())?;
     let mut last = scanned.read()?;
-    *last = Scan { repos: scan.repos.clone(), items: scan.items.clone(), folders: folders.iter().chain(chosen.iter().flat_map(|found| &found.folders)).cloned().collect(), places: places.clone(), chosen_repos: chosen.iter().flat_map(|found| found.repos.iter().cloned()).collect(), own_pages: std::mem::take(&mut last.own_pages) };
-    let items = scan.items.into_iter().map(|item| Row { category: item.category(now), item }).collect();
-    Ok(Work { repos: scan.repos, items, folders, chosen, places, has_github })
+    *last = Scan { repos: scan.repos.clone(), items: scan.items.clone(), folders: folders.iter().chain(chosen.iter().flat_map(|found| &found.folders)).cloned().collect(), places: places.clone(), chosen_repos: chosen.iter().flat_map(|found| found.repos.iter().cloned()).collect(), docker: std::mem::take(&mut last.docker), own_pages: std::mem::take(&mut last.own_pages) };
+    Ok(Work { repos: scan.repos, items: rows(scan.items), folders, chosen, places, has_github })
+}
+
+fn rows(items: Vec<work::WorkItem>) -> Vec<Row> {
+    let now = work::now();
+    items.into_iter().map(|item| Row { category: item.category(now), item }).collect()
+}
+
+/// Only the tasks again, which takes seconds. What GitHub told about them stays. Only reads.
+#[tauri::command]
+async fn check_work(scanned: State<'_, Scanned>, searches_home: bool, chosen: Vec<PathBuf>) -> Result<Checked, String> {
+    let home = std::env::home_dir().ok_or("no home folder")?;
+    let mut found = spawn_blocking(move || work::scan(&searches_home.then_some(home).into_iter().chain(chosen).collect::<Vec<_>>())).await.map_err(|error| error.to_string())?;
+    let mut last = scanned.read()?;
+    for item in &mut found.items {
+        item.pull_request = last.items.iter().find(|old| paths::key(&old.worktree.path) == paths::key(&item.worktree.path)).and_then(|old| old.pull_request.clone());
+    }
+    last.repos = found.repos.clone();
+    last.items = found.items.clone();
+    Ok(Checked { repos: found.repos, items: rows(found.items) })
 }
 
 /// How much the tasks of the last scan and the known caches take. Only reads.
@@ -125,9 +148,9 @@ async fn scan_work(scanned: State<'_, Scanned>, searches_home: bool, chosen: Vec
 async fn scan_clean(scanned: State<'_, Scanned>) -> Result<Cleanable, String> {
     let (items, shown) = { let scan = scanned.read()?; (scan.items.clone(), scan.chosen_repos.clone()) };
     let places = Places::of_this_user().ok_or("no home folder")?;
-    spawn_blocking(move || {
+    let found = spawn_blocking(move || {
         // Beside the rest, because Docker can take a while to answer.
-        let docker = std::thread::spawn(docker::scan);
+        let docker = std::thread::spawn(docker::contents);
         let worktrees = items.iter()
             .filter(|item| !item.worktree.is_main || shown.contains(&item.repo))
             .map(|item| TaskSize { path: item.worktree.path.clone(), bytes: FolderSize::measure(&item.worktree.path).freeable() }).collect();
@@ -137,10 +160,18 @@ async fn scan_clean(scanned: State<'_, Scanned>) -> Result<Cleanable, String> {
             for path in cache.contents(&places, &open) { size.add(FolderSize::measure(&path)) }
             FoundCache { id: cache.id, name: cache.name, is_tool: cache.is_tool(), starts_ticked: true, path: cache.place(&places), bytes: size.freeable() }
         }).filter(|cache| cache.bytes > 0).collect());
-        caches.extend(docker.join().unwrap_or_default().into_iter()
+        let docker = docker.join().ok().flatten();
+        caches.extend(docker.iter().flat_map(docker::Contents::parts)
             .map(|(part, bytes)| FoundCache { id: part.id(), name: "Docker", is_tool: true, starts_ticked: part.starts_ticked(), path: PathBuf::new(), bytes }));
-        Cleanable { worktrees, caches }
-    }).await.map_err(|error| error.to_string())
+        Cleanable { worktrees, caches, docker }
+    }).await.map_err(|error| error.to_string())?;
+    keep_docker(&scanned, found.docker.as_ref())?;
+    Ok(found)
+}
+
+fn keep_docker(scanned: &Scanned, found: Option<&docker::Contents>) -> Result<(), String> {
+    scanned.read()?.docker = found.map(|found| found.things().cloned().collect()).unwrap_or_default();
+    Ok(())
 }
 
 /// What a cache would lose. Only reads, and only caches Prune knows.
@@ -152,7 +183,11 @@ async fn read_cache(id: String) -> Result<Vec<caches::Entry>, String> {
 }
 
 #[tauri::command]
-async fn read_docker() -> Result<Option<docker::Contents>, String> { spawn_blocking(docker::contents).await.map_err(|error| error.to_string()) }
+async fn read_docker(scanned: State<'_, Scanned>) -> Result<Option<docker::Contents>, String> {
+    let found = spawn_blocking(docker::contents).await.map_err(|error| error.to_string())?;
+    keep_docker(&scanned, found.as_ref())?;
+    Ok(found)
+}
 
 #[tauri::command]
 async fn show_cache(id: String) -> Result<(), String> {
@@ -174,9 +209,14 @@ struct Chosen {
     files: Vec<ChosenFile>,
     is_permanent: bool,
     caches: Vec<String>,
+    /// Picked one by one.
+    docker: Vec<ChosenThing>,
     close: Vec<AppRun>,
     uninstall: Vec<ChosenApp>,
 }
+
+#[derive(Deserialize)]
+struct ChosenThing { kind: docker::Kind, id: String }
 
 #[derive(Deserialize)]
 struct ChosenApp {
@@ -191,8 +231,11 @@ async fn run_plan(
     chosen: Chosen,
     scanned: State<'_, Scanned>, activity: State<'_, Arc<Activity>>, installed: State<'_, Installed>, browsed: State<'_, Browsed>,
 ) -> Result<Vec<Ran>, String> {
-    let Chosen { worktrees, tasks, folders, files, is_permanent, caches, close, uninstall } = chosen;
-    let (items, known_folders) = { let scan = scanned.read()?; (scan.items.clone(), scan.folders.clone()) };
+    let Chosen { worktrees, tasks, folders, files, is_permanent, caches, docker, close, uninstall } = chosen;
+    let (items, known_folders, known_things) = { let scan = scanned.read()?; (scan.items.clone(), scan.folders.clone(), scan.docker.clone()) };
+    // Containers first, because they hold on to volumes and images.
+    let mut things: Vec<docker::Thing> = known_things.into_iter().filter(|thing| docker.iter().any(|chosen| chosen.kind == thing.kind && chosen.id == thing.id)).collect();
+    things.sort_by_key(|thing| thing.kind);
     let places = Places::of_this_user().ok_or("no home folder")?;
     let files = browsed.chosen(&files);
     let guard = Guard::of_this_user().ok_or("no home folder")?;
@@ -221,6 +264,10 @@ async fn run_plan(
             results.push(Ran { id: format!("folder:{}", path.to_string_lossy()), outcome: cleaner::remove_folder(folder, way) });
         }
         for file in files { results.push(Ran { id: format!("file:{}", file.path.to_string_lossy()), outcome: cleaner::remove_entry(&file, way, &guard) }) }
+        for thing in things {
+            let kind = match thing.kind { docker::Kind::Container => "container", docker::Kind::Volume => "volume", docker::Kind::Image => "image" };
+            results.push(Ran { id: format!("thing:{kind}:{}", thing.id), outcome: docker::delete(&thing) });
+        }
         for id in caches {
             if let Some(part) = docker::find(&id) { results.push(Ran { outcome: docker::clean(part), id }); continue }
             let Some(cache) = caches::find(&id) else { continue };
@@ -240,8 +287,8 @@ fn main() {
         .manage(startup::Startup::default())
         .manage(update::Found::default())
         .invoke_handler(tauri::generate_handler![
-            read_usage, scan_work, scan_clean, read_cache, read_docker, show_cache, run_plan, optimize::open_apps, optimize::open_startup_list, optimize::open_app_icon, installed::scan_installed, installed::installed_icon, installed::open_app_settings, browser::open_feedback, browser::open_support, browser::send_feedback,
-            tasks::work_details, tasks::load_pull_requests, tasks::forget_pull_requests, tasks::open_pull_request, tasks::open_work, tasks::tools, tasks::open_with, tasks::choose_folders,
+            read_usage, scan_work, check_work, scan_clean, read_cache, read_docker, show_cache, run_plan, optimize::open_apps, optimize::open_startup_list, optimize::open_app_icon, installed::scan_installed, installed::installed_icon, installed::open_app_settings, browser::open_feedback, browser::open_support, browser::send_feedback,
+            tasks::work_details, tasks::load_pull_requests, tasks::forget_pull_requests, tasks::open_pull_request, tasks::open_work, tasks::open_server, tasks::tools, tasks::open_with, tasks::choose_folders,
             browse::read_folder, browse::show_entry, browse::read_thumbnail,
             startup::scan_startup, startup::startup_icon, startup::open_startup_item, device::read_device, device::read_disk_states,
             disk::read_drives, disk::read_disk_map, disk::read_disk_contents,

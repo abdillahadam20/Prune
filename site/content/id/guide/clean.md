@@ -25,4 +25,10 @@ Kalau Docker sedang jalan, Bersihkan juga menampilkan yang tidak lagi dibutuhkan
 - **Cache build Docker:** langkah yang disimpan dari build sebelumnya. Build berikutnya lebih lama, sekali saja.
 - **Image Docker lama:** image tanpa nama yang tidak dipakai container mana pun. Prune tidak mencentangnya untukmu.
 
-Volume, container, dan image yang punya nama tidak pernah disentuh. Prune meminta Docker sendiri yang menghapus, dan hanya Docker di komputermu. Docker menyimpan semuanya di satu file besar, jadi ruangnya baru kembali ke Mac setelah beberapa menit. Di Windows, file itu bisa tetap besar lebih lama.
+Klik **Container, volume, dan image** untuk memilih sisanya satu per satu. Tidak ada yang dicentang otomatis di situ, dan yang dipakai container tidak bisa dicentang. Container yang sedang jalan harus dihentikan dulu di Docker.
+
+- **Volume** berisi data, misalnya database. Volume yang dihapus tidak bisa dikembalikan, jadi cek dulu namanya.
+- **Container:** yang diubah di dalamnya hilang, tapi volume-nya tetap ada.
+- **Image** diunduh lagi saat dibutuhkan. Image buatanmu sendiri harus di-build ulang.
+
+Prune meminta Docker sendiri yang menghapus, dan hanya Docker di komputermu. Docker menyimpan semuanya di satu file besar, jadi ruangnya baru kembali ke Mac setelah beberapa menit. Di Windows, file itu bisa tetap besar lebih lama.

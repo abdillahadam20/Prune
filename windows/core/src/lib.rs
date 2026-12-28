@@ -25,6 +25,7 @@ pub mod processes;
 pub mod pull_requests;
 pub mod registry;
 pub mod repo_finder;
+pub mod servers;
 pub mod shell;
 pub mod sign_in;
 pub mod startup;

@@ -22,9 +22,20 @@ export interface WorkItem {
   lastCommit: number | null
   localOnlyFiles: string[] | null
   runningProgram: string | null
+  /** When its folder was made, in seconds since 1970. */
+  createdAt: number | null
+  /** Every uncommitted file was in the main branch exactly like this at some time. */
+  hasOnlyMainFiles: boolean
+  servers: RunningServer[]
   /** Only when the user turned on GitHub. */
   pullRequest: PullRequest | null
   category: Category
+}
+/** A program that waits for visitors on a port and works inside a project. `kind` is null when Prune does not know what it is. */
+export interface RunningServer {
+  pid: number; name: string; folder: string; ports: number[]; startedAt: number; memory: number
+  kind: string | null
+  starter: 'claude' | 'terminal' | null
 }
 export interface PullRequest {
   number: number; url: string; state: 'open' | 'draft' | 'merged' | 'closed'
@@ -88,6 +99,8 @@ export interface FolderContents { path: string; isReadable: boolean; entries: Fo
 export interface Cleanable {
   worktrees: { path: string; bytes: number }[]
   caches: { id: string; name: string; isTool: boolean; startsTicked: boolean; path: string; bytes: number }[]
+  /** Null when Docker is not running. */
+  docker: DockerContents | null
 }
 
 export type DiskKind = 'tool' | 'data'
@@ -203,6 +216,10 @@ export const loadPullRequests = () => ask<Pulls>('load_pull_requests')
 export const forgetPullRequests = () => ask<Pulls>('forget_pull_requests')
 /** Only a page the last answer named. */
 export const openPullRequest = (url: string) => ask<null>('open_pull_request', { url })
+/** Only the tasks and their servers again. */
+export const checkTasks = (searchesHome: boolean, chosen: string[]) => ask<Pick<Work, 'repos' | 'items'>>('check_work', { searchesHome, chosen })
+/** Only a port that the last scan found. */
+export const openServer = (port: number) => ask<null>('open_server', { port })
 /** `newestFile` shows the file in its folder and does not start it. Only for a `FolderWork`. */
 export const openWorkIn = (path: string, target: 'folder' | 'terminal' | 'newestFile') => ask<null>('open_work', { path, with: target })
 export const scanClean = () => ask<Cleanable>('scan_clean')
@@ -210,8 +227,9 @@ export interface CacheEntry { name: string; bytes: number }
 /** What a cache would lose, the biggest first. */
 export const readCache = (id: string) => ask<CacheEntry[]>('read_cache', { id })
 export const showCache = (id: string) => ask<null>('show_cache', { id })
-/** `bytes` is null when Docker does not know. `canGo` belongs to what Clean offers; the rest is only to look at. */
-export interface DockerEntry { name: string; detail: string; bytes: number | null; isInUse: boolean; canGo: boolean }
+/** `bytes` is null when Docker does not know. `canGo` belongs to what Clean offers by itself; `thing` is set when the user may pick it. */
+export interface DockerEntry { name: string; detail: string; bytes: number | null; isInUse: boolean; canGo: boolean; thing: DockerThing | null }
+export interface DockerThing { kind: 'container' | 'volume' | 'image'; id: string; name: string; bytes: number | null }
 export interface DockerContents { builds: DockerEntry[]; images: DockerEntry[]; containers: DockerEntry[]; volumes: DockerEntry[] }
 /** Null when Docker is not running. */
 export const readDocker = () => ask<DockerContents | null>('read_docker')
@@ -242,8 +260,8 @@ export const showEntry = (path: string, inside: boolean) => ask<null>('show_entr
 /** Width and height in four bytes each, then the pixels. Empty without a picture. */
 export const readThumbnail = (path: string, isLarge: boolean) => ask<ArrayBuffer>('read_thumbnail', { path, isLarge })
 /** Deletes, closes apps and starts uninstallers. Only the plan calls this, after the question. */
-export const runPlan = (worktrees: string[], tasks: string[], folders: string[], files: { path: string; bytes: number; touchedAt: number }[], isPermanent: boolean, caches: string[], close: { pid: number; startedAt: number }[], uninstall: { id: string; leftovers: string[] }[]) =>
-  ask<Ran[]>('run_plan', { chosen: { worktrees, tasks, folders, files, isPermanent, caches, close, uninstall } })
+export const runPlan = (worktrees: string[], tasks: string[], folders: string[], files: { path: string; bytes: number; touchedAt: number }[], isPermanent: boolean, caches: string[], close: { pid: number; startedAt: number }[], uninstall: { id: string; leftovers: string[] }[], docker: { kind: DockerThing['kind']; id: string }[]) =>
+  ask<Ran[]>('run_plan', { chosen: { worktrees, tasks, folders, files, isPermanent, caches, close, uninstall, docker } })
 
 /** Reads only. A project may be read only when the last scan found it. */
 export const gitLines = (repo: string) => ask<BranchLine[]>('git_lines', { repo })

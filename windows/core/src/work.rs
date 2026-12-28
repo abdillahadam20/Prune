@@ -3,6 +3,7 @@
 use crate::paths;
 use crate::processes::{self, RunningProcess};
 use crate::pull_requests::PullRequest;
+use crate::servers::{self, RunningServer};
 use crate::shell::{git, git_status, git_succeeds};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
@@ -56,11 +57,18 @@ pub struct WorkItem {
     pub local_only_files: Option<Vec<String>>,
     /// A program working inside the folder right now.
     pub running_program: Option<String>,
+    /// When its folder was made, in seconds since 1970.
+    pub created_at: Option<i64>,
+    /// Every uncommitted file was in the main branch exactly like this at some time.
+    pub has_only_main_files: bool,
+    /// Programs that wait on a port and work inside the folder.
+    pub servers: Vec<RunningServer>,
     /// Only when the user turned on GitHub.
     pub pull_request: Option<PullRequest>,
 }
 
 const STALE_AFTER: i64 = 30 * 24 * 3600;
+const EMPTY_AFTER: i64 = 3 * 24 * 3600;
 
 pub fn now() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |time| time.as_secs() as i64)
@@ -68,6 +76,11 @@ pub fn now() -> i64 {
 
 impl WorkItem {
     pub fn is_stale(&self, now: i64) -> bool { self.last_commit.is_some_and(|date| now - date > STALE_AFTER) }
+
+    /// Made days ago, and still nothing in it that main does not have.
+    pub fn is_left_empty(&self, now: i64) -> bool {
+        self.state == WorkState::NoCommits && self.uncommitted_files == Some(0) && self.created_at.is_some_and(|date| now - date > EMPTY_AFTER)
+    }
 
     /// Merged on GitHub in a way git cannot see, such as a squash. The last commit here must be the one GitHub merged.
     pub fn is_merged_on_github(&self) -> bool {
@@ -93,7 +106,7 @@ impl WorkItem {
                 if self.worktree.is_locked || !has_drive(&self.worktree.path) { WorkCategory::NeedsCheck } else { WorkCategory::Done }
             }
             WorkState::Main => WorkCategory::Active,
-            _ => if self.is_stale(now) { WorkCategory::NeedsCheck } else { WorkCategory::Active },
+            _ => if self.is_stale(now) || self.is_left_empty(now) || self.has_only_main_files { WorkCategory::NeedsCheck } else { WorkCategory::Active },
         }
     }
 }
@@ -149,6 +162,9 @@ pub fn scan(roots: &[PathBuf]) -> WorkScan {
     });
     let mut items: Vec<WorkItem> = items.into_inner().unwrap();
     items.sort_by(|a, b| a.worktree.path.cmp(&b.worktree.path));
+    let folders: Vec<PathBuf> = items.iter().map(|item| item.worktree.path.clone()).collect();
+    let found = servers::scan(&folders);
+    for item in &mut items { item.servers = servers::in_folder(&item.worktree.path, &found, &folders) }
     WorkScan { repos, items }
 }
 
@@ -186,9 +202,14 @@ fn inspect(tree: Worktree, repo: &Path, bases: &[String], processes: &[RunningPr
     } else {
         WorkState::Detached
     };
+    let uncommitted_files = if exists { uncommitted_files(&tree.path) } else { Some(0) };
+    let is_in_main = matches!(state, WorkState::Merged { .. } | WorkState::NoCommits);
     WorkItem {
         repo: repo.into(),
-        uncommitted_files: if exists { uncommitted_files(&tree.path) } else { Some(0) },
+        uncommitted_files,
+        created_at: std::fs::metadata(&tree.path).and_then(|meta| meta.created()).ok().and_then(|date| Some(date.duration_since(UNIX_EPOCH).ok()?.as_secs() as i64)),
+        has_only_main_files: is_in_main && uncommitted_files != Some(0) && has_only_main_files(&tree.path, bases.first()),
+        servers: vec![],
         last_commit: git(&["log", "-1", "--format=%ct", &tree.head], repo).and_then(|text| text.trim().parse().ok()),
         local_only_files: if exists && !tree.is_main { local_only_files(&tree.path, repo) } else { Some(vec![]) },
         running_program: processes::main_in(&tree.path, processes),
@@ -196,6 +217,33 @@ fn inspect(tree: Worktree, repo: &Path, bases: &[String], processes: &[RunningPr
         state,
         pull_request: None,
     }
+}
+
+/// True when every uncommitted file was in `base` exactly like this at some time, so git still has it.
+/// Anything unusual, such as a deleted file or a link, counts as no.
+pub fn has_only_main_files(folder: &Path, base: Option<&String>) -> bool { only_main_files(folder, base).unwrap_or(false) }
+
+fn only_main_files(folder: &Path, base: Option<&String>) -> Option<bool> {
+    let status = git_status(&["-z", "--untracked-files=all"], folder)?;
+    let entries: Vec<&str> = status.split('\0').filter(|entry| !entry.is_empty()).collect();
+    let is_plain = |entry: &&str| {
+        let kind = entry.get(..2).is_some_and(|kind| ["??", " M", "M ", "MM", "A ", "AM"].contains(&kind));
+        kind && entry.get(3..).and_then(|path| std::fs::symlink_metadata(folder.join(path)).ok()).is_some_and(|meta| meta.is_file() && !paths::is_link(&meta) && !paths::is_cloud(&meta))
+    };
+    // Windows takes no command of more than 32,767 characters.
+    if entries.is_empty() || entries.len() > 300 || status.len() > 20_000 || !entries.iter().all(is_plain) { return None }
+    let paths: Vec<&str> = entries.iter().map(|entry| &entry[3..]).collect();
+    // As git would store them, because Git for Windows changes line endings. The project's own filters are off.
+    let hashes = git(&[&["hash-object", "--"], paths.as_slice()].concat(), folder)?;
+    let hashes: Vec<&str> = hashes.lines().collect();
+    if hashes.len() != paths.len() { return None }
+    let question = ["--literal-pathspecs", "log", "--first-parent", "--diff-merges=first-parent", "--format=", "--raw", "--no-abbrev", "--no-renames", "-z", base?, "--"];
+    let log = git(&[&question, paths.as_slice()].concat(), folder)?;
+    // ":100644 100644 <old> <new> M" and then the path.
+    let words: Vec<&str> = log.split('\0').collect();
+    let known: std::collections::HashSet<(&str, &str)> = words.windows(2).filter(|pair| pair[0].starts_with(':'))
+        .filter_map(|pair| Some((pair[0].split(' ').nth(3)?, pair[1]))).collect();
+    Some(hashes.into_iter().zip(paths).all(|file| known.contains(&file)))
 }
 
 fn branch_state(branch: &str, head: &str, repo: &Path, bases: &[String]) -> WorkState {

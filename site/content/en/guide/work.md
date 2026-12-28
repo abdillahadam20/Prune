@@ -13,7 +13,24 @@ Work without git shows up too. **Folders that changed lately** lists folders in 
 | --- | --- |
 | In progress | A program is using it, or it has recent work that is not merged. |
 | Finished, safe to delete | Everything is in the main version and nothing exists only here. |
-| Needs a look | It is merged but still holds local files, or nobody touched it for 30 days. |
+| Needs a look | It is merged but still holds local files, it was left empty for more than 3 days, or nobody touched it for 30 days. |
+
+Prune also says when every uncommitted file in a task is already in the main version. It still does not tick that task for you.
+
+The round arrow next to each list checks your tasks again. That takes seconds, because sizes are not measured again.
+
+## By folder
+
+When your projects are in more than one folder, such as `Sites` and `Clients`, each folder gets a card with its tasks and running servers. Click a card to see only that folder, and click it again to see everything.
+
+## Running servers
+
+A dev server often keeps running after the work is done, for example one that Claude started in a task. Prune lists each server that has a port open and works inside one of your projects, also one you started yourself with `npm run dev`. You see what it is, its port, who started it, and how much memory it uses.
+
+- **Open** shows the page in your browser.
+- **Stop** is there on a Mac. Prune asks first, then asks the server to stop, and never forces it. On Windows, press Ctrl+C in the window where you started it, or ask Claude to stop it.
+
+A task cannot be deleted while a server runs in it. Servers inside Docker are not in this list.
 
 ## Choose which folders to check
 

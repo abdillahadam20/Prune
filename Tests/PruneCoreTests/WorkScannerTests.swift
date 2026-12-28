@@ -109,6 +109,53 @@ struct Sandbox {
     #expect(item(.main, last: old).category(now: now) == .active)
 }
 
+@Test func tellsAnEmptyTaskFromANewOne() {
+    let now = Date(timeIntervalSince1970: 100 * 24 * 3600)
+    func item(_ state: WorkState = .noCommits, unsaved: Int? = 0, days: Double?, onlyMain: Bool = false) -> WorkCategory {
+        WorkItem(repo: URL(fileURLWithPath: "/r"), worktree: Worktree(path: "/r/w", head: "", branch: "b", isMain: false), state: state, uncommittedFiles: unsaved,
+                 lastCommit: now, createdAt: days.map { now.addingTimeInterval(-$0 * 24 * 3600) }, hasOnlyMainFiles: onlyMain).category(now: now)
+    }
+    #expect(item(days: 1) == .active && item(days: 6) == .needsCheck && item(days: nil) == .active)
+    #expect(item(unsaved: 2, days: 6) == .active && item(unsaved: nil, days: 6) == .active)
+    #expect(item(.unmerged(ahead: 1), days: 6) == .active)
+    // Never "done": only the user ticks these.
+    #expect(item(unsaved: 2, days: 6, onlyMain: true) == .needsCheck)
+}
+
+@Test func knowsWhenMainAlreadyHasTheChanges() throws {
+    let box = try Sandbox()
+    defer { box.remove() }
+    try FileManager.default.createDirectory(at: box.folder("app"), withIntermediateDirectories: true)
+    try box.git(["init", "-q", "-b", "main"], in: "app")
+    try box.write("app/page.txt", "one")
+    try box.git(["add", "."], in: "app")
+    try box.git(["commit", "-q", "-m", "one"], in: "app")
+    try box.git(["worktree", "add", "-q", "-b", "feat/same", "../same"], in: "app")
+    // The same work came into main another way, and main went on after that.
+    for text in ["two", "three"] {
+        try box.write("app/page.txt", text)
+        try box.write("app/new [1].txt", text)
+        try box.git(["add", "."], in: "app")
+        try box.git(["commit", "-q", "-m", text], in: "app")
+    }
+    func item() throws -> WorkItem { try #require(WorkScanner.inspect(repo: box.folder("app"), processes: []).first { !$0.worktree.isMain }) }
+    #expect(try !item().hasOnlyMainFiles)
+    try box.write("same/page.txt", "two")
+    try box.write("same/new [1].txt", "two")
+    #expect(try item().hasOnlyMainFiles && item().uncommittedFiles == 2 && item().category() == .needsCheck)
+    // One of them exists only here, or sits under another name.
+    try box.write("same/new [1].txt", "mine")
+    #expect(try !item().hasOnlyMainFiles)
+    try FileManager.default.removeItem(at: box.folder("same/new [1].txt"))
+    try box.write("same/other.txt", "two")
+    #expect(try !item().hasOnlyMainFiles)
+    try FileManager.default.removeItem(at: box.folder("same/other.txt"))
+    #expect(try item().hasOnlyMainFiles)
+    try FileManager.default.removeItem(at: box.folder("same/page.txt"))
+    try FileManager.default.createSymbolicLink(at: box.folder("same/page.txt"), withDestinationURL: box.folder("app/page.txt"))
+    #expect(try !item().hasOnlyMainFiles)
+}
+
 @Test func readsPrunableFlag() {
     let porcelain = """
     worktree /a

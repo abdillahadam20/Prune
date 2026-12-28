@@ -1,10 +1,20 @@
 ---
 title: Yang baru
 description: Apa saja yang berubah di tiap versi Prune, untuk Mac dan Windows.
-updated: "2026-12-27"
+updated: "2026-12-28"
 ---
 
 Prune memberi tahu sendiri kalau ada versi baru. Kamu juga bisa mengeceknya lewat ikon gerigi di kanan atas.
+
+## 0.7.0
+
+Lihat apa yang masih jalan di proyekmu, dan pilih sendiri yang dihapus dari Docker.
+
+- **Server yang jalan.** Pekerjaan menampilkan dev server yang masih jalan di proyekmu: jenisnya, port-nya, dan apakah Claude atau terminal yang menyalakannya. Buka halamannya, atau hentikan server-nya di Mac. Di Windows, Prune memberi tahu di mana menghentikannya.
+- **Per folder.** Proyek dikelompokkan menurut foldernya, lengkap dengan jumlah pekerjaan yang dikerjakan, selesai, atau perlu dicek. Klik satu folder untuk melihat folder itu saja.
+- **Cek ulang.** Tombol di tiap daftar di Pekerjaan membaca ulang pekerjaanmu dalam hitungan detik, tanpa pindai penuh.
+- **Status lebih jelas.** File yang belum di-commit selalu dihitung, juga saat pekerjaannya sedang dipakai program. Prune sekarang memberi tahu kalau sebuah pekerjaan dibiarkan kosong, atau semua file-nya sudah ada di versi utama.
+- **Docker, satu per satu.** Pilih volume, container, dan image mana yang dihapus. Tidak ada yang dicentang otomatis, dan yang sedang dipakai tidak bisa dicentang. Volume yang dihapus tidak bisa dikembalikan.
 
 ## 0.6.0
 

@@ -1,4 +1,4 @@
-import type { Device, DiskState, StartupItem,
+import type { Device, DiskState, DockerContents, DockerEntry, DockerThing, RunningServer, StartupItem,
   Category, ChosenFolder, Cleanable, CommitDetails, CommitFile, DiffLine, DiskContents, DiskFolder, DiskPart, Drive, BranchLine, GitBranch, GitCommit, GitCopy,
   FolderContents, FolderEntry, FolderWork, GitHistory, GitOutcome, GitRef, GraphRow, InstalledApp, OpenApp, OwnPullRequest, PullProblem, PullRequest, Pulls, Ran, Reading, State, Work, WorkDetails, WorkItem,
 } from './api'
@@ -11,7 +11,7 @@ function task(repo: string, branch: string, hours: number, category: Category, s
   return {
     repo: `C:\\Users\\dina\\Code\\${repo}`,
     worktree: { path: `C:\\Users\\dina\\Code\\${repo}-${branch.split('/').pop()}`, head: 'a1b2c3d', branch, isMain: false, isLocked: false },
-    state, category, uncommittedFiles: 0, lastCommit: Date.now() / 1000 - hours * 3600, localOnlyFiles: [], runningProgram: null, pullRequest: null, ...more,
+    state, category, uncommittedFiles: 0, lastCommit: Date.now() / 1000 - hours * 3600, localOnlyFiles: [], runningProgram: null, createdAt: Date.now() / 1000 - hours * 3600, hasOnlyMainFiles: false, servers: [], pullRequest: null, ...more,
   }
 }
 
@@ -41,6 +41,10 @@ const mainOf = (repo: string, hours: number, uncommittedFiles = 0): WorkItem => 
   const item = task(repo, 'main', hours, 'active', { kind: 'main' }, { uncommittedFiles })
   return { ...item, worktree: { ...item.worktree, path: item.repo, isMain: true } }
 }
+const serves = (kind: string | null, port: number, folder: string, hours: number, starter: RunningServer['starter'], name = 'node'): RunningServer =>
+  ({ pid: port, name, folder, ports: [port], startedAt: ago(hours), memory: (180 + port % 90) * 1_048_576, kind, starter })
+/** Projects for others, in a folder of their own. */
+const forClients = (item: WorkItem): WorkItem => ({ ...item, repo: item.repo.replace('\\Code\\', '\\Clients\\'), worktree: { ...item.worktree, path: item.worktree.path.replace('\\Code\\', '\\Clients\\') } })
 const work: Work = {
   chosen: [],
   places: ['Downloads', 'Documents', 'Desktop'].map((name) => `C:\\Users\\dina\\${name}`),
@@ -51,15 +55,18 @@ const work: Work = {
     folder('Downloads\\old-website', 0.9, [['index.html', 24 * 19]]),
   ],
   hasGithub: true,
-  repos: ['C:\\Users\\dina\\Code\\web-shop', 'C:\\Users\\dina\\Code\\travel-blog'],
+  repos: ['C:\\Users\\dina\\Code\\web-shop', 'C:\\Users\\dina\\Code\\travel-blog', 'C:\\Users\\dina\\Clients\\bakery-site'],
   items: [
-    mainOf('web-shop', 3, 1), mainOf('travel-blog', 1500),
-    task('web-shop', 'feat/one-page-checkout', 2, 'active', { kind: 'unmerged', ahead: 3 }, { uncommittedFiles: 2 }),
+    mainOf('web-shop', 3, 1), { ...mainOf('travel-blog', 1500), servers: [serves('Vite', 4321, 'C:\\Users\\dina\\Code\\travel-blog', 5, 'terminal')] },
+    task('web-shop', 'feat/one-page-checkout', 2, 'active', { kind: 'unmerged', ahead: 3 }, { uncommittedFiles: 2, runningProgram: 'node', servers: [serves('Next.js', 3000, 'C:\\Users\\dina\\Code\\web-shop-one-page-checkout', 1, 'claude')] }),
     task('travel-blog', 'feat/dark-mode', 26, 'active', { kind: 'unmerged', ahead: 1 }),
     task('web-shop', 'feat/search-filters', 74, 'done', { kind: 'merged', into: 'main' }),
     task('web-shop', 'fix/invoice-total', 146, 'done', { kind: 'merged', into: 'main' }),
     task('travel-blog', 'feat/photo-gallery', 190, 'done', { kind: 'merged', into: 'main' }),
     task('web-shop', 'feat/coupon-codes', 125, 'needsCheck', { kind: 'merged', into: 'main' }, { localOnlyFiles: ['.env'] }),
+    forClients(task('bakery-site', 'feat/opening-hours', 150, 'needsCheck', { kind: 'noCommits' }, { createdAt: ago(146) })),
+    forClients(task('bakery-site', 'fix/menu-prices', 52, 'needsCheck', { kind: 'noCommits' }, { uncommittedFiles: 4, hasOnlyMainFiles: true })),
+    { ...forClients(mainOf('bakery-site', 52)), servers: [serves('ngrok', 4040, 'C:\\Users\\dina\\Clients\\bakery-site', 49, 'terminal', 'ngrok')] },
   ],
 }
 
@@ -90,8 +97,18 @@ const workDetails = ({ path }: { path: string }): WorkDetails => {
 }
 
 const local = 'C:\\Users\\dina\\AppData\\Local'
+const entry = (name: string, detail: string, bytes: number, more: Partial<DockerEntry> = {}): DockerEntry => ({ name, detail, bytes: bytes * GB, isInUse: false, canGo: false, thing: null, ...more })
+const free = (kind: DockerThing['kind'], name: string, detail: string, bytes: number) => entry(name, detail, bytes, { thing: { kind, id: name, name, bytes: bytes * GB } })
+const docker: DockerContents = {
+  builds: [entry('[build 4/6] RUN pnpm install', '2 days ago', 4.1, { canGo: true }), entry('[build 2/6] COPY . .', '2 days ago', 2.3, { canGo: true })],
+  images: [entry('', '3 weeks ago', 2.2, { canGo: true }), free('image', 'node:24', '6 weeks ago', 1.1), entry('postgres:17', '5 weeks ago', 0.4, { isInUse: true })],
+  containers: [entry('shop-db', 'Up 3 hours', 0.1, { isInUse: true }), free('container', 'blog-preview', 'Exited (0) 3 weeks ago', 0.05)],
+  volumes: [entry('shop_database', '', 2.8, { isInUse: true }), free('volume', 'old_uploads', '', 1.6), free('volume', 'f3a91c07'.repeat(8), '', 0.3)],
+}
+
 const clean: Cleanable = {
-  worktrees: work.items.map((item, index) => ({ path: item.worktree.path, bytes: [3.2, 1.1, 2.1, 0.8, 1.4, 0.9, 0.6, 0.3][index]! * GB })),
+  docker,
+  worktrees: work.items.map((item, index) => ({ path: item.worktree.path, bytes: [3.2, 1.1, 2.1, 0.8, 1.4, 0.9, 0.6, 0.3, 0.2, 0.4, 0.5][index]! * GB })),
   caches: [
     { id: 'gradle', isTool: true, startsTicked: true, name: 'Gradle', path: 'C:\\Users\\dina\\.gradle\\caches', bytes: 3.1 * GB },
     { id: 'npm', isTool: true, startsTicked: true, name: 'npm', path: `${local}\\npm-cache\\_cacache`, bytes: 1.8 * GB },
@@ -168,7 +185,7 @@ const thumbnail = ({ path }: { path: string }) => {
 }
 
 /** Deletes nothing: it only answers what the core would say. */
-const run = ({ chosen: { worktrees, tasks, folders, files, caches, close, uninstall } }: { chosen: { worktrees: string[]; tasks: string[]; folders: string[]; files: { path: string; bytes: number }[]; caches: string[]; close: { pid: number }[]; uninstall: { id: string; leftovers: string[] }[] } }): Ran[] => [
+const run = ({ chosen: { worktrees, tasks, folders, files, caches, close, uninstall, docker: things } }: { chosen: { docker: { kind: string; id: string }[]; worktrees: string[]; tasks: string[]; folders: string[]; files: { path: string; bytes: number }[]; caches: string[]; close: { pid: number }[]; uninstall: { id: string; leftovers: string[] }[] } }): Ran[] => [
   ...installed.flatMap((app) => uninstall.filter(({ id }) => id === app.id).map(({ leftovers }) => ({ ...app, leftovers }))).map((app): Ran => ({ id: `uninstall:${app.id}`, outcome: app.name === 'Blender'
     ? { kind: 'skipped', reason: 'notRemoved' } : { kind: 'done', freed: app.appBytes, note: app.leftovers.length ? { kind: 'leftoversMoved', count: app.leftovers.length } : null } })),
   ...apps.filter((app) => close.some(({ pid }) => pid === app.pid)).map((app): Ran => app.name === 'Microsoft Word'
@@ -180,6 +197,8 @@ const run = ({ chosen: { worktrees, tasks, folders, files, caches, close, uninst
   ...clean.worktrees.filter((item) => tasks.includes(item.path)).map((item): Ran => ({ id: `task:${item.path}`, outcome: { kind: 'done', freed: item.bytes, note: { kind: 'branchKept' } } })),
   ...[...work.folders, ...chosenFolders].filter((item) => folders.includes(item.path)).map((item): Ran => ({ id: `folder:${item.path}`, outcome: { kind: 'done', freed: item.bytes, note: null } })),
   ...files.map((file, index): Ran => (removed.add(file.path), { id: `file:${file.path}`, outcome: index === 1 && files.length > 3 ? { kind: 'skipped', reason: 'twinGone' } : { kind: 'done', freed: file.bytes, note: null } })),
+  ...[...docker.containers, ...docker.volumes, ...docker.images].flatMap(({ thing }) => thing && things.some(({ kind, id }) => kind === thing.kind && id === thing.id) ? [thing] : [])
+    .map((thing): Ran => ({ id: `thing:${thing.kind}:${thing.id}`, outcome: { kind: 'done', freed: thing.bytes ?? 0, note: { kind: 'insideDocker' } } })),
   ...clean.caches.filter((item) => caches.includes(item.id)).map((item): Ran => ({ id: item.id, outcome: { kind: 'done', freed: item.bytes, note: item.id.startsWith('docker:') ? { kind: 'insideDocker' } : null } })),
 ]
 
@@ -508,22 +527,18 @@ export const answers: Record<string, unknown> = {
   tools: [{ id: 'fork', name: 'Fork' }, { id: 'vscode', name: 'VS Code' }], open_with: null,
   scan_clean: slowly(clean), show_cache: null,
   read_cache: [{ name: 'modules-2', bytes: 1.9 * GB }, { name: 'jars-9', bytes: 0.8 * GB }, { name: '8.14', bytes: 0.4 * GB }],
-  read_docker: {
-    builds: [{ name: '[build 4/6] RUN pnpm install', detail: '2 days ago', bytes: 4.1 * GB, isInUse: false, canGo: true }, { name: '[build 2/6] COPY . .', detail: '2 days ago', bytes: 2.3 * GB, isInUse: false, canGo: true }],
-    images: [{ name: '', detail: '3 weeks ago', bytes: 2.2 * GB, isInUse: false, canGo: true }, { name: 'postgres:17', detail: '5 weeks ago', bytes: 0.4 * GB, isInUse: true, canGo: false }, { name: 'node:24', detail: '6 weeks ago', bytes: 0.3 * GB, isInUse: false, canGo: false }],
-    containers: [{ name: 'shop-db', detail: 'Up 3 hours', bytes: 0.1 * GB, isInUse: true, canGo: false }],
-    volumes: [{ name: 'shop_database', detail: '', bytes: 1.2 * GB, isInUse: true, canGo: false }, { name: 'old_uploads', detail: '', bytes: 0.6 * GB, isInUse: false, canGo: false }],
-  },
+  read_docker: () => docker,
   run_plan: run, read_folder: readFolder, show_entry: null, read_thumbnail: thumbnail,
-  work_details: workDetails, load_pull_requests: pullsWith(true), forget_pull_requests: pullsWith(false), open_pull_request: null, open_work: null,
+  work_details: workDetails, load_pull_requests: pullsWith(true), forget_pull_requests: pullsWith(false), open_pull_request: null, open_work: null, open_server: null,
+  check_work: () => new Promise((done) => setTimeout(() => done({ repos: work.repos, items: work.items }), 800)),
   read_drives: drives, read_disk_map: ({ drive }: { drive: string | null }) => slowly(drive ? dataMap : map)(), read_disk_contents: diskContents,
   git_lines: gitLines, git_history: gitHistory, git_open_commit: null, git_commit: gitCommit, git_commit_diff: gitCommitDiff,
   git_commit_files: gitDone((copy, { files }) => { copy.files = copy.files.filter((file) => !files.includes(file.path)); copy.ahead++ }),
   git_push: gitDone((copy) => { copy.ahead = 0; copy.isPublished = true }), git_update: gitDone((copy) => { copy.behind = 0 }),
   git_switch: gitDone((copy, { branch }) => { copy.branch = branch }), git_create_branch: gitDone((copy, { text }) => { copy.branch = text.trim().toLowerCase().replaceAll(' ', '-').replace(/[^a-z0-9/-]/g, '') }),
   git_open_request: null,
-  // `?update=0.6.0` shows what a newer version looks like.
-  app_version: '0.6.0', check_update: new URLSearchParams(location.search).get('update'), open_release_page: null,
+  // `?update=0.7.0` shows what a newer version looks like.
+  app_version: '0.7.0', check_update: new URLSearchParams(location.search).get('update'), open_release_page: null,
   download_update: () => new Promise((_, refuse) => setTimeout(() => refuse('damaged'), 1500)), start_update: null,
   // `?icons=1` draws a disc, to see how a real icon sits.
   open_app_icon: icon, installed_icon: icon, startup_icon: icon,

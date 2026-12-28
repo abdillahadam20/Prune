@@ -30,11 +30,18 @@ public struct WorkItem: Equatable, Sendable {
     public var localOnlyFiles: [String]?
     /// A program working inside the folder right now.
     public var runningProgram: String?
+    /// When its folder was made.
+    public var createdAt: Date?
+    /// Every uncommitted file was in the main branch exactly like this at some time.
+    public var hasOnlyMainFiles: Bool
+    /// Programs that wait on a port and work inside the folder.
+    public var servers: [RunningServer] = []
     /// Only when the user turned on GitHub.
     public var pullRequest: PullRequest?
 
     public init(repo: URL, worktree: Worktree, state: WorkState, uncommittedFiles: Int?, lastCommit: Date?,
-                localOnlyFiles: [String]? = [], runningProgram: String? = nil) {
+                localOnlyFiles: [String]? = [], runningProgram: String? = nil,
+                createdAt: Date? = nil, hasOnlyMainFiles: Bool = false) {
         self.repo = repo
         self.worktree = worktree
         self.state = state
@@ -42,6 +49,8 @@ public struct WorkItem: Equatable, Sendable {
         self.lastCommit = lastCommit
         self.localOnlyFiles = localOnlyFiles
         self.runningProgram = runningProgram
+        self.createdAt = createdAt
+        self.hasOnlyMainFiles = hasOnlyMainFiles
     }
 
     /// Merged on GitHub in a way git cannot see, such as a squash. The last commit here must be the one GitHub merged.
@@ -62,6 +71,14 @@ public struct WorkItem: Equatable, Sendable {
         return now.timeIntervalSince(lastCommit) > Self.staleAfter
     }
 
+    public static let emptyAfter: TimeInterval = 3 * 24 * 3600
+
+    /// Made days ago, and still nothing in it that main does not have.
+    public func isLeftEmpty(now: Date) -> Bool {
+        guard state == .noCommits, uncommittedFiles == 0, let createdAt else { return false }
+        return now.timeIntervalSince(createdAt) > Self.emptyAfter
+    }
+
     /// Whether the user may still remove it by hand when it is not finished. Never pre-ticked, always asked.
     public var canBeRemoved: Bool {
         !worktree.isMain && state != .missing && !worktree.isLocked && runningProgram == nil
@@ -79,7 +96,7 @@ public struct WorkItem: Equatable, Sendable {
         case .main:
             return .active
         case .merged, .noCommits, .unmerged, .detached:
-            return isStale(now: now) ? .needsCheck : .active
+            return isStale(now: now) || isLeftEmpty(now: now) || hasOnlyMainFiles ? .needsCheck : .active
         }
     }
 }

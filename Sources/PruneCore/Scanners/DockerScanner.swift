@@ -23,16 +23,7 @@ struct DockerTool: Sendable {
 }
 
 public enum DockerScanner {
-    /// Empty when Docker is not running. It is never started for this.
-    public static func scan() -> [DockerItem] { DockerTool.onThisMac().map(scan) ?? [] }
-
-    static func scan(_ tool: DockerTool) -> [DockerItem] {
-        guard let usage = usage(tool) else { return [] }
-        return [DockerItem(part: .buildCache, bytes: usage.buildCache), DockerItem(part: .images, bytes: usage.images.reduce(0) { $0 + $1.bytes })]
-            .filter { $0.bytes > 0 }
-    }
-
-    /// Nil when Docker is not running.
+    /// Nil when Docker is not running. It is never started for this.
     public static func contents() -> DockerContents? { DockerTool.onThisMac().flatMap(contents) }
 
     static func contents(_ tool: DockerTool) -> DockerContents? {
@@ -44,18 +35,35 @@ public enum DockerScanner {
                 .init(name: $0.Description.flatMap { $0.isEmpty ? nil : $0 } ?? $0.CacheType ?? "", detail: $0.LastUsedSince ?? "",
                       bytes: bytes($0.Size), isInUse: $0.InUse != "false", canGo: $0.canGo)
             }),
-            images: sorted((answer.images ?? []).map {
-                .init(name: $0.Repository == "<none>" ? "" : $0.Tag == "<none>" ? $0.Repository : "\($0.Repository):\($0.Tag)", detail: $0.CreatedSince ?? "",
-                      bytes: bytes($0.UniqueSize), isInUse: $0.Containers != "0", canGo: nameless.contains($0.ID))
+            images: sorted((answer.images ?? []).map { image in
+                let name = image.Repository == "<none>" ? "" : image.Tag == "<none>" ? image.Repository : "\(image.Repository):\(image.Tag)"
+                let size = bytes(image.UniqueSize), isInUse = image.Containers != "0", canGo = nameless.contains(image.ID)
+                // By name when it has one: another name for the same image then stays.
+                let id = image.Tag == "<none>" || name.isEmpty ? image.ID : name
+                let canPick = !isInUse && !canGo && isID(image.ID) && isWord(id, "._-/:")
+                return .init(name: name, detail: image.CreatedSince ?? "", bytes: size, isInUse: isInUse, canGo: canGo,
+                             thing: canPick ? DockerThing(kind: .image, id: id, name: name, bytes: size, imageID: image.ID) : nil, imageID: image.ID)
             }),
-            containers: sorted((answer.containers ?? []).map {
+            containers: sorted((answer.containers ?? []).map { container in
                 // "1.2kB (virtual 98MB)": the second number is its image.
-                .init(name: $0.Names ?? "", detail: $0.Status ?? "", bytes: bytes(String(($0.Size ?? "").prefix { $0 != " " })),
-                      isInUse: $0.Status?.hasPrefix("Up") ?? true, canGo: false)
+                let size = bytes(String((container.Size ?? "").prefix { $0 != " " })), name = container.Names ?? "", status = container.Status ?? ""
+                // Paused and restarting ones are still in use.
+                let isInUse = !["Exited", "Created", "Dead"].contains { status.hasPrefix($0) }
+                let id = container.ID ?? ""
+                return .init(name: name, detail: status, bytes: size, isInUse: isInUse, canGo: false,
+                             thing: !isInUse && id.count >= 12 && isWord(id, "") ? DockerThing(kind: .container, id: id, name: name, bytes: size) : nil)
             }),
-            volumes: sorted((answer.volumes ?? []).map {
-                .init(name: $0.Name ?? "", detail: "", bytes: bytes($0.Size ?? ""), isInUse: $0.Links != "0", canGo: false)
+            volumes: sorted((answer.volumes ?? []).map { volume in
+                let size = bytes(volume.Size ?? ""), name = volume.Name ?? "", isInUse = volume.Links != "0"
+                return .init(name: name, detail: "", bytes: size, isInUse: isInUse, canGo: false,
+                             thing: !isInUse && isWord(name, "._-") ? DockerThing(kind: .volume, id: name, name: name, bytes: size) : nil)
             }))
+    }
+
+    /// Letters and numbers, with some signs inside. Never something Docker could read as an option.
+    private static func isWord(_ text: String, _ signs: String) -> Bool {
+        let isPlain = { (character: Character) in character.isASCII && (character.isLetter || character.isNumber) }
+        return text.first.map(isPlain) == true && text.allSatisfy { isPlain($0) || signs.contains($0) }
     }
 
     struct Usage: Equatable {
@@ -103,8 +111,8 @@ public enum DockerScanner {
             var Description, CacheType, LastUsedSince: String?
             var canGo: Bool { InUse == "false" && Shared == "false" }
         }
-        // Only shown, so a field that is missing is no reason to stop.
-        struct Container: Decodable { var Names, Status, Size: String? }
+        // A field that is missing is no reason to stop. It only cannot be picked then.
+        struct Container: Decodable { var ID, Names, Status, Size: String? }
         struct Volume: Decodable { var Name, Links, Size: String? }
     }
 

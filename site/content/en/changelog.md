@@ -1,10 +1,20 @@
 ---
 title: What's new
 description: What changed in each version of Prune, for Mac and Windows.
-updated: "2026-12-27"
+updated: "2026-12-28"
 ---
 
 Prune tells you when there is a new version. You can also check with the gear at the top right.
+
+## 0.7.0
+
+See what still runs in your projects, and choose what goes from Docker.
+
+- **Running servers.** Work lists the dev servers that still run in your projects: what it is, its port, and whether Claude or a terminal started it. Open the page, or stop the server on a Mac. On Windows, Prune tells you where to stop it.
+- **By folder.** Projects are grouped by the folder they are in, with how many tasks are in progress, finished or to look at. Click a folder to see only that one.
+- **Check again.** A button on each list on Work reads your tasks again in seconds, without a full scan.
+- **Clearer tasks.** Uncommitted files are always counted, also while a program uses the task. Prune now says when a task was left empty, or when all its files are already in the main version.
+- **Docker, one by one.** Pick which volumes, containers and images to delete. Nothing is ticked for you, and what is in use cannot be ticked. A deleted volume cannot be brought back.
 
 ## 0.6.0
 

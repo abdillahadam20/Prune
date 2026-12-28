@@ -41,7 +41,7 @@ const label = computed(() => {
   if (state.isScanning) return tr('Checking your PC…', 'Memeriksa PC kamu…')
   if (state.results) return tr('Close result', 'Tutup hasil')
   if ([disk, apps, uninstalls].filter((group) => group.value.length).length > 1) return tr('Clean up now…', 'Bersihkan sekarang…')
-  if (disk.value.length) return (disk.value.some((item) => item.isOpenTask) ? tr('Delete ', 'Hapus ') : tr('Clean ', 'Bersihkan ')) + gigabytes(total(disk.value)) + '…'
+  if (disk.value.length) return (disk.value.some((item) => item.isOpenTask || item.thing) ? tr('Delete ', 'Hapus ') : tr('Clean ', 'Bersihkan ')) + gigabytes(total(disk.value)) + '…'
   if (uninstalls.value.length) return 'Uninstall ' + counted(uninstalls.value.length, 'app', 'app') + '…'
   return apps.value.length ? tr('Close ', 'Tutup ') + counted(apps.value.length, 'app', 'app') + '…' : tr('Nothing to run', 'Belum ada yang dijalankan')
 })

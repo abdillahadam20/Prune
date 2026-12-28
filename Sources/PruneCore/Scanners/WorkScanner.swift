@@ -12,12 +12,15 @@ public enum WorkScanner {
         let found = roots.flatMap { RepoFinder.repos(under: $0) }
         let repos = Dictionary(found.map { ($0.path, $0) }) { first, _ in first }.values.sorted { $0.path < $1.path }
         let processes = ProcessScanner.all()
-        let items = await withTaskGroup(of: [WorkItem].self) { group in
+        var items = await withTaskGroup(of: [WorkItem].self) { group in
             for repo in repos {
                 group.addTask { inspect(repo: repo, processes: processes) }
             }
             return await group.reduce(into: []) { $0 += $1 }
         }
+        let folders = items.map(\.worktree.path)
+        let servers = ServerScanner.scan(processes, in: folders)
+        for index in items.indices { items[index].servers = ServerScanner.servers(in: folders[index], among: servers, folders: folders) }
         return WorkScan(repos: repos, items: items.sorted { $0.worktree.path < $1.worktree.path })
     }
 

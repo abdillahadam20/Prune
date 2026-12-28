@@ -114,6 +114,10 @@ public enum AppScanner {
         }
     }
 
+    static func memory(of pid: pid_t) -> Int64 {
+        usage(of: pid).map { Int64(min($0.ri_phys_footprint, $0.ri_resident_size)) } ?? 0
+    }
+
     static func isAlive(_ node: Node) -> Bool {
         if kill(node.pid, 0) == -1, errno == ESRCH { return false }
         return usage(of: node.pid)?.ri_proc_start_abstime ?? 0 == node.startedAt

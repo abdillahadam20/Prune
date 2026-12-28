@@ -42,6 +42,8 @@ impl Scan {
             || self.items.iter().any(|item| item.pull_request.as_ref().is_some_and(|pull| pull.url == url)))
     }
 
+    fn serves(&self, port: u16) -> bool { self.items.iter().flat_map(|item| &item.servers).any(|server| server.ports.contains(&port)) }
+
     fn holds(&self, path: &Path) -> bool {
         self.items.iter().any(|item| same(&item.worktree.path, path)) || self.folders.iter().any(|folder| same(&folder.path, path))
     }
@@ -107,6 +109,13 @@ pub async fn open_work(scanned: State<'_, Scanned>, path: PathBuf, with: Opening
         };
         program.spawn().map(|_| ()).map_err(|error| error.to_string())
     }).await?
+}
+
+/// The page of a server that the last scan found, on this PC.
+#[tauri::command]
+pub async fn open_server(scanned: State<'_, Scanned>, port: u16) -> Result<(), String> {
+    if !scanned.read()?.serves(port) { return Err("that server was not in the last scan".into()) }
+    background(move || browser::open(&format!("http://localhost:{port}"))).await?
 }
 
 /// Git apps and editors on this PC.
@@ -188,5 +197,6 @@ mod tests {
         scan.folders.push(folders::FolderWork { path: "/home/dina/Notes".into(), is_loose: false, files: vec![], latest: file, bytes: 1 });
         assert!(scan.holds(Path::new("/home/dina/Notes")));
         assert!(!scan.holds(Path::new("/home/dina")));
+        assert!(!scan.serves(3000));
     }
 }

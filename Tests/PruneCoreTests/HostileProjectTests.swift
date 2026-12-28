@@ -51,6 +51,7 @@ private func hostile(_ box: Sandbox, _ path: String) throws {
     for file in copy.files { _ = WorkingCopyScanner.diff(of: file, in: app) }
     let changed = try #require(copy.files.first { $0.path == "a.txt" })
     #expect(WorkingCopyScanner.diff(of: changed, in: app)?.contains { $0.text.contains("one and two") } == true)
+    #expect(!WorktreeInspector.hasOnlyMainFiles(box.folder("part"), base: "main"))
     let items = WorkScanner.inspect(repo: app, processes: [])
     for item in items { _ = WorkDetailsScanner.details(of: item) }
     #expect(!items.isEmpty)

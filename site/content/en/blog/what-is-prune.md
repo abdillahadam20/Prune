@@ -31,7 +31,7 @@ Scanning only reads. Prune also keeps to a few limits when you do clean:
 - Caches of apps that are open are skipped, and so are those of macOS itself.
 - Your settings, passwords and saved data are not offered for cleaning.
 - Work that exists nowhere else, such as uncommitted changes or a local `.env` file, is never ticked for you.
-- Docker's volumes, containers and named images stay.
+- Docker's volumes, containers and named images stay, unless you tick one yourself.
 
 Some things cannot be brought back. Caches are deleted for good, because the app that owns them makes them again. Apps you uninstall on a Mac go to the Trash, except those installed with Homebrew. The guide lists [what can be undone](/guide/undo).
 

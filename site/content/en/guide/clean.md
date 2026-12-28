@@ -25,4 +25,10 @@ When Docker is running, Clean also shows what it can miss:
 - **Docker build cache:** steps kept from earlier builds. The next build takes longer once.
 - **Old Docker images:** images without a name that no container uses. Prune does not tick these for you.
 
-Volumes, containers and images with a name are never touched. Prune asks Docker itself to delete, and only the Docker on your own computer. Docker keeps everything in one large file, so your Mac gets the room back after a few minutes. On Windows that file can stay large for longer.
+Click **Containers, volumes and images** to choose the rest one by one. Nothing there is ticked for you, and what a container uses cannot be ticked. Stop a running container in Docker first.
+
+- **Volumes** hold data, such as a database. A deleted volume cannot be brought back, so check its name first.
+- **Containers:** what was changed inside one is gone, but its volumes stay.
+- **Images** are downloaded again when needed. One you built yourself has to be built again.
+
+Prune asks Docker itself to delete, and only the Docker on your own computer. Docker keeps everything in one large file, so your Mac gets the room back after a few minutes. On Windows that file can stay large for longer.

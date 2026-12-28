@@ -1,19 +1,19 @@
 import { computed, reactive } from 'vue'
-import { chooseFolders, openApps, readDevice, readDiskStates, readUsage, runPlan, scanClean, scanInstalled, scanStartup, scanWork, type Category, type Cleanable, type Device, type DiskState, type FolderEntry, type FolderWork, type InstalledApp, type OpenApp, type Outcome, type Reading, type StartupItem, type Usage, type Work, type WorkItem } from './api'
+import { checkTasks, chooseFolders, openApps, readDevice, readDiskStates, readDocker, readUsage, runPlan, scanClean, scanInstalled, scanStartup, scanWork, type Category, type Cleanable, type Device, type DiskState, type DockerThing, type FolderEntry, type FolderWork, type InstalledApp, type OpenApp, type Outcome, type Reading, type StartupItem, type Usage, type Work, type WorkItem } from './api'
 import { browser, closeFolders, isTicked, keyOf, openFolder, parentOf, readAgain, setTicked, takeOff } from './browser'
 import { close, disk, measure, measureAgain } from './disk'
 import { nameOf, progress } from './folders'
 import { sameFolder, tr } from './language'
 import { loadPulls } from './pulls'
-import { displayName, folderName, removalBlocker } from './wording'
+import { displayName, folderName, removalBlocker, thingName } from './wording'
 
 export type Section = 'overview' | 'clean' | 'optimize' | 'uninstall' | 'disk' | 'work' | 'git'
 /** What a scan is busy with, in order. */
 export const scanSteps = ['projects', 'sizes', 'apps', 'folders'] as const
 export type ScanStep = typeof scanSteps[number]
 
-/** One thing the plan can delete, close or uninstall. For an app, `bytes` is memory. `isOpenTask` marks work the user picked: a task that is not finished, a `folder` without git, or a `file` ticked in a folder. */
-export interface PlanItem { id: string; name: string; bytes: number; path: string; work: WorkItem | null; isOpenTask?: boolean; folder?: FolderWork; file?: FolderEntry; isTool?: boolean; startsTicked?: boolean; app?: OpenApp; uninstall?: InstalledApp }
+/** One thing the plan can delete, close or uninstall. `thing` is a container, volume or image picked by hand. For an app, `bytes` is memory. `isOpenTask` marks work the user picked: a task that is not finished, a `folder` without git, or a `file` ticked in a folder. */
+export interface PlanItem { id: string; name: string; bytes: number; path: string; work: WorkItem | null; isOpenTask?: boolean; folder?: FolderWork; file?: FolderEntry; isTool?: boolean; startsTicked?: boolean; app?: OpenApp; uninstall?: InstalledApp; thing?: DockerThing }
 /** What the Clean screen shows. */
 export type CleanPart = 'all' | 'finished' | 'developer' | 'apps'
 /** What the Work screen shows. */
@@ -36,8 +36,16 @@ export const state = reactive({
   /** Path of the task whose page is open on the Work screen. */
   openedWork: null as string | null,
   workFilter: 'all' as WorkFilter,
+  /** The folder picked on the Work screen, such as C:\Users\dina\Code. Null shows all of them. */
+  workFolder: null as string | null,
+  /** When the state of the tasks was last read. */
+  checkedAt: null as number | null,
   /** The row whose contents are open on the Clean screen. */
   openedClean: null as string | null,
+  /** The page with everything Docker holds. */
+  opensDocker: false,
+  isReadingDocker: false,
+  dockerFailed: false,
   cleanPart: 'all' as CleanPart,
   isScanning: false,
   scanFailed: false,
@@ -87,6 +95,25 @@ export const state = reactive({
 /** Worktrees made for a task, without each repo's own folder. */
 export const openWork = computed(() => state.work?.items.filter((item) => !item.worktree.isMain) ?? [])
 
+const parentFolder = (path: string) => path.replace(/[\\/][^\\/]+[\\/]?$/, '')
+const isShown = (item: WorkItem) => !state.workFolder || sameFolder(parentFolder(item.repo), state.workFolder)
+/** Tasks in the picked folder. */
+export const shownWork = computed(() => openWork.value.filter(isShown))
+/** Servers in the picked folder, each with the task or project it works in. */
+export const shownServers = computed(() => (state.work?.items ?? []).filter(isShown).flatMap((item) => item.servers.map((server) => ({ server, item }))).sort((a, b) => a.server.ports[0]! - b.server.ports[0]!))
+/** Folders that hold projects with open tasks or running servers, the one with the most tasks first. */
+export const workFolders = computed(() => {
+  const found = new Map<string, { path: string; items: WorkItem[]; servers: number }>()
+  for (const item of state.work?.items ?? []) {
+    const path = parentFolder(item.repo)
+    const folder = found.get(keyOf(path)) ?? { path, items: [], servers: 0 }
+    found.set(keyOf(path), folder)
+    folder.servers += item.servers.length
+    if (!item.worktree.isMain) folder.items.push(item)
+  }
+  return [...found.values()].filter(({ items, servers }) => items.length || servers).sort((a, b) => b.items.length - a.items.length || a.path.localeCompare(b.path))
+})
+
 /** Plain folders on the Work screen, wherever they come from. One folder can sit in two chosen ones. */
 export const allFolders = computed(() => {
   if (!state.chosenRoots.length) return state.work?.folders ?? []
@@ -113,6 +140,12 @@ export const cleanItems = computed<PlanItem[]>(() => {
   })
   const caches = state.cleanable.caches.map((cache): PlanItem => ({ ...cache, name: cacheNames[cache.id]?.() ?? cache.name, work: null }))
   return [...worktrees, ...caches].sort((a, b) => b.bytes - a.bytes)
+})
+/** Containers, volumes and images the user may pick. Nothing is ticked for them. */
+export const thingItem = (thing: DockerThing): PlanItem => ({ id: `thing:${thing.kind}:${thing.id}`, name: thingName(thing), bytes: thing.bytes ?? 0, path: '', work: null, startsTicked: false, thing })
+export const thingItems = computed(() => {
+  const docker = state.cleanable?.docker
+  return docker ? [docker.containers, docker.volumes, docker.images].flat().flatMap(({ thing }) => thing ? [thingItem(thing)] : []) : []
 })
 /** Tasks that are not finished. What a program uses or git locked cannot be picked. */
 export const openTaskItems = computed<PlanItem[]>(() => (state.cleanable?.worktrees ?? []).flatMap(({ path, bytes }): PlanItem[] => {
@@ -144,7 +177,7 @@ export const appItems = computed(() => (state.apps ?? []).filter((app) => !app.p
 export const uninstallItems = computed(() => (state.installed ?? []).filter((app) => !app.blocker && state.uninstall.has(app.id)).map(uninstallItem))
 export const uninstallItem = (app: InstalledApp): PlanItem => ({ id: `uninstall:${app.id}`, name: app.name, bytes: app.appBytes, path: '', work: null, uninstall: app })
 export const isDisk = (item: PlanItem) => !item.app && !item.uninstall
-export const planItems = computed(() => [...[...cleanItems.value, ...openTaskItems.value, ...folderItems.value].filter(isPlanned), ...fileItems.value, ...appItems.value, ...uninstallItems.value])
+export const planItems = computed(() => [...[...cleanItems.value, ...thingItems.value, ...openTaskItems.value, ...folderItems.value].filter(isPlanned), ...fileItems.value, ...appItems.value, ...uninstallItems.value])
 export const total = (items: PlanItem[]) => items.reduce((sum, item) => sum + item.bytes, 0)
 
 /** Windows gives pids out again, so the start belongs to it. */
@@ -214,8 +247,8 @@ export async function runConfirmed(items: PlanItem[], isPermanent: boolean) {
   try {
     const paths = (belongs: (item: PlanItem) => boolean) => items.filter(belongs).map((item) => item.path)
     const ran = await runPlan(paths((item) => !!item.work && !item.isOpenTask), paths((item) => !!item.work && !!item.isOpenTask), paths((item) => !!item.folder),
-      items.flatMap(({ file }) => file ? [{ path: file.path, bytes: file.bytes, touchedAt: file.touchedAt }] : []), isPermanent, items.filter((item) => !item.work && !item.folder && !item.file && isDisk(item)).map((item) => item.id),
-      items.flatMap(({ app }) => app ? [{ pid: app.pid, startedAt: app.startedAt }] : []), items.flatMap(({ uninstall }) => uninstall ? [{ id: uninstall.id, leftovers: uninstall.leftovers.filter((path) => !state.keptLeftovers.has(path)) }] : []))
+      items.flatMap(({ file }) => file ? [{ path: file.path, bytes: file.bytes, touchedAt: file.touchedAt }] : []), isPermanent, items.filter((item) => !item.work && !item.folder && !item.file && !item.thing && isDisk(item)).map((item) => item.id),
+      items.flatMap(({ app }) => app ? [{ pid: app.pid, startedAt: app.startedAt }] : []), items.flatMap(({ uninstall }) => uninstall ? [{ id: uninstall.id, leftovers: uninstall.leftovers.filter((path) => !state.keptLeftovers.has(path)) }] : []), items.flatMap(({ thing }) => thing ? [{ kind: thing.kind, id: thing.id }] : []))
     state.results = ran.flatMap(({ id, outcome }) => {
       const item = items.find((item) => item.id === id)
       return item ? [{ item, outcome, isInBin: !!item.isOpenTask && !isPermanent }] : []
@@ -225,6 +258,12 @@ export async function runConfirmed(items: PlanItem[], isPermanent: boolean) {
     if (state.cleanable) {
       state.cleanable.worktrees = state.cleanable.worktrees.filter((item) => !gone.has(item.path) && !gone.has(`task:${item.path}`))
       state.cleanable.caches = state.cleanable.caches.filter((item) => !gone.has(item.id))
+      const { docker } = state.cleanable
+      if (docker) {
+        for (const kind of ['containers', 'volumes', 'images'] as const) docker[kind] = docker[kind].filter(({ thing }) => !thing || !gone.has(thingItem(thing).id))
+        if (gone.has('docker:buildCache')) docker.builds = docker.builds.filter(({ canGo }) => !canGo)
+        if (gone.has('docker:images')) docker.images = docker.images.filter(({ canGo }) => !canGo)
+      }
     }
     if (state.work) {
       state.work.items = state.work.items.filter((item) => !gone.has(item.worktree.path) && !gone.has(`task:${item.worktree.path}`))
@@ -250,13 +289,44 @@ export async function runConfirmed(items: PlanItem[], isPermanent: boolean) {
   void readAgain()
 }
 
+function noteCheck() {
+  state.checkedAt = Date.now() / 1000
+  if (!workFolders.value.some(({ path }) => path === state.workFolder)) state.workFolder = null
+}
+
+/** Only what is going on in the tasks. The sizes stay from the last full scan, so this takes seconds. */
+export async function checkWork() {
+  if (!state.work || state.scanStep || state.isScanning || state.isRunningPlan) return
+  state.isScanning = true
+  state.scanFailed = false
+  try {
+    const found = await checkTasks(state.searchesHome, [...state.chosenRoots])
+    Object.assign(state.work, found)
+    noteCheck()
+    void loadPulls()
+  } catch { state.scanFailed = true }
+  state.isScanning = false
+}
+
+export async function refreshDocker() {
+  if (!state.cleanable || state.isReadingDocker || state.isRunningPlan) return
+  state.isReadingDocker = true
+  state.dockerFailed = false
+  try {
+    const docker = await readDocker()
+    if (state.cleanable) state.cleanable.docker = docker
+  } catch { state.dockerFailed = true }
+  state.isReadingDocker = false
+}
+
 export async function rescan() {
-  if (state.scanStep || state.isRunningPlan) return
+  if (state.scanStep || state.isScanning || state.isRunningPlan) return
   state.isScanning = true
   state.scanFailed = false
   state.scanStep = 'projects'
   try {
     state.work = await scanWork(state.searchesHome, [...state.chosenRoots])
+    noteCheck()
     // The scan does not wait for GitHub.
     void loadPulls()
     state.scanStep = 'sizes'
@@ -271,7 +341,7 @@ export async function rescan() {
 
 /** Everything again, the folders on the disk map included. Only reads. */
 export async function scanSystem() {
-  if (state.scanStep || state.isScanningSystem || state.isRunningPlan) return
+  if (state.scanStep || state.isScanning || state.isScanningSystem || state.isRunningPlan) return
   state.isScanningSystem = true
   await rescan()
   state.scanStep = 'folders'
@@ -292,6 +362,7 @@ export function go(section: Section) {
   state.openedWork = null
   state.workFilter = 'all'
   state.openedClean = null
+  state.opensDocker = false
   state.cleanPart = 'all'
   closeFolders()
   state.section = section
@@ -304,6 +375,7 @@ export function openItem(item: PlanItem) {
   else if (item.work) openWorkPage(item.work.worktree.path)
   else if (item.folder) openWorkPage(item.folder.path)
   else if (item.file) { go('work'); openFolder(parentOf(item.file.path)) }
+  else if (item.thing || isDocker(item)) { go('clean'); state.opensDocker = true }
   else { go('clean'); state.openedClean = item.id }
 }
 export function openFinishedTasks() {
@@ -326,7 +398,7 @@ function saveScope() {
 /** Waits for a running scan, which still used the old folders. */
 async function rescanScope() {
   saveScope()
-  while (state.scanStep || state.isScanningSystem || state.isRunningPlan) await new Promise((done) => setTimeout(done, 300))
+  while (state.scanStep || state.isScanning || state.isScanningSystem || state.isRunningPlan) await new Promise((done) => setTimeout(done, 300))
   await rescan()
 }
 /** Empty when the user cancels. */

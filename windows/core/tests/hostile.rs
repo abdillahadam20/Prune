@@ -47,6 +47,8 @@ fn reading_a_project_never_starts_what_it_names() {
     let items = work::inspect_repo(&app, &[]);
     assert_eq!(items[0].uncommitted_files, Some(5));
     for item in &items { work_details::details(item); }
+    work::has_only_main_files(&box_.path("app/part"), Some(&"main".into()));
+    shell::git(&["hash-object", "--", "a.txt", "b.bin"], &app).unwrap();
     shell::git(&["log", "--shortstat", "-3"], &app).unwrap();
     assert!(!box_.path("ran").exists(), "ran: {}", std::fs::read_to_string(box_.path("ran")).unwrap_or_default());
 }

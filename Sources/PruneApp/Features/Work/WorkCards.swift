@@ -45,14 +45,14 @@ struct WorkCards: View {
 
     private var counts: WorkCardCounts {
         func count(_ category: WorkCategory) -> Int {
-            state.openWork.filter { $0.category() == category }.count
+            state.shownWork.filter { $0.category() == category }.count
         }
         let active = count(.active)
         let needsCheck = count(.needsCheck)
         let done = count(.done)
         let folders = state.allFolders.count
         return WorkCardCounts(
-            all: state.openWork.count + folders,
+            all: state.shownWork.count + (state.workFolder == nil ? folders : 0),
             active: active,
             needsCheck: needsCheck,
             done: done,

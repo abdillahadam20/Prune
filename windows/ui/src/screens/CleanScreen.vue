@@ -1,15 +1,16 @@
 <script setup lang="ts">
-import { AppWindow, Check, ChevronRight, Code, Folder, LoaderCircle, Lock, Trash2 } from 'lucide-vue-next'
+import { AppWindow, Check, ChevronRight, Code, Container, Folder, LoaderCircle, Lock, Trash2 } from 'lucide-vue-next'
 import { computed, watch } from 'vue'
 import { color } from '../colors'
 import CleanContents from '../components/CleanContents.vue'
+import DockerPage from '../components/DockerPage.vue'
 import GroupHeader from '../components/GroupHeader.vue'
 import ScreenHeader from '../components/ScreenHeader.vue'
 import SidePanel from '../components/SidePanel.vue'
 import SplitView from '../components/SplitView.vue'
 import ToolCards from '../components/ToolCards.vue'
 import { counted, gigabytes, tr } from '../language'
-import { cleanItems, isDocker, isPlanned, openItem, state, toggle, total, type CleanPart, type PlanItem } from '../state'
+import { cleanItems, isDocker, isPlanned, openItem, state, thingItems, toggle, total, type CleanPart, type PlanItem } from '../state'
 import { subtitle } from '../wording'
 
 const part = computed({ get: () => state.cleanPart, set: (part) => { state.cleanPart = part } })
@@ -47,6 +48,8 @@ const lists = computed(() => [
     items: part.value === 'all' || part.value === 'finished' ? tasks.value : [],
   },
 ].filter((list) => list.items.length || part.value === 'all'))
+const docker = computed(() => part.value === 'all' || part.value === 'developer' ? state.cleanable?.docker : null)
+const pickedThings = computed(() => thingItems.value.filter(isPlanned).length)
 const biggest = computed(() => Math.max(...caches.value.map((item) => item.bytes), 1))
 const look = (item: PlanItem) => item.work ? { icon: Check, tint: 'text-green bg-green/12', bar: '' } : item.isTool ? { icon: Folder, tint: 'text-blue bg-blue/12', bar: 'bg-blue' } : { icon: Folder, tint: 'text-amber bg-amber/12', bar: 'bg-amber' }
 
@@ -76,7 +79,8 @@ const panel = computed(() => {
 </script>
 
 <template>
-  <CleanContents v-if="opened" :key="opened.id" :item="opened" />
+  <DockerPage v-if="state.opensDocker" />
+  <CleanContents v-else-if="opened" :key="opened.id" :item="opened" />
   <template v-else>
   <ScreenHeader :title="title" :subtitle="hint" />
   <p v-if="state.scanFailed" class="text-amber">{{ tr('The scan did not finish. Try again.', 'Pemindaian tidak selesai. Coba lagi.') }}</p>
@@ -101,10 +105,20 @@ const panel = computed(() => {
           <button type="button" class="grid h-9 w-8 shrink-0 place-items-center rounded-lg text-dim hover:bg-selected" :title="tr('See inside', 'Lihat isinya')" :aria-label="tr(`See inside ${item.name}`, `Lihat isi ${item.name}`)" @click="openItem(item)"><ChevronRight :size="16" /></button>
           </div>
         </section>
+        <section v-if="docker" class="mb-8">
+          <GroupHeader title="Docker" :remark="tr('you choose, nothing is ticked for you', 'kamu yang pilih, tidak ada yang dicentang otomatis')" />
+          <button type="button" class="flex w-full items-center gap-3.5 border-b border-line py-2.5 text-left hover:bg-rail" @click="state.opensDocker = true">
+            <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-blue/12 text-blue"><Container :size="16" :stroke-width="2.25" /></span>
+            <span class="min-w-0 flex-1"><span class="block truncate text-[15px] font-medium">{{ tr('Containers, volumes and images', 'Container, volume, dan image') }}</span>
+              <span class="block truncate text-[12.5px] text-dim">{{ [counted(docker.containers.length, 'container', 'container'), counted(docker.volumes.length, 'volume', 'volume'), counted(docker.images.length, 'image', 'image')].join(', ') }}</span></span>
+            <span class="shrink-0 text-[13px] text-dim">{{ pickedThings ? tr(`${pickedThings} picked`, `${pickedThings} dipilih`) : tr('Choose what to delete', 'Pilih yang mau dihapus') }}</span>
+            <span class="grid w-8 shrink-0 place-items-center text-dim"><ChevronRight :size="16" /></span>
+          </button>
+        </section>
         <div class="flex gap-3 rounded-lg bg-rail p-4 text-[13px] text-dim">
           <Lock :size="14" class="mt-0.5 shrink-0" />
           <div class="space-y-1.5">
-            <p>{{ tr('Tasks that are in use, have uncommitted files, or hold local files such as .env never show up here.', 'Pekerjaan yang sedang dipakai, punya file belum disimpan, atau punya file lokal seperti .env tidak pernah muncul di sini.') }}</p>
+            <p>{{ tr('Tasks that are in use, have uncommitted files, or hold local files such as .env never show up here.', 'Pekerjaan yang sedang dipakai, punya file yang belum di-commit, atau punya file lokal seperti .env tidak pernah muncul di sini.') }}</p>
             <p>{{ tr('Temporary files of open apps are skipped. Quit an app to include its files.', 'File sementara milik app yang sedang terbuka dilewati. Tutup app-nya kalau mau ikut dibersihkan.') }}</p>
           </div>
         </div>
