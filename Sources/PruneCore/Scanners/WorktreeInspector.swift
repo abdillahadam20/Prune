@@ -7,7 +7,8 @@ public enum WorktreeInspector {
     public static func baseRefs(ofRepo repo: URL) -> [String] {
         let exists = { (ref: String) in Shell.gitSucceeds(["rev-parse", "--verify", "--quiet", ref + "^{commit}"], in: repo) }
         if let head = try? Shell.git(["symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"], in: repo).trimmed,
-           !head.isEmpty {
+           // Git would take a name that starts with a dash for an option.
+           !head.isEmpty, !head.hasPrefix("-"), !head.hasPrefix("origin/-") {
             let local = String(head.dropFirst("origin/".count))
             return head.hasPrefix("origin/") && exists(local) ? [head, local] : [head]
         }

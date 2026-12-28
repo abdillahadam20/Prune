@@ -80,6 +80,8 @@ public enum GitWriter {
             guard let keeping, !keeping.trimmed.isEmpty else { return .wouldLoseCommits }
         }
         // A file ignored here may be tracked on the other side, such as the user's own .env: git must refuse, not replace it.
+        // "-Cmain" can be the name of a branch, and to git it means "start main over from here".
+        guard !branch.name.hasPrefix("-") else { return .failed("fatal: invalid branch name: \(branch.name)") }
         guard let remote = branch.remote else { return run(["switch", "--no-guess", "--no-overwrite-ignore", branch.name], in: copy.folder) }
         // What lives only on the server needs a local twin that keeps following it.
         return run(["switch", "--no-guess", "--no-overwrite-ignore", "--create", branch.name, "--track", "refs/remotes/\(remote)/\(branch.name)"], in: copy.folder)

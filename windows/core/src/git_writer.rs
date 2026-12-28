@@ -99,6 +99,8 @@ pub fn switch_to(branch: &Branch, copy: &WorkingCopy) -> GitOutcome {
         let keeping = git(&["for-each-ref", "--count=1", "--contains", &now.head, "refs/heads", "refs/remotes", "refs/tags"], &now.folder);
         if keeping.is_none_or(|refs| refs.trim().is_empty()) { return GitOutcome::WouldLoseCommits }
     }
+    // "-Cmain" can be the name of a branch, and to git it means "start main over from here".
+    if branch.name.starts_with('-') { return GitOutcome::Failed { words: format!("fatal: invalid branch name: {}", branch.name) } }
     // A file ignored here may be tracked on the other side, such as the user's own .env: git must refuse, not replace it.
     let mut arguments = vec!["switch", "--no-guess", "--no-overwrite-ignore"];
     let source;

@@ -111,7 +111,7 @@ fn finds_projects_but_not_the_ones_inside_dependencies() {
 
 #[test]
 fn reads_what_git_for_windows_prints() {
-    let list = parse("worktree C:/Work/app\r\nHEAD abc\r\nbranch refs/heads/main\r\n\r\nworktree C:/Work/my fix\r\nHEAD def\r\nbranch refs/heads/feat/one\r\nlocked\r\n\r\n");
+    let list = parse("worktree C:/Work/app\r\nHEAD 1111111111111111111111111111111111111111\r\nbranch refs/heads/main\r\n\r\nworktree C:/Work/my fix\r\nHEAD 2222222222222222222222222222222222222222\r\nbranch refs/heads/feat/one\r\nlocked\r\n\r\n");
     assert_eq!(list.len(), 2);
     assert!(list[0].is_main && !list[1].is_main && list[1].is_locked);
     assert_eq!(list[1].path, PathBuf::from("C:/Work/my fix"));

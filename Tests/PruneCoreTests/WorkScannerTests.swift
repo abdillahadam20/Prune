@@ -159,11 +159,11 @@ struct Sandbox {
 @Test func readsPrunableFlag() {
     let porcelain = """
     worktree /a
-    HEAD 1
+    HEAD 1111111111111111111111111111111111111111
     branch refs/heads/main
 
     worktree /b
-    HEAD 2
+    HEAD 2222222222222222222222222222222222222222
     branch refs/heads/x
     prunable gitdir file points to non-existent location
 

@@ -16,7 +16,9 @@ public struct ShellResult: Sendable {
 public enum Shell {
     /// Git must never take the index lock behind the user's back, wait for a password, or go online:
     /// a project can name the program that git would fetch missing files with.
-    static let gitEnvironment = ["GIT_OPTIONAL_LOCKS": "0", "GIT_TERMINAL_PROMPT": "0", "GIT_NO_LAZY_FETCH": "1", "GIT_ALLOW_PROTOCOL": "none"]
+    static let gitEnvironment = ["GIT_OPTIONAL_LOCKS": "0", "GIT_TERMINAL_PROMPT": "0", "GIT_NO_LAZY_FETCH": "1", "GIT_ALLOW_PROTOCOL": "none",
+                                 // In some languages git leaves out settings whose names are not proper text, instead of listing them.
+                                 "LC_ALL": "C"]
 
     /// Written by one thread, read after it is done.
     private final class Collected: @unchecked Sendable { var data = Data() }
@@ -110,12 +112,19 @@ public enum Shell {
         return status
     }
 
-    private static let guards = ["-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-c", "log.showSignature=false"]
+    private static let guards = ["-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-c", "log.showSignature=false",
+                                 // A diff of a project inside this one would start a second git, without these limits.
+                                 "-c", "diff.submodule=short"]
 
     private static func guarded(_ arguments: [String], in directory: URL) throws -> [String] {
         // Only these hold files on disk against git's own copy, and so send them through filters.
         guard arguments.contains(where: ["status", "diff", "remove"].contains) else { return guards + arguments }
-        return guards + (try filterGuards(in: directory)) + arguments
+        var filters = try filterGuards(in: directory)
+        // Git looks at the task it is about to remove, and that folder can have settings that the project itself does not show.
+        if arguments.contains("remove"), let folder = arguments.last, FileManager.default.fileExists(atPath: folder) {
+            filters += try filterGuards(in: URL(fileURLWithPath: folder))
+        }
+        return guards + filters + arguments
     }
 
     /// Switches off the filters a project brings along. Those the user set up for the whole Mac, such as Git LFS, stay.
@@ -124,6 +133,8 @@ public enum Shell {
         let found = try execute("/usr/bin/git", ["config", "-z", "--show-scope", "--name-only", "--get-regexp", wanted], in: directory, environment: gitEnvironment)
         // 1 means there are none.
         guard found.status == 0 || found.status == 1 else { throw ShellError(command: "git config", status: found.status, stderr: found.stderr) }
+        // Swift sees some different names as one, or as part of the word before them. A name missed here would run.
+        guard found.stdout.utf8.allSatisfy({ $0 < 0x80 }) else { throw ShellError(command: "git config", status: 1, stderr: "a filter with an unusual name") }
         let words = found.stdout.split(separator: "\0", omittingEmptySubsequences: false).map(String.init)
         let settings = stride(from: 0, to: words.count - 1, by: 2).map { (isOwn: ["local", "worktree"].contains(words[$0]), key: words[$0 + 1]) }
         // An extension of the project's own would run through the user's LFS filter, so then none is used.
