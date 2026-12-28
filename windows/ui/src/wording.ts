@@ -1,6 +1,6 @@
 import { Check, GitBranch, GitGraph, Grid2x2, House, Lock, MemoryStick, PackageX, Trash2 } from 'lucide-vue-next'
 import type { Component } from 'vue'
-import type { Category, DockerThing, Outcome, Reason, RunningServer, WorkItem } from './api'
+import type { Category, DockerThing, LocalKind, Outcome, Reason, RunningServer, WorkItem } from './api'
 import { ago, counted, tr } from './language'
 import { pullSummary } from './pulls'
 import type { Section } from './state'
@@ -24,8 +24,12 @@ export function displayName(item: WorkItem) {
   return words.charAt(0).toUpperCase() + words.slice(1)
 }
 
+/** The title is the branch, and people look for the folder they see in File Explorer. */
+const folderPart = ({ repo, worktree }: WorkItem) =>
+  worktree.isMain || !worktree.branch || folderName(worktree.path) === folderName(repo) ? '' : `, folder ${folderName(worktree.path)}`
+
 export const subtitle = (item: WorkItem) =>
-  (item.worktree.isMain ? item.worktree.branch ?? tr('no branch', 'tanpa branch') : folderName(item.repo)) + (item.lastCommit ? tr(', last commit ', ', commit terakhir ') + ago(item.lastCommit) : '')
+  (item.worktree.isMain ? item.worktree.branch ?? tr('no branch', 'tanpa branch') : folderName(item.repo)) + folderPart(item) + (item.lastCommit ? tr(', last commit ', ', commit terakhir ') + ago(item.lastCommit) : '')
 
 export const groups: Record<Category, { title: () => string; icon: typeof Check; tint: string }> = {
   active: { title: () => tr('In progress', 'Sedang dikerjakan'), icon: GitBranch, tint: 'text-blue bg-blue/12' },
@@ -42,6 +46,15 @@ export const portText = ({ ports }: RunningServer) => `port ${ports.join(', ')}`
 /** A volume nobody named has 64 letters and numbers for a name. */
 export const thingName = ({ kind, name }: DockerThing) => kind === 'volume' && name.length === 64
   ? tr('Volume without a name, ', 'Volume tanpa nama, ') + name.slice(0, 8) : name || tr('Without a name', 'Tanpa nama')
+
+export const localNotes: Record<LocalKind, () => string> = {
+  rebuilt: () => tr('Build files, made again when needed', 'Hasil build, dibuat lagi saat dibutuhkan'),
+  settings: () => tr('Settings, may hold passwords', 'Pengaturan, bisa berisi password'),
+  key: () => tr('Key or certificate, keep a copy', 'Kunci atau sertifikat, simpan salinannya'),
+  database: () => tr('Database, may hold your data', 'Database, bisa berisi datamu'),
+  tool: () => tr('Settings of an editor or AI tool', 'Pengaturan editor atau AI'),
+  unknown: () => tr('Not known to Prune, look inside first', 'Prune tidak mengenalnya, cek dulu isinya'),
+}
 
 const isLeftEmpty = (item: WorkItem) => item.category === 'needsCheck' && item.state.kind === 'noCommits' && item.uncommittedFiles === 0 && item.createdAt !== null
   && Date.now() / 1000 - item.createdAt > 3 * 86_400

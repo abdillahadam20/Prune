@@ -6,6 +6,15 @@ updated: "2026-12-28"
 
 Prune memberi tahu sendiri kalau ada versi baru. Kamu juga bisa mengeceknya lewat ikon gerigi di kanan atas.
 
+## 0.8.0
+
+Tahu pekerjaan itu folder yang mana, dan apa yang hilang kalau dihapus.
+
+- **Nama folder.** Pekerjaan menampilkan nama folder tiap pekerjaan di samping proyeknya. Judulnya diambil dari branch, jadi bisa beda dengan nama yang kamu lihat di Finder atau File Explorer.
+- **Itu file apa.** Buka satu pekerjaan, dan tiap file yang cuma ada di situ ada keterangannya: hasil build yang bisa dibuat lagi, pengaturan yang bisa berisi password, kunci, database, atau file yang tidak dikenal Prune. Kalau yang tersisa cuma hasil build, Prune memberi tahu. Pekerjaannya tetap tidak dicentang otomatis.
+- **Kembang api** di samping pohon saat Prune memindai, sampai 5 Januari. Ikut pilihan **Hiasan musiman** di pengaturan, dan diam kalau komputermu diatur untuk mengurangi gerakan.
+- **Perbaikan di Mac:** tulisan Memori terpotong di bagian atas jendela yang lebih kecil.
+
 ## 0.7.0
 
 Lihat apa yang masih jalan di proyekmu, dan pilih sendiri yang dihapus dari Docker.

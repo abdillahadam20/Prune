@@ -35,6 +35,17 @@ struct ScanSection: View {
                         .font(.system(size: 13)).foregroundStyle(Theme.faint)
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(alignment: .trailing) {
+                if state.season == .newYear {
+                    // The room the words never reach, and a little of the empty edge above.
+                    GeometryReader { box in
+                        let room = max(box.size.width - (layout.isCompact ? 480 : 600), 0)
+                        ScanFireworks(isDone: state.scanStep == nil).frame(width: room, height: box.size.height + 20)
+                            .offset(x: box.size.width - room, y: -20)
+                    }
+                }
+            }
             HStack(alignment: .top, spacing: 3) {
                 ForEach(ScanStep.allCases, id: \.self) { step in
                     part(step, isDone: step.rawValue < done, isActive: step == state.scanStep, share: share, now: now)

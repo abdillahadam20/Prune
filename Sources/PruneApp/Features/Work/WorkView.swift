@@ -369,6 +369,9 @@ extension WorkItem {
 
     func subtitle(short: Bool) -> String {
         var text = worktree.isMain ? worktree.branch ?? tr("no branch", "tanpa branch") : repo.lastPathComponent
+        // The title is the branch, and people look for the folder they see in Finder.
+        let folder = URL(fileURLWithPath: worktree.path).lastPathComponent
+        if !worktree.isMain, folder != repo.lastPathComponent, worktree.branch != nil { text += ", folder " + folder }
         if let lastCommit {
             text += (short ? ", " : tr(", last commit ", ", commit terakhir ")) + ago(lastCommit)
         }

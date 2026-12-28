@@ -67,4 +67,4 @@ You can tick a task or a folder yourself, also when nothing says it is finished.
 
 ## When a finished task will not go
 
-The page says why. Most often a local file, such as `.env`, differs from the one in your main folder. Copy what you need, delete the file from the task, then click **Scan again**.
+The page says why. Most often a local file, such as `.env`, differs from the one in your main folder. Next to each file it says what the file is: build files that are made again when needed, settings that may hold passwords, a database, or something Prune does not know. If only build files are left, you can tick the task yourself. Otherwise copy what you need, delete the file from the task, then click **Scan again**.

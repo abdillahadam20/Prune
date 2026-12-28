@@ -7,6 +7,16 @@ public struct ReleaseNotes: Equatable, Sendable, Identifiable {
     /// The newest version first. A new version gets its lines at the top, before it is released.
     public static var all: [ReleaseNotes] {
         [
+            ReleaseNotes(version: "0.8.0", lines: [
+                tr("Work shows the folder of each task next to its project, so you can find the one you see in Finder.",
+                   "Pekerjaan menampilkan nama folder tiap pekerjaan di samping proyeknya, jadi gampang dicocokkan dengan yang kamu lihat di Finder."),
+                tr("Files that exist only in one task now say what they are: build files, settings that may hold passwords, a database, or something Prune does not know.",
+                   "File yang cuma ada di satu pekerjaan sekarang ada keterangannya: hasil build, pengaturan yang bisa berisi password, database, atau file yang tidak dikenal Prune."),
+                tr("Fireworks while Prune scans, until 5 January. They follow Holiday decorations in the settings.",
+                   "Kembang api saat Prune memindai, sampai 5 Januari. Ikut pilihan Hiasan musiman di pengaturan."),
+                tr("Fixed: the word Memory broke in two at the top of a smaller window.",
+                   "Perbaikan: tulisan Memori terpotong di bagian atas jendela yang lebih kecil."),
+            ]),
             ReleaseNotes(version: "0.7.0", lines: [
                 tr("Work lists the dev servers that still run in your projects, with their port and who started them. You can open or stop them.",
                    "Pekerjaan menampilkan dev server yang masih jalan di proyekmu, lengkap dengan port dan siapa yang menyalakannya. Bisa dibuka atau dihentikan."),

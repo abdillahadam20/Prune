@@ -1,6 +1,6 @@
 import type { Device, DiskState, DockerContents, DockerEntry, DockerThing, RunningServer, StartupItem,
   Category, ChosenFolder, Cleanable, CommitDetails, CommitFile, DiffLine, DiskContents, DiskFolder, DiskPart, Drive, BranchLine, GitBranch, GitCommit, GitCopy,
-  FolderContents, FolderEntry, FolderWork, GitHistory, GitOutcome, GitRef, GraphRow, InstalledApp, OpenApp, OwnPullRequest, PullProblem, PullRequest, Pulls, Ran, Reading, State, Work, WorkDetails, WorkItem,
+  FolderContents, FolderEntry, FolderWork, GitHistory, GitOutcome, GitRef, GraphRow, InstalledApp, LocalKind, OpenApp, OwnPullRequest, PullProblem, PullRequest, Pulls, Ran, Reading, State, Work, WorkDetails, WorkItem,
 } from './api'
 
 const GB = 1_073_741_824
@@ -63,7 +63,8 @@ const work: Work = {
     task('web-shop', 'feat/search-filters', 74, 'done', { kind: 'merged', into: 'main' }),
     task('web-shop', 'fix/invoice-total', 146, 'done', { kind: 'merged', into: 'main' }),
     task('travel-blog', 'feat/photo-gallery', 190, 'done', { kind: 'merged', into: 'main' }),
-    task('web-shop', 'feat/coupon-codes', 125, 'needsCheck', { kind: 'merged', into: 'main' }, { localOnlyFiles: ['.env'] }),
+    task('web-shop', 'feat/coupon-codes', 125, 'needsCheck', { kind: 'merged', into: 'main' }, { localOnlyFiles: ['.env', '.output/', 'dev.db', 'notes.txt'] }),
+    task('travel-blog', 'feat/trip-map', 160, 'needsCheck', { kind: 'merged', into: 'main' }, { localOnlyFiles: ['.output/', 'test-results/'] }),
     forClients(task('bakery-site', 'feat/opening-hours', 150, 'needsCheck', { kind: 'noCommits' }, { createdAt: ago(146) })),
     forClients(task('bakery-site', 'fix/menu-prices', 52, 'needsCheck', { kind: 'noCommits' }, { uncommittedFiles: 4, hasOnlyMainFiles: true })),
     { ...forClients(mainOf('bakery-site', 52)), servers: [serves('ngrok', 4040, 'C:\\Users\\dina\\Clients\\bakery-site', 49, 'terminal', 'ngrok')] },
@@ -86,13 +87,14 @@ const pullsWith = (isOn: boolean) => (): Pulls => {
   const problem: PullProblem | null = !isOn || !pullTrouble ? null : pullTrouble === 'unreadable' ? { kind: 'unreadable', names: ['web-shop'] } : { kind: pullTrouble as 'notInstalled' | 'notSignedIn' }
   return { tasks: work.items.map((item) => ({ path: item.worktree.path, category: item.category, pullRequest: isOn && !problem ? pullOf[item.worktree.branch ?? ''] ?? null : null })), own: isOn && !problem ? ownPulls : null, problem }
 }
+const localKinds: Record<string, LocalKind> = { '.env': 'settings', '.output/': 'rebuilt', 'test-results/': 'rebuilt', 'dev.db': 'database' }
 const workDetails = ({ path }: { path: string }): WorkDetails => {
   const item = work.items.find((item) => item.worktree.path === path)
   if (!item) throw new Error('that task was not in the last scan')
   const files: WorkDetails['files'] = [{ path: 'src/checkout/Summary.vue', kind: 'changed' }, { path: 'src/checkout/address.ts', kind: 'added' }]
   return {
     commits: item.state.kind === 'unmerged' ? ['Show the total while typing', 'Put address and payment on one page', 'Start the new checkout'].slice(0, item.state.ahead ?? 0).map((subject, index) => ({ hash: `a1b2c3${index}`, date: ago(2 + index * 9), subject })) : [],
-    files: item.uncommittedFiles ? files : [], programs: item.uncommittedFiles ? ['node'] : [], createdAt: ago(24 * 9),
+    files: item.uncommittedFiles ? files : [], localFiles: (item.localOnlyFiles ?? []).map((path) => ({ path, kind: localKinds[path] ?? 'unknown' })), programs: item.uncommittedFiles ? ['node'] : [], createdAt: ago(24 * 9),
   }
 }
 
@@ -537,8 +539,8 @@ export const answers: Record<string, unknown> = {
   git_push: gitDone((copy) => { copy.ahead = 0; copy.isPublished = true }), git_update: gitDone((copy) => { copy.behind = 0 }),
   git_switch: gitDone((copy, { branch }) => { copy.branch = branch }), git_create_branch: gitDone((copy, { text }) => { copy.branch = text.trim().toLowerCase().replaceAll(' ', '-').replace(/[^a-z0-9/-]/g, '') }),
   git_open_request: null,
-  // `?update=0.7.0` shows what a newer version looks like.
-  app_version: '0.7.0', check_update: new URLSearchParams(location.search).get('update'), open_release_page: null,
+  // `?update=0.9.0` shows what a newer version looks like.
+  app_version: '0.8.0', check_update: new URLSearchParams(location.search).get('update'), open_release_page: null,
   download_update: () => new Promise((_, refuse) => setTimeout(() => refuse('damaged'), 1500)), start_update: null,
   // `?icons=1` draws a disc, to see how a real icon sits.
   open_app_icon: icon, installed_icon: icon, startup_icon: icon,
