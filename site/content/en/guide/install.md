@@ -5,7 +5,7 @@ order: 1
 section: Start
 ---
 
-This page is for the Mac. On a PC, read [Prune on Windows](/guide/windows).
+This page is for the Mac. On a PC, read [Prune on Windows](/guide/windows) or [Prune on Linux](/guide/linux).
 
 You need macOS 14 or later. Prune runs on Macs with Apple silicon and with Intel.
 

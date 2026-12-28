@@ -3,6 +3,13 @@ import { isLinux } from './system'
 
 /** What changed for the user in each version, newest first. The website says the same. */
 const all = () => [
+  { version: '0.9.0', lines: isLinux ? [
+    tr('The first version for Linux. Prune shows what fills your PC, cleans caches and finished work, and lists what your apps use.', 'Versi pertama untuk Linux. Prune menunjukkan apa yang memenuhi PC kamu, membersihkan cache dan pekerjaan yang selesai, dan menampilkan app mana yang paling banyak memakai memori dan ruang.'),
+  ] : [
+    tr('Safer: a project from someone else can no longer make Prune write over files when it is read.', 'Lebih aman: proyek dari orang lain tidak bisa lagi membuat Prune menimpa file saat dibaca.'),
+    tr('Faster: many tasks of one project, and the sizes of apps and caches, are read several at a time.', 'Lebih cepat: pekerjaan yang banyak di satu proyek, serta ukuran app dan cache, dibaca beberapa sekaligus.'),
+    tr('Prune does less while you work in another app.', 'Prune lebih santai saat kamu memakai app lain.'),
+  ] },
   { version: '0.8.0', lines: [
     tr('Work shows the folder of each task next to its project, so you can find the one you see in File Explorer.', 'Pekerjaan menampilkan nama folder tiap pekerjaan di samping proyeknya, jadi gampang dicocokkan dengan yang kamu lihat di File Explorer.'),
     tr('Files that exist only in one task now say what they are: build files, settings that may hold passwords, a database, or something Prune does not know.', 'File yang cuma ada di satu pekerjaan sekarang ada keterangannya: hasil build, pengaturan yang bisa berisi password, database, atau file yang tidak dikenal Prune.'),
@@ -46,5 +53,5 @@ const all = () => [
   { version: '0.2.0', lines: [tr('The first version for Windows.', 'Versi pertama untuk Windows.')] },
 ]
 
-/** Prune for Linux is younger, and has nothing to tell about versions it did not have. */
-export const news = () => isLinux ? all().slice(0, 1) : all()
+/** Prune for Linux began with 0.9.0, and has nothing to tell about versions it did not have. */
+export const news = () => isLinux ? all().slice(0, all().findIndex((notes) => notes.version === '0.9.0') + 1) : all()

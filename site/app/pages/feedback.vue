@@ -10,7 +10,7 @@ usePageSeo({ title: t('feedback.title'), description: t('feedback.description') 
 const FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSeiCjphQ3PvhQBpupQNojXpanr-UsBQFsMjjErON3kW-cLNGA'
 /** The answers as the form knows them. They must match the form word for word. */
 const kinds = { broken: 'Something is broken / Ada yang rusak', idea: 'An idea / Ide atau saran', other: 'Something else / Lainnya' }
-const systems = ['Mac', 'Windows']
+const systems = ['Mac', 'Windows', 'Linux']
 
 const note = reactive({ kind: '', text: '', system: '', email: '', stars: 0 })
 const version = ref('')
@@ -26,7 +26,9 @@ onMounted(() => {
 async function send() {
   if (step.value === 'sending' || !note.text.trim()) return
   step.value = 'sending'
-  const answers = new URLSearchParams({ 'entry.1925272755': note.kind, 'entry.1291145846': note.text.trim(), 'entry.1269211061': note.system })
+  // The form has no answer for Linux and refuses words it does not know, so there the note says it.
+  const onLinux = note.system === 'Linux'
+  const answers = new URLSearchParams({ 'entry.1925272755': note.kind, 'entry.1291145846': note.text.trim() + (onLinux ? '\n\nLinux' : ''), 'entry.1269211061': onLinux ? '' : note.system })
   if (version.value) answers.set('entry.1534132355', version.value)
   if (note.email.trim()) answers.set('entry.9136434', note.email.trim())
   if (note.stars) answers.set('entry.595691737', String(note.stars))

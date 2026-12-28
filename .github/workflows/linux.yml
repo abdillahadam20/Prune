@@ -50,12 +50,13 @@ jobs:
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - run: ../ui/node_modules/.bin/tauri build --ci
         working-directory: windows/app
+      # Graphviz already has a program called prune, so on Linux ours is prune-app.
       # Does the package install, does the app start, and does the first screen show?
       - name: Install the package, open the app and take a picture
         run: |
           sudo apt-get install --yes ./target/release/bundle/deb/*.deb
           xvfb-run --auto-servernum --server-args="-screen 0 1440x900x24" bash -c '
-            prune & app=$!
+            prune-app & app=$!
             sleep 12
             kill -0 $app || { echo "Prune closed by itself"; exit 1; }
             xwd -root -silent | convert xwd:- first-screen.png

@@ -2,8 +2,8 @@
 import type { System } from '@/data/downloads'
 import { ChevronDown, History } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { downloads, macFile, releasesUrl, windowsFile } from '@/data/downloads'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { debFile, downloads, macFile, releasesUrl, windowsFile } from '@/data/downloads'
 
 // The split button of the hero and of the last section, on its dark panel.
 defineProps<{ onDark?: boolean }>()
@@ -11,14 +11,12 @@ defineProps<{ onDark?: boolean }>()
 const { t } = useI18n()
 const localePath = useLocalePath()
 
-const ready = downloads.filter(platform => platform.available)
-const notReady = downloads.filter(platform => !platform.available)
 const brew = computed(() => ({ path: localePath('/'), hash: '#homebrew' }))
 
 // Drawn for a Mac first. The browser tells after loading what it runs on.
 const system = ref<System | null>(null)
 const main = computed(() => {
-  if (system.value === 'linux') return null
+  if (system.value === 'linux') return { system: 'linux' as const, href: debFile, label: 'download.forLinux' }
   return system.value === 'windows' ? { system: 'windows' as const, href: windowsFile, label: 'download.forWindows' } : { system: 'mac' as const, href: macFile, label: 'download.mac' }
 })
 
@@ -53,18 +51,13 @@ const light = 'bg-white text-deep hover:bg-accent hover:text-deep'
     <Button
       as-child
       size="pill-lg"
-      :variant="main ? 'default' : 'secondary'"
       :style="left"
-      :class="['flex-1', onDark ? light : '', main ? '' : 'pointer-events-none']"
+      :class="['flex-1', onDark ? light : '']"
     >
-      <a v-if="main" :href="main.href" class="no-underline">
+      <a :href="main.href" class="no-underline">
         <SystemMark :system="main.system" class="size-5" />
         {{ t(main.label) }}
       </a>
-      <span v-else>
-        <SystemMark system="linux" class="size-5" />
-        {{ t('download.noLinux') }}
-      </span>
     </Button>
 
     <!-- Not modal: a modal menu hides the scrollbar and the page jumps. -->
@@ -80,7 +73,7 @@ const light = 'bg-white text-deep hover:bg-accent hover:text-deep'
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" class="w-[19rem] rounded-xl p-1.5">
-        <template v-for="platform in ready" :key="platform.system">
+        <template v-for="platform in downloads" :key="platform.system">
           <DropdownMenuItem v-for="file in platform.files" :key="file.label" as-child>
             <a :class="row" :href="file.href"><SystemMark :system="platform.system" :class="mark" />{{ t(file.label) }}</a>
           </DropdownMenuItem>
@@ -90,12 +83,6 @@ const light = 'bg-white text-deep hover:bg-accent hover:text-deep'
         </DropdownMenuItem>
         <DropdownMenuItem as-child>
           <a :class="row" :href="releasesUrl"><History :class="mark" aria-hidden="true" />{{ t('download.versions') }}</a>
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem v-for="platform in notReady" :key="platform.system" disabled class="px-2.5 py-2 text-[15px] gap-3">
-          <SystemMark :system="platform.system" :class="mark" />
-          {{ t(platform.name) }}
-          <span class="ml-auto text-xs text-muted-foreground">{{ t('download.notYet') }}</span>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

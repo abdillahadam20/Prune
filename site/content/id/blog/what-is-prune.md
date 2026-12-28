@@ -1,5 +1,5 @@
 ---
-title: Apa itu Prune? Pembersih Mac dan Windows gratis yang selalu tanya dulu
+title: Apa itu Prune? Pembersih Mac, Windows, dan Linux gratis yang selalu tanya dulu
 description: Apa saja yang ditemukan Prune, apa yang tidak pernah disentuh, bedanya dengan bersih-bersih manual, dan kapan kamu tidak butuh.
 date: "2026-12-27"
 image: /og/what-is-prune.png
@@ -7,7 +7,7 @@ tags: [prune, disk]
 ---
 
 ::short-answer
-Prune adalah app gratis dan open source yang menunjukkan apa yang memenuhi Mac atau PC Windows kamu, lalu hanya menghapus yang kamu konfirmasi. Yang dicari: cache, app yang tidak pernah dibuka, app yang menganggur di memori, dan worktree git lama.
+Prune adalah app gratis dan open source yang menunjukkan apa yang memenuhi Mac, PC Windows, atau PC Linux kamu, lalu hanya menghapus yang kamu konfirmasi. Yang dicari: cache, app yang tidak pernah dibuka, app yang menganggur di memori, dan worktree git lama.
 ::
 
 ## Apa saja yang dibersihkan Prune?
@@ -49,7 +49,7 @@ Gratis, tanpa iklan, dan tidak perlu akun. [Kode sumbernya ada di GitHub](https:
 
 Hasil pindaian tetap di komputer kamu. Sekali sehari Prune bertanya ke GitHub apakah ada versi baru, dan ini bisa dimatikan. [Halaman privasi](/id/privacy) mencantumkan semua hal lain yang membuat Prune online, dan kapan.
 
-Prune masih muda, dan versi Windows-nya belum banyak yang mencoba. Baca dulu konfirmasinya sebelum kamu setujui.
+Prune masih muda, dan versi Windows dan Linux-nya belum banyak yang mencoba. Baca dulu konfirmasinya sebelum kamu setujui.
 
 ## Kenapa komputer saya memberi peringatan?
 
@@ -59,8 +59,7 @@ macOS dan Windows memberi peringatan untuk app yang tidak punya tanda tangan dev
 
 - **Mac:** macOS 14 ke atas, Apple silicon atau Intel.
 - **Windows:** Windows 10 atau 11, 64-bit.
-
-Untuk Linux belum ada.
+- **Linux:** Ubuntu 22.04, Debian 12, Linux Mint 21 ke atas, atau Linux 64-bit lain lewat AppImage. Yang belum bisa ada di [panduan Linux](/id/guide/linux).
 
 ::try-prune{title="Lihat apa yang memenuhi komputermu"}
 Pasang Prune, biarkan memindai, lalu lihat-lihat. Tidak ada yang berubah sebelum kamu konfirmasi. [Bersih-bersih pertama](/id/guide) cuma lima langkah.

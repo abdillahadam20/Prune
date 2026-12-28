@@ -1,10 +1,19 @@
 ---
 title: What's new
-description: What changed in each version of Prune, for Mac and Windows.
+description: What changed in each version of Prune, for Mac, Windows and Linux.
 updated: "2026-12-28"
 ---
 
 Prune tells you when there is a new version. You can also check with the gear at the top right.
+
+## 0.9.0
+
+The first version for Linux, and a safer and faster scan on every system. Please update, because this version also closes security holes.
+
+- **Linux.** Prune is there as a `.deb` for Ubuntu, Debian and Linux Mint, and as an AppImage for others. It cleans caches and finished work, and shows your disk, git projects and apps. It does not close or uninstall apps yet. [How to install it](/guide/linux).
+- **Safer.** A project made to do harm could start commands on a Mac, or write over files on a Mac or a Windows PC, when Prune scanned it. Both are closed.
+- **Faster.** Prune reads many tasks of one project several at a time. On a Mac, 30 of them took 3 seconds where it was 9.
+- **Quieter.** The Git screen does less while you work in another app.
 
 ## 0.8.0
 

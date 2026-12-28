@@ -1,4 +1,4 @@
-# Builds the Mac and Windows apps from main and puts both in a draft release.
+# Builds the Mac, Windows and Linux apps from main and puts them in a draft release.
 # Nobody sees the draft until someone reads it and presses Publish.
 # Starts by itself when the notes of a new version, docs/releases/x.y.z.md, reach main.
 name: Release
@@ -72,6 +72,17 @@ jobs:
       - run: cargo test --locked --no-fail-fast -p prune-core
         working-directory: windows
 
+  linux-test:
+    needs: check
+    if: needs.check.outputs.version
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with: { persist-credentials: false }
+      - run: cargo test --locked --no-fail-fast -p prune-core
+        working-directory: windows
+
   mac:
     needs: check
     if: needs.check.outputs.version
@@ -129,8 +140,32 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with: { name: windows, path: Prune-Setup.exe, if-no-files-found: error, retention-days: 7 }
 
+  linux:
+    needs: check
+    if: needs.check.outputs.version
+    env: { VERSION: "${{ needs.check.outputs.version }}" }
+    # The oldest one that has what Tauri needs, so the app also opens on systems that are a few years old.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with: { node-version: 24 }
+      - run: sudo apt-get update && sudo apt-get install --yes libwebkit2gtk-4.1-dev librsvg2-dev libxdo-dev libssl-dev patchelf file
+      - run: npm install --global pnpm@12.9.1 && pnpm --dir ui install --frozen-lockfile
+        working-directory: windows
+      - run: ../ui/node_modules/.bin/tauri build --ci
+        working-directory: windows/app
+      # The app and the website look for exactly these names.
+      - run: |
+          cp "windows/target/release/bundle/deb/Prune_${VERSION}_amd64.deb" Prune.deb
+          cp "windows/target/release/bundle/appimage/Prune_${VERSION}_amd64.AppImage" Prune.AppImage
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with: { name: linux, path: "Prune.*", if-no-files-found: error, retention-days: 7 }
+
   draft:
-    needs: [check, mac-test, mac, windows-test, windows]
+    needs: [check, mac-test, mac, windows-test, windows, linux-test, linux]
     env: { VERSION: "${{ needs.check.outputs.version }}" }
     runs-on: ubuntu-latest
     permissions:
@@ -142,6 +177,6 @@ jobs:
         with: { path: files, merge-multiple: true }
       - env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          (cd files && sha256sum Prune.dmg Prune-Setup.exe) | tee -a "$GITHUB_STEP_SUMMARY"
-          gh release create "v$VERSION" files/Prune.dmg files/Prune-Setup.exe --repo "$GITHUB_REPOSITORY" \
+          (cd files && sha256sum Prune.dmg Prune-Setup.exe Prune.deb Prune.AppImage) | tee -a "$GITHUB_STEP_SUMMARY"
+          gh release create "v$VERSION" files/Prune.dmg files/Prune-Setup.exe files/Prune.deb files/Prune.AppImage --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" --title "Prune $VERSION" --notes-file "docs/releases/$VERSION.md" --draft

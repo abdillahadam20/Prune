@@ -14,7 +14,7 @@ useJsonLd(() => ({
   '@type': 'SoftwareApplication',
   name: 'Prune',
   description: t('meta.description'),
-  operatingSystem: 'macOS 14 or later, Windows 10 or 11',
+  operatingSystem: 'macOS 14 or later, Windows 10 or 11, Linux',
   applicationCategory: 'UtilitiesApplication',
   offers: { '@type': 'Offer', price: 0, priceCurrency: 'USD' },
   license: 'https://opensource.org/licenses/MIT',

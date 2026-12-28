@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Button } from '@/components/ui/button'
+import { downloads } from '@/data/downloads'
 
 const { t } = useI18n()
 const localePath = useLocalePath()
@@ -7,10 +8,6 @@ const localePath = useLocalePath()
 const icon = useAsset('/img/prune-icon.svg')
 const video = computed(() => ({ path: localePath('/'), hash: '#video' }))
 
-const ready = ['mac', 'windows'] as const
-// Linux waits, and says so in words, not only in a lighter colour.
-const waiting = ['linux'] as const
-const mark = 'size-[15px] opacity-60'
 </script>
 
 <template>
@@ -38,13 +35,9 @@ const mark = 'size-[15px] opacity-60'
       </div>
       <p class="mt-[18px] text-[14.5px] text-muted-foreground">{{ t('hero.small') }}<DownloadCount /></p>
       <ul class="mt-3 flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 text-[13.5px] text-muted-foreground">
-        <li v-for="system in ready" :key="system" class="flex items-center gap-1.5">
+        <li v-for="{ system, name } in downloads" :key="system" class="flex items-center gap-1.5">
           <SystemMark :system="system" class="size-[15px] fill-current" />
-          {{ t(system === 'mac' ? 'download.macName' : 'download.windows') }}
-        </li>
-        <li v-for="system in waiting" :key="system" class="flex items-center gap-1.5">
-          <SystemMark :system="system" :class="mark" />
-          <span>{{ t(`download.${system}`) }}, {{ t('download.notYetShort') }}</span>
+          {{ t(name) }}
         </li>
       </ul>
     </div>

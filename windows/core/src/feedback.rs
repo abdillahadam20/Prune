@@ -64,7 +64,9 @@ fn read(answer: &str) -> Sent { if answer.trim() == format!("200 {FORM}") { Sent
 
 fn body(note: &Note, version: &str) -> String {
     let stars = note.stars.filter(|stars| (1..=5).contains(stars)).map(|stars| stars.to_string()).unwrap_or_default();
-    [("1925272755", note.kind.answer()), ("1291145846", note.text.trim()), ("1269211061", SYSTEM), ("1534132355", version), ("9136434", note.email.trim()), ("595691737", &stars)]
+    // The form has no answer for Linux and refuses words it does not know, so there the note says it.
+    let (text, system) = if cfg!(target_os = "linux") { (format!("{}\n\n{SYSTEM}", note.text.trim()), "") } else { (note.text.trim().to_string(), SYSTEM) };
+    [("1925272755", note.kind.answer()), ("1291145846", &text), ("1269211061", system), ("1534132355", version), ("9136434", note.email.trim()), ("595691737", &stars)]
         .iter()
         .filter(|(_, value)| !value.is_empty())
         .map(|(question, value)| format!("entry.{question}={}", encoded(value)))
@@ -86,7 +88,8 @@ mod tests {
     #[test]
     fn writes_the_note_as_the_form_expects_it() {
         let mut note = Note { kind: Kind::Idea, text: "  a+b & c=d\né ".into(), email: String::new(), stars: None };
-        assert_eq!(body(&note, "0.1.1"), "entry.1925272755=An%20idea%20%2F%20Ide%20atau%20saran&entry.1291145846=a%2Bb%20%26%20c%3Dd%0A%C3%A9&entry.1269211061=Windows&entry.1534132355=0.1.1");
+        let system = if cfg!(target_os = "linux") { "%0A%0ALinux" } else { "&entry.1269211061=Windows" };
+        assert_eq!(body(&note, "0.1.1"), format!("entry.1925272755=An%20idea%20%2F%20Ide%20atau%20saran&entry.1291145846=a%2Bb%20%26%20c%3Dd%0A%C3%A9{system}&entry.1534132355=0.1.1"));
         note.email = "dina@example.com".into();
         note.stars = Some(4);
         assert!(body(&note, "0.1.1").ends_with("&entry.9136434=dina%40example.com&entry.595691737=4"));
