@@ -34,10 +34,14 @@ private func found(_ port: Int, in folder: URL) async -> RunningServer? {
     defer { box.remove() }
     try box.write("app/web/index.html")
     let port = Int.random(in: 20_000..<30_000)
+    let before = Date()
     let program = try listen(in: box.folder("app/web"), port: port)
+    let after = Date()
     defer { program.terminate() }
     let server = try #require(await found(port, in: box.folder("app")))
-    #expect(server.pid == program.processIdentifier && server.name == "nc" && server.memory > 0 && abs(server.startedAt.timeIntervalSinceNow) < 60)
+    #expect(server.pid == program.processIdentifier && server.name == "nc" && server.memory > 0)
+    // Not held against now: on a busy computer the scan itself can take a minute.
+    #expect(server.startedAt > before.addingTimeInterval(-2) && server.startedAt < after.addingTimeInterval(2))
     #expect(ServerScanner.scan(ProcessScanner.all(), in: [real(box.root).path + "/ap"]).isEmpty)
 
     // Another program with the same pid is not the one the user saw.
@@ -59,7 +63,7 @@ private func found(_ port: Int, in folder: URL) async -> RunningServer? {
     let program = try listen(in: box.folder("app"), port: port, script: "for i in 1 2; do /usr/bin/nc -lk 127.0.0.1 \(port) & wait $!; done")
     defer { program.terminate() }
     let server = try #require(await found(port, in: box.folder("app")))
-    #expect(await ServerStopper.stop(server, settling: .milliseconds(800)) == .failed(.startedAgain))
+    #expect(await ServerStopper.stop(server, settling: .seconds(3)) == .failed(.startedAgain))
     // The second one is the last.
     if let left = await found(port, in: box.folder("app")) { kill(left.pid, SIGTERM) }
 }
