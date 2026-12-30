@@ -20,13 +20,15 @@ public enum PullRequestScanner {
     public static func scan(_ items: [WorkItem]) async -> PullRequestScan {
         guard let gh = executable else { return PullRequestScan(problem: .notInstalled) }
         guard let accounts = accounts(gh) else { return PullRequestScan(problem: .notSignedIn) }
-        let tasks = items.filter { !$0.worktree.isMain && $0.worktree.branch != nil && $0.state != .missing }
+        let tasks = items.filter { (!$0.worktree.isMain || $0.ownBranch != nil) && $0.branchOnGitHub != nil && $0.state != .missing }
         let repos = Dictionary(grouping: tasks, by: \.repo)
         return await withTaskGroup(of: (String, [String: PullRequest]?)?.self) { group in
             for (repo, tasks) in repos {
                 group.addTask(priority: .utility) {
                     guard isOnGitHub(repo) else { return nil }
-                    return (repo.lastPathComponent, read(tasks, repo: repo, gh: gh, accounts: accounts))
+                    let found = read(tasks, repo: repo, gh: gh, accounts: accounts)
+                    // Without a task in it, nobody waits for this project's answer.
+                    return found == nil && tasks.allSatisfy(\.worktree.isMain) ? nil : (repo.lastPathComponent, found)
                 }
             }
             var scan = PullRequestScan()
@@ -81,7 +83,7 @@ public enum PullRequestScanner {
             var found: [String: PullRequest] = [:]
             var isReadable = true
             for task in tasks {
-                guard let branch = task.worktree.branch else { continue }
+                guard let branch = task.branchOnGitHub else { continue }
                 let arguments = ["pr", "list", "--head", branch, "--state", "all", "--limit", "10", "--json", fields]
                 guard let json = try? run(gh, arguments, in: repo, as: account) else { isReadable = false; break }
                 found[task.worktree.path] = pick(from: json, head: task.worktree.head, bases: bases)

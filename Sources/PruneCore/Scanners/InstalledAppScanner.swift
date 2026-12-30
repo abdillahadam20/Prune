@@ -25,18 +25,25 @@ public enum InstalledAppScanner {
     static func find(home: URL, folders: [URL], casks: [String: HomebrewCask] = homebrewCasks()) -> [InstalledApp] {
         let programs = ProcessScanner.pids().compactMap(ProcessScanner.path(of:))
         let bundles = folders.flatMap(appBundles(in:)).compactMap(identity(of:))
+        let places = placesOutsideLibrary(home: home)
         return bundles.map { app in
             let cask = casks[app.url.resolvingSymlinksInPath().path]
             // Two copies share their files, so neither may take them along.
             let isShared = bundles.contains { $0.url != app.url && ($0.id == app.id || $0.name == app.name) }
-            let leftovers = isShared ? [] : leftovers(bundleID: app.id, name: app.name, home: home)
+            let inLibrary = isShared ? [] : leftovers(bundleID: app.id, name: app.name, home: home)
+            let others = bundles.filter { $0.url != app.url }.map(\.names)
+            let named = isShared ? [] : outsideLibrary(names: app.names, others: others, in: places)
+            // A link into the app is dead without it. One into a file that may be the app's is as unsure as that file.
+            let links = isShared ? [] : commandLinks(home: home)
+            let deadLinks = links.filter { isInside($0.target, [app.url]) }.map(\.link)
+            let possible = named + links.filter { isInside($0.target, named) }.map(\.link)
             let access = access(to: app.url)
-            let sign = lastSign(of: app.url, leftovers: leftovers)
+            let sign = lastSign(of: app.url, leftovers: inLibrary)
             return InstalledApp(url: app.url, bundleID: app.id, name: app.name, lastSign: sign?.date, evidence: sign?.evidence,
-                                leftovers: leftovers, appBytes: 0, leftoverBytes: 0,
+                                leftovers: inLibrary + deadLinks, appBytes: 0, leftoverBytes: 0,
                                 blocker: blocker(access: access, cask: cask), cask: cask,
                                 isRunning: programs.contains { isRunning($0, of: app.url) }, asksPassword: access == .password,
-                                installedAt: addedAt(app.url))
+                                installedAt: addedAt(app.url), possibleLeftovers: possible, possibleUsedBy: program(in: named, among: programs))
         }
     }
 
@@ -50,6 +57,7 @@ public enum InstalledAppScanner {
             files = files + size
         }
         app.leftoverBytes = files.freeable
+        for file in app.possibleLeftovers { app.leftoverSizes[file] = FolderSize.measure(file).freeable }
         return app
     }
 
@@ -64,14 +72,15 @@ public enum InstalledAppScanner {
     }
 
     /// Nil for macOS's own apps, Prune, and bundles whose ID could point outside its own files.
-    private static func identity(of url: URL) -> (url: URL, id: String, name: String)? {
+    private static func identity(of url: URL) -> (url: URL, id: String, name: String, names: Set<String>)? {
         let plist = url.appendingPathComponent("Contents/Info.plist")
         guard let data = try? Data(contentsOf: plist),
               let info = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
               let id = info["CFBundleIdentifier"] as? String, isSafeID(id),
               !id.lowercased().hasPrefix("com.apple."), id != Bundle.main.bundleIdentifier
         else { return nil }
-        return (url, id, url.deletingPathExtension().lastPathComponent)
+        let name = url.deletingPathExtension().lastPathComponent
+        return (url, id, name, namesOutsideLibrary(bundleID: id, name: name, program: info["CFBundleExecutable"] as? String))
     }
 
     // MARK: Leftovers
@@ -99,6 +108,64 @@ public enum InstalledAppScanner {
         let isPlainName = name.count > 2 && !name.contains("/") && !name.hasPrefix(".") && !reservedNames.contains(name.lowercased())
         if isPlainName { paths += ["Application Support/\(name)", "Caches/\(name)", "Logs/\(name)"] }
         return paths.map { library.appendingPathComponent($0) }.filter { !OffLimits.contains($0) && exists($0) && !isLink($0) }
+    }
+
+    // MARK: Leftovers outside Library
+
+    /// How an app may call its folders there: "Paint Pro" becomes "paint-pro".
+    private static func namesOutsideLibrary(bundleID: String, name: String, program: String?) -> Set<String> {
+        let names = [name, program ?? ""].map { $0.lowercased().replacingOccurrences(of: " ", with: "-") }
+        return Set(names.filter { $0.count > 2 && !$0.hasPrefix(".") && !reservedNames.contains($0) } + [bundleID.lowercased()])
+    }
+
+    /// Everything in the folders where apps made like a terminal tool keep their files.
+    private static func placesOutsideLibrary(home: URL) -> [URL] {
+        [".config", ".local/share", ".local/state", ".cache", "Library/Preferences"].flatMap { place -> [URL] in
+            let folder = home.appendingPathComponent(place)
+            // Someone who keeps settings in a git project links this folder to it.
+            guard isRealPlace(folder, home: home) else { return [] }
+            let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+            // Preferences also holds folders, which are not settings of one app.
+            return names.filter { place != "Library/Preferences" || $0.hasSuffix(".plist") }.sorted()
+                .map { folder.appendingPathComponent($0) }.filter { !isLink($0) }
+        }
+    }
+
+    private static func isRealPlace(_ folder: URL, home: URL) -> Bool {
+        let path = String(folder.path.dropFirst(home.path.count))
+        return folder.resolvingSymlinksInPath().path == home.resolvingSymlinksInPath().path + path
+    }
+
+    /// "paint" and "paint-core" for Paint, unless another app fits as well or better.
+    private static func outsideLibrary(names: Set<String>, others: [Set<String>], in places: [URL]) -> [URL] {
+        places.filter { file in
+            let isSetting = file.pathExtension == "plist"
+            let name = (isSetting ? file.deletingPathExtension() : file).lastPathComponent.lowercased()
+            // What has the app's ID in Preferences is certain, and already in `leftovers`.
+            if isSetting, name.contains(".") { return false }
+            let isExact = { (names: Set<String>) in names.contains(name) }
+            let isPart = { (names: Set<String>) in names.contains { name.hasPrefix($0 + "-") } }
+            if isExact(names) { return !others.contains(where: isExact) }
+            return isPart(names) && !others.contains { isExact($0) || isPart($0) }
+        }
+    }
+
+    /// Commands for the terminal, which many apps put in ~/.local/bin as a link.
+    private static func commandLinks(home: URL) -> [(link: URL, target: URL)] {
+        let folder = home.appendingPathComponent(".local/bin")
+        guard isRealPlace(folder, home: home) else { return [] }
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+        return names.sorted().map { folder.appendingPathComponent($0) }.filter(isLink).map { ($0, $0.resolvingSymlinksInPath()) }
+    }
+
+    private static func isInside(_ file: URL, _ folders: [URL]) -> Bool {
+        let path = file.resolvingSymlinksInPath().path
+        return folders.contains { path.hasPrefix($0.resolvingSymlinksInPath().path + "/") }
+    }
+
+    /// The name of a program that runs from one of these.
+    private static func program(in folders: [URL], among programs: [String]) -> String? {
+        programs.map { URL(fileURLWithPath: $0) }.first { isInside($0, folders) }?.lastPathComponent
     }
 
     // MARK: Last use

@@ -46,7 +46,9 @@ public enum Uninstaller {
 
         // Only what the user saw in the list, and only if it still belongs to this app alone.
         var kept = 0
-        for file in current.leftovers where app.leftovers.contains(file) {
+        for file in current.leftovers + current.possibleLeftovers where app.leftovers.contains(file) {
+            // A program that runs from these would go on without its files.
+            if current.possibleUsedBy != nil, current.possibleLeftovers.contains(file) { kept += 1; continue }
             let size = FolderSize.measure(file)
             do {
                 try trash(file)

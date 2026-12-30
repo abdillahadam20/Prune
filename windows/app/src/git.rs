@@ -241,6 +241,8 @@ mod tests {
             running_program: None,
             created_at: None,
             has_only_main_files: false,
+            holder: None,
+            own_branch: None,
             servers: vec![],
             pull_request: None,
         }

@@ -119,7 +119,8 @@ struct WorkView: View {
                 ForEach(shown, id: \.self) { category in
                     WorkGroupView(category: category, items: state.shownWork.filter { $0.category() == category }, saysWhen: category == shown.first)
                 }
-                if state.openWork.isEmpty, state.folders.isEmpty, state.chosenRoots.isEmpty { nothingLately }
+                MergedBranchList(items: state.projectsOnMergedBranch)
+                if state.openWork.isEmpty, state.folders.isEmpty, state.chosenRoots.isEmpty, state.projectsOnMergedBranch.isEmpty { nothingLately }
                 // They belong to no project, so not to a picked folder either.
                 if state.workFolder == nil { folders }
             case .active, .needsCheck, .done:
@@ -190,6 +191,32 @@ private struct WorkGroupView: View {
     }
 }
 
+/// Projects that can go back to their main branch. Only told: a click opens Git, where the user switches.
+private struct MergedBranchList: View {
+    @Environment(AppState.self) private var state
+    let items: [WorkItem]
+
+    var body: some View {
+        if !items.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                GroupHeader(title: tr("Projects on a merged branch", "Proyek di branch yang sudah digabung"), remark: counted(items.count, "project", "proyek"),
+                            note: tr("The work on this branch is in the main version, but the project folder is still on it. Click one to switch branches in Git. Nothing here is deleted.",
+                                     "Pekerjaan di branch ini sudah masuk versi utama, tapi folder proyeknya masih di branch itu. Klik untuk pindah branch di Git. Tidak ada yang dihapus di sini."))
+                ForEach(items, id: \.worktree.path) { item in
+                    Button { state.openGit(item) } label: {
+                        TaskRow(symbol: "arrow.uturn.backward", tint: Theme.violet, title: item.displayName, subtitle: item.subtitle(short: false),
+                                shortSubtitle: item.subtitle(short: true), place: NSString(string: item.worktree.path).abbreviatingWithTildeInPath,
+                                reasonSymbol: "checkmark", reason: item.reason, size: nil)
+                    }
+                    .buttonStyle(RowStyle())
+                    .help(item.worktree.path)
+                    Rectangle().fill(Theme.line).frame(height: 1)
+                }
+            }
+        }
+    }
+}
+
 private struct WorkRow: View {
     @Environment(AppState.self) private var state
     let item: WorkItem
@@ -209,7 +236,8 @@ private struct WorkRow: View {
     private var row: some View {
         Button { state.open(item) } label: {
             TaskRow(symbol: category.symbol, tint: category.tint, title: item.displayName,
-                    subtitle: item.subtitle(short: false), shortSubtitle: item.subtitle(short: true),
+                    subtitle: item.subtitle(short: false, namesFolder: false), shortSubtitle: item.subtitle(short: true, namesFolder: false),
+                    place: NSString(string: item.worktree.path).abbreviatingWithTildeInPath,
                     reasonSymbol: category.reasonSymbol, reason: item.reason, size: size)
         }
             .buttonStyle(RowStyle())
@@ -264,6 +292,8 @@ struct TaskRow: View {
     let title: String
     let subtitle: String
     let shortSubtitle: String
+    /// Where its folder is.
+    var place: String?
     let reasonSymbol: String
     let reason: String
     let size: String?
@@ -280,6 +310,10 @@ struct TaskRow: View {
                 Text(title).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.ink).lineLimit(1)
                 Text(layout.isCompact ? shortSubtitle : subtitle)
                     .font(.system(size: 12.5)).foregroundStyle(Theme.dim).lineLimit(1)
+                if let place {
+                    // The end tells one copy from another, so a long one loses its middle.
+                    Text(place).font(.system(size: 12.5)).foregroundStyle(Theme.dim).lineLimit(1).truncationMode(.middle)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -367,11 +401,11 @@ extension WorkItem {
         return words.prefix(1).uppercased() + words.dropFirst()
     }
 
-    func subtitle(short: Bool) -> String {
+    func subtitle(short: Bool, namesFolder: Bool = true) -> String {
         var text = worktree.isMain ? worktree.branch ?? tr("no branch", "tanpa branch") : repo.lastPathComponent
         // The title is the branch, and people look for the folder they see in Finder.
         let folder = URL(fileURLWithPath: worktree.path).lastPathComponent
-        if !worktree.isMain, folder != repo.lastPathComponent, worktree.branch != nil { text += ", folder " + folder }
+        if namesFolder, !worktree.isMain, folder != repo.lastPathComponent, worktree.branch != nil { text += ", folder " + folder }
         if let lastCommit {
             text += (short ? ", " : tr(", last commit ", ", commit terakhir ")) + ago(lastCommit)
         }
@@ -405,6 +439,10 @@ extension WorkItem {
         }
         switch state {
         case .missing: return tr("The folder is gone", "Foldernya sudah tidak ada")
+        case .main where branchToReturnTo != nil:
+            let back = branchToReturnTo ?? ""
+            let merged = pullRequest.flatMap { $0.isInMain && $0.head == worktree.head ? $0 : nil }.map { "PR #\($0.number)" + tr(" merged", " sudah digabung") } ?? tr("Branch merged", "Branch sudah digabung")
+            return merged + (unsaved.map { ", " + $0 } ?? tr(", you can switch to \(back)", ", bisa pindah ke \(back)"))
         case .main: return unsaved ?? tr("Everything is committed", "Semua sudah di-commit")
         case .merged:
             if let unsaved { return tr("Merged, \(unsaved)", "Sudah digabung, \(unsaved)") }
@@ -419,7 +457,14 @@ extension WorkItem {
                     + (localOnlyFiles == [] ? "" : tr(", with local files", ", ada file lokal"))
             }
             return unsaved ?? tr("Just made, no changes yet", "Baru dibuat, belum ada perubahan")
-        case .detached: return isStale(now: Date()) ? tr("Not on any branch, untouched for long", "Tidak di branch mana pun, lama tidak disentuh") : tr("Not on any branch", "Tidak di branch mana pun")
+        case .detached:
+            let more = unsaved.map { ", " + $0 } ?? ""
+            if isDetachedMergedOnGitHub, let pullRequest { return "PR #\(pullRequest.number)" + tr(" merged", " sudah digabung") + more }
+            switch holder {
+            case .main: return tr("Everything committed is in the main version", "Semua commit-nya sudah ada di versi utama") + more
+            case .branch(let name): return tr("Same commits as branch ", "Commit-nya sama dengan branch ") + name + more
+            case nil: return tr("Not on any branch", "Tidak di branch mana pun") + (unsaved == nil && isStale(now: Date()) ? tr(", untouched for long", ", lama tidak disentuh") : more)
+            }
         case .unmerged(let ahead):
             if isStale(now: Date()) { return tr("Not merged, untouched for long", "Belum digabung, lama tidak disentuh") }
             if let unsaved { return unsaved }

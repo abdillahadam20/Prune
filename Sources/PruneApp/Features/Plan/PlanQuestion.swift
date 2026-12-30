@@ -11,6 +11,8 @@ struct PlanQuestion: View {
     @State private var listHeight: CGFloat = 0
     /// Files of the apps to uninstall that stay after all.
     @State private var kept: Set<URL> = []
+    /// Files that may belong to the app, and that the user wants gone too.
+    @State private var added: Set<URL> = []
 
     private var worktrees: [PlanItem] { items.filter(\.isWorktree) }
     private var caches: [PlanItem] { items.filter(\.isCache) }
@@ -25,7 +27,7 @@ struct PlanQuestion: View {
 
     private func asChosen(_ item: PlanItem) -> PlanItem {
         guard case .uninstall(let app) = item.target else { return item }
-        let chosen = app.keeping(kept)
+        let chosen = app.adding(added).keeping(kept)
         return PlanItem(target: .uninstall(chosen), bytes: chosen.bytes)
     }
 
@@ -160,25 +162,45 @@ struct PlanQuestion: View {
     private func leftovers(of app: InstalledApp) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(app.leftovers, id: \.self) { file in
-                let isKept = kept.contains(file)
-                let path = NSString(string: file.path).abbreviatingWithTildeInPath
-                Button { if isKept { kept.remove(file) } else { kept.insert(file) } } label: {
-                    HStack(spacing: 9) {
-                        CheckBox(isOn: !isKept)
-                        Text(path).foregroundStyle(isKept ? Theme.dim : Theme.ink).lineLimit(1).truncationMode(.middle)
-                        Spacer(minLength: 6)
-                        if let size = app.leftoverSizes[file] { Text(ByteFormat.gigabytes(size)).monospacedDigit().fixedSize() }
-                    }
-                    .font(.system(size: 12.5))
-                    .frame(minHeight: 25)
-                    .contentShape(Rectangle())
+                leftover(file, of: app, isTicked: !kept.contains(file)) { kept.formSymmetricDifference([file]) }
+            }
+            if !app.possibleLeftovers.isEmpty {
+                Text(possibleNote(app)).font(.system(size: 12.5)).foregroundStyle(Theme.dim)
+                    .fixedSize(horizontal: false, vertical: true).padding(.top, 8).padding(.bottom, 4)
+                ForEach(app.possibleLeftovers, id: \.self) { file in
+                    leftover(file, of: app, isTicked: added.contains(file)) { added.formSymmetricDifference([file]) }
                 }
-                .buttonStyle(RowStyle())
-                .help(path)
-                .accessibilityAddTraits(isKept ? [] : .isSelected)
+                .disabled(app.possibleUsedBy != nil)
             }
         }
         .padding(.leading, 2).padding(.top, -3)
+    }
+
+    private func possibleNote(_ app: InstalledApp) -> String {
+        if let program = app.possibleUsedBy {
+            return tr("These may belong to \(app.name) too, but \(program) is running from them, so they stay. To remove them as well, cancel, stop \(program) and scan again.",
+                      "Ini mungkin juga milik \(app.name), tapi \(program) sedang berjalan dari sini, jadi tidak ikut dihapus. Kalau mau ikut dihapus, batalkan, hentikan \(program), lalu pindai ulang.")
+        }
+        return tr("These have the same name and may belong to \(app.name), or to another tool. Tick them only if you no longer need them.",
+                  "Namanya sama, jadi mungkin milik \(app.name), mungkin juga milik alat lain. Centang hanya kalau sudah tidak kamu butuhkan.")
+    }
+
+    private func leftover(_ file: URL, of app: InstalledApp, isTicked: Bool, toggle: @escaping () -> Void) -> some View {
+        let path = NSString(string: file.path).abbreviatingWithTildeInPath
+        return Button(action: toggle) {
+            HStack(spacing: 9) {
+                CheckBox(isOn: isTicked)
+                Text(path).foregroundStyle(isTicked ? Theme.ink : Theme.dim).lineLimit(1).truncationMode(.middle)
+                Spacer(minLength: 6)
+                if let size = app.leftoverSizes[file] { Text(ByteFormat.gigabytes(size)).monospacedDigit().fixedSize() }
+            }
+            .font(.system(size: 12.5))
+            .frame(minHeight: 25)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(RowStyle())
+        .help(path)
+        .accessibilityAddTraits(isTicked ? .isSelected : [])
     }
 
     @ViewBuilder private func group(_ heading: String, _ items: [PlanItem], _ note: String, isWarning: Bool = false) -> some View {

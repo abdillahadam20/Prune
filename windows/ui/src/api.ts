@@ -27,6 +27,10 @@ export interface WorkItem {
   createdAt: number | null
   /** Every uncommitted file was in the main branch exactly like this at some time. */
   hasOnlyMainFiles: boolean
+  /** Only for `detached`: what else has its commits. Null means that they may exist only here. */
+  holder: { kind: 'main' | 'branch'; name: string } | null
+  /** Only for the project's own folder, while it is on another branch than the main one: where that branch stands. */
+  ownBranch: State | null
   servers: RunningServer[]
   /** Only when the user turned on GitHub. */
   pullRequest: PullRequest | null

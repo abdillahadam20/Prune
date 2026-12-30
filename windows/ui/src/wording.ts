@@ -30,8 +30,8 @@ export function displayName(item: WorkItem) {
 const folderPart = ({ repo, worktree }: WorkItem) =>
   worktree.isMain || !worktree.branch || folderName(worktree.path) === folderName(repo) ? '' : `, folder ${folderName(worktree.path)}`
 
-export const subtitle = (item: WorkItem) =>
-  (item.worktree.isMain ? item.worktree.branch ?? tr('no branch', 'tanpa branch') : folderName(item.repo)) + folderPart(item) + (item.lastCommit ? tr(', last commit ', ', commit terakhir ') + ago(item.lastCommit) : '')
+export const subtitle = (item: WorkItem, namesFolder = true) =>
+  (item.worktree.isMain ? item.worktree.branch ?? tr('no branch', 'tanpa branch') : folderName(item.repo)) + (namesFolder ? folderPart(item) : '') + (item.lastCommit ? tr(', last commit ', ', commit terakhir ') + ago(item.lastCommit) : '')
 
 export const groups: Record<Category, { title: () => string; icon: typeof Check; tint: string }> = {
   active: { title: () => tr('In progress', 'Sedang dikerjakan'), icon: GitBranch, tint: 'text-blue bg-blue/12' },
@@ -42,6 +42,18 @@ export const groups: Record<Category, { title: () => string; icon: typeof Check;
 /** Merged on GitHub in a way git cannot see, such as a squash. The last commit here must be the one GitHub merged. */
 export const isMergedOnGitHub = ({ state, worktree, pullRequest }: WorkItem) =>
   state.kind === 'unmerged' && !!pullRequest?.isInMain && pullRequest.head !== '' && pullRequest.head === worktree.head
+
+/** Without a branch, but GitHub merged the branch that holds the same commits. */
+const isDetachedMergedOnGitHub = (item: WorkItem) => item.state.kind === 'detached' && isMergedPull(item)
+export const isDetachedInMain = (item: WorkItem) => item.state.kind === 'detached' && (item.holder?.kind === 'main' || isDetachedMergedOnGitHub(item))
+
+const isMergedPull = ({ worktree, pullRequest }: WorkItem) => !!pullRequest?.isInMain && pullRequest.head !== '' && pullRequest.head === worktree.head
+/** The project's own folder, still on a branch that is merged. The name of the main branch it can go back to. */
+export function branchToReturnTo(item: WorkItem): string | null {
+  if (!item.worktree.isMain) return null
+  if (item.ownBranch?.kind === 'merged') return item.ownBranch.into.replace(/^origin\//, '')
+  return item.ownBranch?.kind === 'unmerged' && isMergedPull(item) ? item.pullRequest!.base : null
+}
 
 export const portText = ({ ports }: RunningServer) => `port ${ports.join(', ')}`
 
@@ -96,11 +108,22 @@ export function reason(item: WorkItem): string {
   }
   switch (item.state.kind) {
     case 'missing': return tr('The folder is gone', 'Foldernya sudah tidak ada')
-    case 'main': return unsaved ?? tr('Everything is committed', 'Semua sudah di-commit')
+    case 'main': {
+      const back = branchToReturnTo(item)
+      if (back) return (item.pullRequest && isMergedPull(item) ? `PR #${item.pullRequest.number}${tr(' merged', ' sudah digabung')}` : tr('Branch merged', 'Branch sudah digabung'))
+        + (unsaved ? `, ${unsaved}` : tr(`, you can switch to ${back}`, `, bisa pindah ke ${back}`))
+      return unsaved ?? tr('Everything is committed', 'Semua sudah di-commit')
+    }
     case 'noCommits':
       if (isLeftEmpty(item)) return tr('Empty, made ', 'Kosong, dibuat ') + ago(item.createdAt!) + (hasNothingOwn(item) ? '' : tr(', with local files', ', ada file lokal'))
       return unsaved ?? tr('Just made, no changes yet', 'Baru dibuat, belum ada perubahan')
-    case 'detached': return isStale ? tr('Not on any branch, untouched for long', 'Tidak di branch mana pun, lama tidak disentuh') : tr('Not on any branch', 'Tidak di branch mana pun')
+    case 'detached': {
+      const more = unsaved ? `, ${unsaved}` : ''
+      if (item.pullRequest && isDetachedMergedOnGitHub(item)) return `PR #${item.pullRequest.number}${tr(' merged', ' sudah digabung')}${more}`
+      if (item.holder?.kind === 'main') return tr('Everything committed is in the main version', 'Semua commit-nya sudah ada di versi utama') + more
+      if (item.holder) return tr('Same commits as branch ', 'Commit-nya sama dengan branch ') + item.holder.name + more
+      return tr('Not on any branch', 'Tidak di branch mana pun') + (!unsaved && isStale ? tr(', untouched for long', ', lama tidak disentuh') : more)
+    }
     case 'merged': {
       if (unsaved) return tr(`Merged, ${unsaved}`, `Sudah digabung, ${unsaved}`)
       if (item.worktree.isLocked) return tr('Merged, but locked', 'Sudah digabung, tapi dikunci')

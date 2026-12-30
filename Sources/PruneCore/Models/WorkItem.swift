@@ -15,6 +15,11 @@ public enum WorkState: Equatable, Sendable {
     case missing
 }
 
+/// What else holds the commits of a worktree without a branch of its own.
+public enum CommitHolder: Equatable, Sendable {
+    case main(String), branch(String)
+}
+
 public enum WorkCategory: CaseIterable, Sendable {
     case active, done, needsCheck
 }
@@ -34,6 +39,10 @@ public struct WorkItem: Equatable, Sendable {
     public var createdAt: Date?
     /// Every uncommitted file was in the main branch exactly like this at some time.
     public var hasOnlyMainFiles: Bool
+    /// Only for `.detached`. Nil means that its commits may exist only here.
+    public var holder: CommitHolder?
+    /// Only for the project's own folder, while it is on another branch than the main one: where that branch stands.
+    public var ownBranch: WorkState?
     /// Programs that wait on a port and work inside the folder.
     public var servers: [RunningServer] = []
     /// Only when the user turned on GitHub.
@@ -62,6 +71,37 @@ public struct WorkItem: Equatable, Sendable {
     /// Everything committed here is in the main branch.
     public var isMerged: Bool {
         if case .merged = state { true } else { isMergedOnGitHub }
+    }
+
+    /// Without a branch, but the main version has its commits. Never "done": someone may have just opened it to look at main.
+    public var isDetachedInMain: Bool {
+        guard state == .detached else { return false }
+        if case .main = holder { return true }
+        return isDetachedMergedOnGitHub
+    }
+
+    /// The pull request is the one of the branch that holds the same commits.
+    public var isDetachedMergedOnGitHub: Bool {
+        guard state == .detached, let pullRequest else { return false }
+        return pullRequest.isInMain && pullRequest.head == worktree.head
+    }
+
+    /// The project's own folder, still on a branch that is merged. The name of the main branch it can go back to.
+    public var branchToReturnTo: String? {
+        guard worktree.isMain else { return nil }
+        switch ownBranch {
+        case .merged(let base): return base.hasPrefix("origin/") ? String(base.dropFirst("origin/".count)) : base
+        case .unmerged:
+            guard let pullRequest, pullRequest.isInMain, pullRequest.head == worktree.head else { return nil }
+            return pullRequest.base
+        default: return nil
+        }
+    }
+
+    /// The branch whose pull request tells about this work.
+    var branchOnGitHub: String? {
+        if case .branch(let name) = holder { return name }
+        return worktree.branch
     }
 
     public static let staleAfter: TimeInterval = 30 * 24 * 3600
@@ -96,7 +136,7 @@ public struct WorkItem: Equatable, Sendable {
         case .main:
             return .active
         case .merged, .noCommits, .unmerged, .detached:
-            return isStale(now: now) || isLeftEmpty(now: now) || hasOnlyMainFiles ? .needsCheck : .active
+            return isStale(now: now) || isLeftEmpty(now: now) || hasOnlyMainFiles || isDetachedInMain ? .needsCheck : .active
         }
     }
 }

@@ -375,7 +375,7 @@ final class AppState {
     private func loadPullRequests() async {
         guard showsPullRequests, !isLoadingPullRequests else { return }
         isLoadingPullRequests = true
-        async let scan = PullRequestScanner.scan(openWork)
+        async let scan = PullRequestScanner.scan(work?.items ?? [])
         async let own = PullRequestScanner.own()
         let (found, mine) = await (scan, own)
         isLoadingPullRequests = false
@@ -521,6 +521,9 @@ final class AppState {
     /// Tasks in the picked folder.
     var shownWork: [WorkItem] { openWork.filter(isShown) }
 
+    /// Projects in the picked folder that are still on a branch that is merged.
+    var projectsOnMergedBranch: [WorkItem] { (work?.items ?? []).filter { isShown($0) && $0.branchToReturnTo != nil } }
+
     /// Servers in the picked folder, each with the task or project it works in.
     var shownServers: [(server: RunningServer, item: WorkItem)] {
         (work?.items ?? []).filter(isShown).flatMap { item in item.servers.map { ($0, item) } }.sorted { $0.0.ports[0] < $1.0.ports[0] }
@@ -536,7 +539,7 @@ final class AppState {
         guard canRunPlan else { return }
         isScanningWork = true
         var scan = await WorkScanner.scan(roots: workRoots)
-        let known = Dictionary(openWork.map { ($0.worktree.path, $0.pullRequest) }) { first, _ in first }
+        let known = Dictionary((work?.items ?? []).map { ($0.worktree.path, $0.pullRequest) }) { first, _ in first }
         for index in scan.items.indices { scan.items[index].pullRequest = known[scan.items[index].worktree.path] ?? nil }
         take(scan)
         let new = scan.items.filter { $0.state != .missing && storage?.worktrees[$0.worktree.path] == nil }.map { URL(fileURLWithPath: $0.worktree.path) }

@@ -170,3 +170,66 @@ struct Sandbox {
     """
     #expect(WorktreeScanner.parse(porcelain: porcelain).map(\.isPrunable) == [false, true])
 }
+
+@Test func tellsWhoElseHoldsWorkWithoutABranch() throws {
+    let box = try Sandbox()
+    defer { box.remove() }
+    try FileManager.default.createDirectory(at: box.folder("app"), withIntermediateDirectories: true)
+    try box.git(["init", "-q", "-b", "main"], in: "app")
+    try box.commit("readme", in: "app")
+    try box.git(["worktree", "add", "-q", "--detach", "../look"], in: "app")
+    try box.git(["worktree", "add", "-q", "-b", "fix/total", "../fix"], in: "app")
+    try box.commit("one", in: "fix")
+    try box.git(["worktree", "add", "-q", "--detach", "../older", "fix/total"], in: "app")
+    try box.commit("two", in: "fix")
+    try box.git(["branch", "a-later-one", "fix/total"], in: "app")
+    try box.git(["worktree", "add", "-q", "--detach", "../qa", "fix/total"], in: "app")
+    try box.git(["branch", "-D", "a-later-one"], in: "app")
+    try box.git(["worktree", "add", "-q", "--detach", "../alone"], in: "app")
+    try box.commit("three", in: "alone")
+
+    let items = Dictionary(uniqueKeysWithValues: WorkScanner.inspect(repo: box.folder("app"), processes: [])
+        .map { (URL(fileURLWithPath: $0.worktree.path).lastPathComponent, $0) })
+    #expect(items["look"]?.holder == .main("main") && items["look"]?.category() == .needsCheck)
+    #expect(items["qa"]?.holder == .branch("fix/total") && items["qa"]?.category() == .active)
+    #expect(items["older"]?.holder == .branch("fix/total"))
+    #expect(items["alone"]?.state == .detached && items["alone"]?.holder == nil && items["alone"]?.category() == .active)
+    #expect(items["fix"]?.holder == nil && items["fix"]?.branchOnGitHub == "fix/total")
+
+    // GitHub merged the branch: the copy that was only for testing it is no longer in progress, and never ticked by Prune.
+    var copy = try #require(items["qa"])
+    #expect(copy.branchOnGitHub == "fix/total")
+    copy.pullRequest = PullRequest(number: 84, url: URL(string: "https://github.com/a/b/pull/84")!, state: .merged, isApproved: true,
+                                   changesRequested: false, hasFailedChecks: false, head: copy.worktree.head, base: "main", isInMain: true)
+    #expect(copy.isDetachedInMain && !copy.isMerged && copy.category() == .needsCheck)
+    copy.pullRequest?.head = "0000"
+    #expect(!copy.isDetachedInMain && copy.category() == .active)
+}
+
+@Test func tellsAProjectThatStayedOnAMergedBranch() throws {
+    let box = try Sandbox()
+    defer { box.remove() }
+    try FileManager.default.createDirectory(at: box.folder("app"), withIntermediateDirectories: true)
+    try box.git(["init", "-q", "-b", "main"], in: "app")
+    try box.commit("readme", in: "app")
+    let project = { try #require(WorkScanner.inspect(repo: box.folder("app"), processes: []).first) }
+    #expect(try project().ownBranch == nil && project().branchToReturnTo == nil)
+
+    try box.git(["switch", "-q", "-c", "feat/size"], in: "app")
+    #expect(try project().branchToReturnTo == nil)
+    try box.commit("size", in: "app")
+    var item = try project()
+    #expect(item.ownBranch == .unmerged(ahead: 1) && item.branchToReturnTo == nil)
+    // GitHub merged it, and git here does not know yet.
+    item.pullRequest = PullRequest(number: 7, url: URL(string: "https://github.com/a/b/pull/7")!, state: .merged, isApproved: true,
+                                   changesRequested: false, hasFailedChecks: false, head: item.worktree.head, base: "main", isInMain: true)
+    #expect(item.branchToReturnTo == "main" && !item.canBeRemoved && item.category() == .active)
+    item.pullRequest?.head = "0000"
+    #expect(item.branchToReturnTo == nil)
+
+    try box.git(["branch", "-f", "main", "feat/size"], in: "app")
+    #expect(try project().branchToReturnTo == "main")
+    // Merged often, never finished.
+    try box.git(["branch", "-m", "develop"], in: "app")
+    #expect(try project().branchToReturnTo == nil)
+}

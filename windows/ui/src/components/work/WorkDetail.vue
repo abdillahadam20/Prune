@@ -6,7 +6,7 @@ import { git, openGit, selectCommit } from '../../git'
 import { ago, counted, gigabytes, tr } from '../../language'
 import { pullSummary } from '../../pulls'
 import { go, planItemOf, state } from '../../state'
-import { displayName, groups, isMergedOnGitHub, leftoverAdvice, localNotes, reason, subtitle } from '../../wording'
+import { branchToReturnTo, displayName, groups, isDetachedInMain, isMergedOnGitHub, leftoverAdvice, localNotes, reason, subtitle } from '../../wording'
 import ActionButton from './ActionButton.vue'
 import DetailList from './DetailList.vue'
 import DetailPage from './DetailPage.vue'
@@ -37,7 +37,7 @@ const planItem = computed(() => planItemOf(props.item))
 const statement = computed(() => {
   const { item } = props
   if (item.runningProgram) return tr(`${item.runningProgram} is working here right now.`, `${item.runningProgram} sedang bekerja di sini.`)
-  if (item.worktree.isMain) return item.uncommittedFiles === 0 ? tr('Everything in this project is committed.', 'Semua isi proyek ini sudah di-commit.') : `${reason(item)}.`
+  if (item.worktree.isMain) return item.uncommittedFiles === 0 && !branchToReturnTo(item) ? tr('Everything in this project is committed.', 'Semua isi proyek ini sudah di-commit.') : `${reason(item)}.`
   if (item.category === 'active') return tr('This task is still in progress.', 'Pekerjaan ini masih berjalan.')
   if (item.category === 'needsCheck') return `${reason(item)}.`
   return isMissing.value ? tr("The folder is gone, only git's record is left.", 'Foldernya sudah tidak ada, tinggal catatannya di git.')
@@ -65,6 +65,13 @@ const advice = computed(() => {
   if (isMerged) return item.localOnlyFiles
     ? tr('The code is merged, but the files below are not in git and differ from your main folder. Deleting the task would lose them. Copy what you need to the main folder, then scan again.', 'Kodenya sudah digabung, tapi file di bawah ini tidak ada di git dan berbeda dengan yang di folder utama. Kalau pekerjaan ini dihapus, file itu hilang. Salin yang kamu butuhkan ke folder utama, lalu pindai ulang.')
     : tr('The code is merged, but Prune could not check for files that exist only here. Look inside before you delete it.', 'Kodenya sudah digabung, tapi Prune tidak bisa memeriksa apakah ada file yang cuma ada di sini. Lihat dulu isinya sebelum dihapus.')
+  if (item.state.kind === 'detached') {
+    if (isDetachedInMain(item)) return item.localOnlyFiles?.length === 0
+      ? tr('It has no branch of its own, and the main version already has its commits. Prune does not tick it for you. Add it to the plan if you no longer need it.', 'Tidak punya branch sendiri, dan commit-nya sudah ada di versi utama. Prune tidak mencentangnya sendiri. Masukkan ke rencana kalau sudah tidak dibutuhkan.')
+      : tr('The main version already has its commits, but some files here may exist only in this folder. Copy what you need first.', 'Commit-nya sudah ada di versi utama, tapi bisa jadi ada file yang cuma ada di folder ini. Salin dulu yang kamu butuhkan.')
+    if (item.holder) return tr(`It has no branch of its own. Its commits are also on ${item.holder.name}, and that branch stays if you delete this folder.`, `Tidak punya branch sendiri. Commit-nya juga ada di ${item.holder.name}, dan branch itu tetap ada kalau folder ini kamu hapus.`)
+    return tr('No branch holds its commits. If you delete it, they can be lost. Make a branch from it first if you want to keep them.', 'Tidak ada branch yang menyimpan commit-nya. Kalau dihapus, commit itu bisa hilang. Buat branch dulu dari sini kalau mau disimpan.')
+  }
   return tr('Its commits are not in the main version yet, so Prune does not tick it for you. If you delete it, the branch stays.', 'Isinya belum masuk ke versi utama, jadi Prune tidak mencentangnya sendiri. Kalau kamu hapus, branch-nya tetap ada.')
 })
 
