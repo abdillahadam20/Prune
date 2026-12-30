@@ -24,3 +24,5 @@ Kalau ada yang berbeda, barisnya memberi tahu:
 Daftarnya bisa diurutkan menurut ukuran, nama, atau tanggal pasang.
 
 Sebelum uninstall dijalankan, Prune menampilkan sisa file tiap app beserta ukurannya. Lepas centang untuk yang mau disimpan, misalnya kalau app itu nanti mau dipasang lagi.
+
+Sebagian app juga menyimpan file di folder seperti `.config` dan `.local`. Prune menemukannya dari nama saja, dan bisa jadi pemiliknya alat lain yang namanya sama, jadi file itu ditampilkan tanpa centang. Selama masih ada program yang berjalan dari sana, file itu tidak dihapus. Hentikan programnya lalu pindai ulang kalau mau ikut dihapus.
