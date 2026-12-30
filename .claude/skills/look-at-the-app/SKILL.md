@@ -26,7 +26,7 @@ Tell the user before a window opens on their screen, and close only the copy you
 
 | Address | Shows |
 | --- | --- |
-| `?update=0.9.0` | a newer version |
+| `?update=0.11.0` | a newer version |
 | `?drives=1` | a PC with one disk |
 | `?icons=1` | app icons |
 | `?slow=2000` | every scan 2 seconds slower |

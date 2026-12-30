@@ -1,10 +1,19 @@
 ---
 title: Yang baru
 description: Apa saja yang berubah di tiap versi Prune, untuk Mac, Windows, dan Linux.
-updated: "2026-12-28"
+updated: "2026-12-30"
 ---
 
 Prune memberi tahu sendiri kalau ada versi baru. Kamu juga bisa mengeceknya lewat ikon gerigi di kanan atas.
+
+## 0.10.0
+
+Uninstall di Mac lebih tuntas, dan Pekerjaan menunjukkan apa yang sudah digabung dan di mana letaknya.
+
+- **Uninstall di Mac.** Sebagian app menyimpan file di folder seperti `.config` dan `.local`. Sekarang Prune menampilkannya juga. Yang dikenali dari namanya saja tidak dicentang, karena bisa jadi milik alat lain. Selama masih ada program yang berjalan dari sana, file itu tidak dihapus.
+- **Lokasi pekerjaan.** Tiap pekerjaan menampilkan lokasi foldernya.
+- **Salinan tanpa branch.** Salinan yang tidak punya branch sendiri, misalnya untuk pengujian, sekarang menyebut branch mana yang punya commit yang sama. Kalau tidak ada, Prune memperingatkan bahwa commit-nya bisa hilang.
+- **Proyek di branch yang sudah digabung.** Daftar baru di Pekerjaan untuk folder proyek yang masih berada di branch yang pekerjaannya sudah masuk versi utama. Klik satu untuk pindah branch di Git. Prune tidak menghapus atau memindahkan apa pun di situ. Nyalakan **Pull request** supaya yang digabung di GitHub juga ketemu.
 
 ## 0.9.0
 

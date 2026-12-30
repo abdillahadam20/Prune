@@ -1,10 +1,19 @@
 ---
 title: What's new
 description: What changed in each version of Prune, for Mac, Windows and Linux.
-updated: "2026-12-28"
+updated: "2026-12-30"
 ---
 
 Prune tells you when there is a new version. You can also check with the gear at the top right.
+
+## 0.10.0
+
+Uninstall leaves less behind on a Mac, and Work shows what is merged and where it is.
+
+- **Uninstall on the Mac.** Some apps keep files in folders such as `.config` and `.local`. Prune now shows them too. What it knows only by its name is not ticked, because another tool could own it. While a program still runs from there, those files stay.
+- **Where a task is.** Each task in Work shows the place of its folder.
+- **Copies without a branch.** A copy without a branch of its own, such as one made for testing, now says which branch has the same commits. If none has them, Prune warns that they can be lost.
+- **Projects on a merged branch.** A new list in Work shows project folders that are still on a branch whose work is already in the main version. Click one to change branch in Git. Prune deletes and moves nothing there. Turn on **Pull requests** to find the ones merged on GitHub too.
 
 ## 0.9.0
 
