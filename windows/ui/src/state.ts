@@ -5,7 +5,7 @@ import { close, disk, measure, measureAgain } from './disk'
 import { nameOf, progress } from './folders'
 import { sameFolder, tr } from './language'
 import { loadPulls } from './pulls'
-import { displayName, folderName, removalBlocker, thingName } from './wording'
+import { branchToReturnTo, displayName, folderName, removalBlocker, thingName } from './wording'
 import { isLinux, keyOf, slash } from './system'
 
 export type Section = 'overview' | 'clean' | 'optimize' | 'uninstall' | 'disk' | 'work' | 'git'
@@ -100,6 +100,8 @@ const parentFolder = (path: string) => path.replace(/[\\/][^\\/]+[\\/]?$/, '')
 const isShown = (item: WorkItem) => !state.workFolder || sameFolder(parentFolder(item.repo), state.workFolder)
 /** Tasks in the picked folder. */
 export const shownWork = computed(() => openWork.value.filter(isShown))
+/** Projects in the picked folder that are still on a branch that is merged. */
+export const projectsOnMergedBranch = computed(() => (state.work?.items ?? []).filter((item) => isShown(item) && branchToReturnTo(item) !== null))
 /** Servers in the picked folder, each with the task or project it works in. */
 export const shownServers = computed(() => (state.work?.items ?? []).filter(isShown).flatMap((item) => item.servers.map((server) => ({ server, item }))).sort((a, b) => a.server.ports[0]! - b.server.ports[0]!))
 /** Folders that hold projects with open tasks or running servers, the one with the most tasks first. */

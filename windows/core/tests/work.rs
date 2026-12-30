@@ -4,7 +4,8 @@ mod common;
 
 use common::Sandbox;
 use prune_core::folder_size::FolderSize;
-use prune_core::work::{inspect_repo, now, parse, scan, WorkCategory, WorkState};
+use prune_core::pull_requests::{PullRequest, PullState};
+use prune_core::work::{inspect_repo, now, parse, scan, CommitHolder, WorkCategory, WorkState};
 use std::path::{Path, PathBuf};
 
 fn state(repo: &Path) -> (WorkState, WorkCategory) {
@@ -147,4 +148,49 @@ fn does_not_go_through_a_junction() {
     let made = Command::new("cmd").args(["/C", "mklink", "/J"]).arg(sandbox.0.join("box").join("link")).arg(sandbox.0.join("real")).output().unwrap();
     assert!(made.status.success());
     assert!(FolderSize::measure(&sandbox.0.join("box")).total() < 100_000);
+}
+
+#[test]
+fn tells_who_else_holds_work_without_a_branch() {
+    let box_ = Sandbox::new();
+    let app = box_.repo();
+    box_.git("app", &["worktree", "add", "-q", "--detach", "../look"]);
+    box_.commit("fix", "one");
+    box_.git("app", &["worktree", "add", "-q", "--detach", "../qa", "fix"]);
+    box_.git("app", &["worktree", "add", "-q", "--detach", "../alone"]);
+    box_.commit("alone", "two");
+    let items = inspect_repo(&app, &[]);
+    let of = |name: &str| items.iter().find(|item| item.worktree.path.ends_with(name)).unwrap().clone();
+
+    assert_eq!((of("look").holder, of("look").category(now())), (Some(CommitHolder::Main("main".into())), WorkCategory::NeedsCheck));
+    assert_eq!((of("alone").holder, of("alone").category(now())), (None, WorkCategory::Active));
+    assert_eq!(of("fix").holder, None);
+    let mut copy = of("qa");
+    assert_eq!((copy.holder.clone(), copy.category(now())), (Some(CommitHolder::Branch("fix".into())), WorkCategory::Active));
+    assert_eq!(copy.branch_on_github().map(String::as_str), Some("fix"));
+    // GitHub merged the branch: the copy is no longer in progress, and never ticked by Prune.
+    copy.pull_request = Some(PullRequest { number: 84, url: String::new(), state: PullState::Merged, is_approved: true, changes_requested: false,
+        has_failed_checks: false, head: copy.worktree.head.clone(), base: "main".into(), is_in_main: true });
+    assert_eq!(copy.category(now()), WorkCategory::NeedsCheck);
+}
+
+#[test]
+fn tells_a_project_that_stayed_on_a_merged_branch() {
+    let box_ = Sandbox::new();
+    let app = box_.repo();
+    let project = || inspect_repo(&app, &[]).remove(0);
+    assert_eq!(project().branch_to_return_to(), None);
+    box_.git("app", &["switch", "-q", "-c", "feat/size"]);
+    box_.commit("app", "size");
+    let mut item = project();
+    assert_eq!((item.own_branch.clone(), item.branch_to_return_to()), (Some(WorkState::Unmerged { ahead: Some(1) }), None));
+    // GitHub merged it, and git here does not know yet.
+    item.pull_request = Some(PullRequest { number: 7, url: String::new(), state: PullState::Merged, is_approved: true, changes_requested: false,
+        has_failed_checks: false, head: item.worktree.head.clone(), base: "main".into(), is_in_main: true });
+    assert_eq!((item.branch_to_return_to(), item.can_be_removed(), item.category(now())), (Some("main"), false, WorkCategory::Active));
+    box_.git("app", &["branch", "-f", "main", "feat/size"]);
+    assert_eq!(project().branch_to_return_to(), Some("main"));
+    // Merged often, never finished.
+    box_.git("app", &["branch", "-m", "develop"]);
+    assert_eq!(project().branch_to_return_to(), None);
 }

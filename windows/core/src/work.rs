@@ -39,6 +39,11 @@ pub enum WorkState {
     Missing,
 }
 
+/// What else holds the commits of a worktree without a branch of its own.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase", tag = "kind", content = "name")]
+pub enum CommitHolder { Main(String), Branch(String) }
+
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum WorkCategory { Active, Done, NeedsCheck }
@@ -61,11 +66,18 @@ pub struct WorkItem {
     pub created_at: Option<i64>,
     /// Every uncommitted file was in the main branch exactly like this at some time.
     pub has_only_main_files: bool,
+    /// Only for `Detached`. None means that its commits may exist only here.
+    pub holder: Option<CommitHolder>,
+    /// Only for the project's own folder, while it is on another branch than the main one: where that branch stands.
+    pub own_branch: Option<WorkState>,
     /// Programs that wait on a port and work inside the folder.
     pub servers: Vec<RunningServer>,
     /// Only when the user turned on GitHub.
     pub pull_request: Option<PullRequest>,
 }
+
+/// Branches that are merged again and again, and still not finished.
+const LONG_LIVED: &[&str] = &["main", "master", "trunk", "develop", "development", "dev", "staging"];
 
 const STALE_AFTER: i64 = 30 * 24 * 3600;
 const EMPTY_AFTER: i64 = 3 * 24 * 3600;
@@ -88,6 +100,29 @@ impl WorkItem {
             && self.pull_request.as_ref().is_some_and(|pull| pull.is_in_main && !pull.head.is_empty() && pull.head == self.worktree.head)
     }
 
+    /// Without a branch, but the main version has its commits. Never "done": someone may have just opened it to look at main.
+    /// On GitHub it goes by the pull request of the branch that holds the same commits.
+    pub fn is_detached_in_main(&self) -> bool {
+        self.state == WorkState::Detached && (matches!(self.holder, Some(CommitHolder::Main(_)))
+            || self.pull_request.as_ref().is_some_and(|pull| pull.is_in_main && !pull.head.is_empty() && pull.head == self.worktree.head))
+    }
+
+    /// The project's own folder, still on a branch that is merged. The name of the main branch it can go back to.
+    pub fn branch_to_return_to(&self) -> Option<&str> {
+        if !self.worktree.is_main { return None }
+        match self.own_branch.as_ref()? {
+            WorkState::Merged { into } => Some(into.strip_prefix("origin/").unwrap_or(into)),
+            WorkState::Unmerged { .. } => self.pull_request.as_ref()
+                .filter(|pull| pull.is_in_main && !pull.head.is_empty() && pull.head == self.worktree.head).map(|pull| pull.base.as_str()),
+            _ => None,
+        }
+    }
+
+    /// The branch whose pull request tells about this work.
+    pub fn branch_on_github(&self) -> Option<&String> {
+        if let Some(CommitHolder::Branch(name)) = &self.holder { Some(name) } else { self.worktree.branch.as_ref() }
+    }
+
     /// Whether the user may still remove it by hand when it is not finished. Never pre-ticked, always asked.
     pub fn can_be_removed(&self) -> bool {
         !self.worktree.is_main && self.state != WorkState::Missing && !self.worktree.is_locked && self.running_program.is_none()
@@ -106,7 +141,7 @@ impl WorkItem {
                 if self.worktree.is_locked || !has_drive(&self.worktree.path) { WorkCategory::NeedsCheck } else { WorkCategory::Done }
             }
             WorkState::Main => WorkCategory::Active,
-            _ => if self.is_stale(now) || self.is_left_empty(now) || self.has_only_main_files { WorkCategory::NeedsCheck } else { WorkCategory::Active },
+            _ => if self.is_stale(now) || self.is_left_empty(now) || self.has_only_main_files || self.is_detached_in_main() { WorkCategory::NeedsCheck } else { WorkCategory::Active },
         }
     }
 }
@@ -216,6 +251,8 @@ fn inspect(tree: Worktree, repo: &Path, bases: &[String], processes: &[RunningPr
     } else {
         WorkState::Detached
     };
+    let own_branch = tree.branch.as_ref().filter(|branch| state == WorkState::Main && !is_base(branch) && !LONG_LIVED.contains(&branch.as_str()))
+        .map(|branch| branch_state(branch, &tree.head, repo, bases));
     let uncommitted_files = if exists { uncommitted_files(&tree.path) } else { Some(0) };
     let is_in_main = matches!(state, WorkState::Merged { .. } | WorkState::NoCommits);
     WorkItem {
@@ -223,6 +260,8 @@ fn inspect(tree: Worktree, repo: &Path, bases: &[String], processes: &[RunningPr
         uncommitted_files,
         created_at: std::fs::metadata(&tree.path).and_then(|meta| meta.created()).ok().and_then(|date| Some(date.duration_since(UNIX_EPOCH).ok()?.as_secs() as i64)),
         has_only_main_files: is_in_main && uncommitted_files != Some(0) && has_only_main_files(&tree.path, bases.first()),
+        holder: if state == WorkState::Detached { holder(&tree.head, repo, bases) } else { None },
+        own_branch,
         servers: vec![],
         last_commit: git(&["log", "-1", "--format=%ct", &tree.head], repo).and_then(|text| text.trim().parse().ok()),
         local_only_files: if exists && !tree.is_main { local_only_files(&tree.path, repo) } else { Some(vec![]) },
@@ -231,6 +270,17 @@ fn inspect(tree: Worktree, repo: &Path, bases: &[String], processes: &[RunningPr
         state,
         pull_request: None,
     }
+}
+
+/// The main version or a branch that has this commit, first the one that ends in it.
+pub fn holder(head: &str, repo: &Path, bases: &[String]) -> Option<CommitHolder> {
+    if head.is_empty() { return None }
+    if let Some(base) = bases.iter().find(|base| git_succeeds(&["merge-base", "--is-ancestor", head, base], repo)) { return Some(CommitHolder::Main(base.clone())) }
+    ["--points-at", "--contains"].into_iter().find_map(|question| {
+        let names = git(&["for-each-ref", "--count=1", "--format=%(refname:lstrip=2)", question, head, "refs/heads"], repo)?;
+        let name = names.trim();
+        (!name.is_empty()).then(|| CommitHolder::Branch(name.into()))
+    })
 }
 
 /// True when every uncommitted file was in `base` exactly like this at some time, so git still has it.

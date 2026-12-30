@@ -17,6 +17,12 @@ Work without git shows up too. **Folders that changed lately** lists folders in 
 
 Prune also says when every uncommitted file in a task is already in the main version. It still does not tick that task for you.
 
+Each task shows where its folder is. A task without a branch of its own, such as a copy made for testing, says which branch has the same commits. If no branch has them, deleting the folder can lose them, and its page says so.
+
+**Projects on a merged branch** lists project folders that are still on a branch whose work is already in the main version. Click one to switch branches in Git. Prune does not delete or switch anything there.
+
+Git on your computer only knows about merges it has downloaded. Click **Pull requests** at the top to let Prune ask GitHub as well.
+
 The round arrow next to each list checks your tasks again. That takes seconds, because sizes are not measured again.
 
 ## By folder

@@ -17,6 +17,12 @@ Pekerjaan tanpa git juga muncul. **Folder yang baru berubah** mendaftar folder d
 
 Prune juga memberi tahu kalau semua file yang belum di-commit di sebuah pekerjaan sudah ada di versi utama. Pekerjaan itu tetap tidak dicentang otomatis.
 
+Tiap pekerjaan menampilkan lokasi foldernya. Pekerjaan yang tidak punya branch sendiri, misalnya salinan untuk pengujian, menyebut branch mana yang punya commit yang sama. Kalau tidak ada, commit-nya bisa hilang saat foldernya dihapus, dan halamannya memberi tahu.
+
+**Proyek di branch yang sudah digabung** mendaftar folder proyek yang masih berada di branch yang pekerjaannya sudah masuk versi utama. Klik satu untuk pindah branch di Git. Prune tidak menghapus atau memindahkan apa pun di situ.
+
+Git di komputermu hanya tahu penggabungan yang sudah diunduh. Klik **Pull request** di bagian atas supaya Prune juga bertanya ke GitHub.
+
 Panah melingkar di samping tiap daftar mengecek ulang pekerjaanmu. Hanya butuh beberapa detik, karena ukurannya tidak dihitung lagi.
 
 ## Per folder

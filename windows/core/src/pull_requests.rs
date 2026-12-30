@@ -191,7 +191,7 @@ fn read(tasks: &[&WorkItem], repo: &Path, gh: &Path, accounts: &[Account]) -> Op
         let mut found = HashMap::new();
         let mut readable = true;
         for task in tasks {
-            let Some(branch) = &task.worktree.branch else { continue };
+            let Some(branch) = task.branch_on_github() else { continue };
             let arguments = ["pr", "list", "--head", branch, "--state", "all", "--limit", "10", "--json", FIELDS];
             let Some(json) = run_as(gh, &arguments, Some(repo), account) else { readable = false; break };
             if let Some(pull) = pick(&json, &task.worktree.head, &bases) {
@@ -208,7 +208,7 @@ pub fn of_tasks(items: &[WorkItem]) -> (HashMap<PathBuf, PullRequest>, Option<Pr
     let Some(gh) = executable() else { return (HashMap::new(), Some(Problem::NotInstalled)) };
     let Some(accounts) = accounts(&gh) else { return (HashMap::new(), Some(Problem::NotSignedIn)) };
     let tasks: Vec<&WorkItem> = items.iter()
-        .filter(|item| !item.worktree.is_main && item.worktree.branch.is_some() && item.state != WorkState::Missing)
+        .filter(|item| (!item.worktree.is_main || item.own_branch.is_some()) && item.branch_on_github().is_some() && item.state != WorkState::Missing)
         .collect();
     let mut groups: Vec<(&Path, Vec<&WorkItem>)> = Vec::new();
     for task in tasks {
@@ -228,6 +228,8 @@ pub fn of_tasks(items: &[WorkItem]) -> (HashMap<PathBuf, PullRequest>, Option<Pr
                     if !is_on_github(repo) { continue }
                     match read(tasks, repo, &gh, &accounts) {
                         Some(pulls) => found.lock().unwrap().extend(pulls),
+                        // Without a task in it, nobody waits for this project's answer.
+                        None if tasks.iter().all(|task| task.worktree.is_main) => {}
                         None => {
                             let name = repo.file_name().unwrap_or(repo.as_os_str());
                             unreadable.lock().unwrap().push(name.to_string_lossy().into_owned());

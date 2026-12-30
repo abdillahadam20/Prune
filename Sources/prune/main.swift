@@ -15,11 +15,18 @@ func describe(_ item: WorkItem) -> String {
     ago.locale = Locale(identifier: "id_ID")
     var parts: [String] = []
     switch item.state {
-    case .main: parts.append("folder utama repo")
+    case .main:
+        parts.append("folder utama repo")
+        if let base = item.branchToReturnTo { parts.append("branch-nya sudah digabung, bisa pindah ke \(base)") }
     case .merged(let base): parts.append("sudah digabung ke \(base)")
     case .noCommits: parts.append("belum ada commit")
     case .unmerged(let ahead): parts.append(ahead.map { "\($0) commit belum digabung" } ?? "belum digabung")
-    case .detached: parts.append("tidak di branch mana pun")
+    case .detached:
+        switch item.holder {
+        case .main(let base): parts.append("tanpa branch, commit-nya sudah ada di \(base)")
+        case .branch(let name): parts.append("tanpa branch, commit-nya ada di \(name)")
+        case nil: parts.append("tidak di branch mana pun")
+        }
     case .missing: parts.append("foldernya sudah tidak ada")
     }
     switch item.uncommittedFiles {

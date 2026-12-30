@@ -31,13 +31,32 @@ public enum WorktreeInspector {
         }
         let uncommitted = exists ? uncommittedFiles(in: folder) : 0
         let isInMain = switch state { case .merged, .noCommits: true; default: false }
-        return WorkItem(repo: repo, worktree: worktree, state: state,
-                        uncommittedFiles: uncommitted,
-                        lastCommit: commitDate(worktree.head, repo: repo),
-                        localOnlyFiles: exists && !worktree.isMain ? localOnlyFiles(in: folder, repo: repo) : [],
-                        runningProgram: ProcessScanner.main(in: worktree.path, among: processes),
-                        createdAt: exists ? try? folder.resourceValues(forKeys: [.creationDateKey]).creationDate : nil,
-                        hasOnlyMainFiles: isInMain && uncommitted != 0 && hasOnlyMainFiles(folder, base: bases.first))
+        var item = WorkItem(repo: repo, worktree: worktree, state: state,
+                            uncommittedFiles: uncommitted,
+                            lastCommit: commitDate(worktree.head, repo: repo),
+                            localOnlyFiles: exists && !worktree.isMain ? localOnlyFiles(in: folder, repo: repo) : [],
+                            runningProgram: ProcessScanner.main(in: worktree.path, among: processes),
+                            createdAt: exists ? try? folder.resourceValues(forKeys: [.creationDateKey]).creationDate : nil,
+                            hasOnlyMainFiles: isInMain && uncommitted != 0 && hasOnlyMainFiles(folder, base: bases.first))
+        if state == .main, let branch = worktree.branch, !longLived.contains(branch), !bases.contains(where: { localName($0) == branch }) {
+            item.ownBranch = branchState(branch: branch, head: worktree.head, repo: repo, bases: bases)
+        }
+        if state == .detached { item.holder = holder(of: worktree.head, repo: repo, bases: bases) }
+        return item
+    }
+
+    /// Branches that are merged again and again, and still not finished.
+    private static let longLived: Set<String> = ["main", "master", "trunk", "develop", "development", "dev", "staging"]
+
+    /// The main version or a branch that has this commit, first the one that ends in it.
+    static func holder(of head: String, repo: URL, bases: [String]) -> CommitHolder? {
+        guard !head.isEmpty else { return nil }
+        if let base = bases.first(where: { Shell.gitSucceeds(["merge-base", "--is-ancestor", head, $0], in: repo) }) { return .main(base) }
+        for question in ["--points-at", "--contains"] {
+            let names = try? Shell.git(["for-each-ref", "--count=1", "--format=%(refname:lstrip=2)", question, head, "refs/heads"], in: repo)
+            if let name = names?.trimmed, !name.isEmpty { return .branch(name) }
+        }
+        return nil
     }
 
     /// True when every uncommitted file was in `base` exactly like this at some time, so git still has it.

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Check, Folder, FolderPlus, GitPullRequest, Layers, LoaderCircle, Lock, Pencil } from 'lucide-vue-next'
+import { Check, Folder, FolderPlus, GitPullRequest, Layers, LoaderCircle, Lock, Pencil, Undo2 } from 'lucide-vue-next'
 import { computed, onUnmounted, ref, watch } from 'vue'
 import type { Category, WorkItem } from '../api'
 import { browser, contentsOf } from '../browser'
@@ -25,8 +25,9 @@ import WorkRow from '../components/work/WorkRow.vue'
 import { byKind, bytesOf, kinds } from '../files'
 import { progress, progresses } from '../folders'
 import { ago, counted, gigabytes, tr } from '../language'
+import { openGit } from '../git'
 import { pulls, setPulls } from '../pulls'
-import { allFolders as folders, checkWork, chooseMore, openWork, openWorkPage, planItemOf, planItems, rescan, shownServers, shownWork, state, total, type WorkFilter } from '../state'
+import { allFolders as folders, checkWork, chooseMore, go, openWork, openWorkPage, planItemOf, planItems, projectsOnMergedBranch, rescan, shownServers, shownWork, state, total, type WorkFilter } from '../state'
 import { displayName, groups, reason, removalBlocker, subtitle } from '../wording'
 
 const hasChosen = computed(() => state.chosenRoots.length > 0)
@@ -106,8 +107,9 @@ const sizeOf = (item: WorkItem) => {
   return found ? gigabytes(found.bytes) : ''
 }
 const blocker = (item: WorkItem) => (item.category === 'done' ? null : removalBlocker(item))
+function showInGit({ repo, worktree }: WorkItem) { openGit(repo, worktree.path); go('git') }
 const hasNoPlace = computed(() => !state.searchesHome && !hasChosen.value)
-const isEmpty = computed(() => !openWork.value.length && !folders.value.length && !hasChosen.value)
+const isEmpty = computed(() => !openWork.value.length && !folders.value.length && !hasChosen.value && !projectsOnMergedBranch.value.length)
 /** What all folders to look through hold together. */
 const placesPanel = computed(() => {
   const entries = (state.work?.places ?? []).flatMap((place) => contentsOf(place)?.entries ?? [])
@@ -151,9 +153,13 @@ const showsFolders = computed(() => filter.value === 'all' && !state.workFolder)
         <ServerList v-if="showsServers" :servers="shownServers" />
         <section v-for="list in lists" :key="list.category" class="mb-8">
           <GroupHeader :title="list.title()" :remark="remark(list.category, list.items.length)" :note="notes[list.category]()" can-refresh :is-refreshing="state.isScanning" @refresh="checkWork" />
-          <WorkRow v-for="item in list.items" :key="item.worktree.path" :icon="list.icon" :tint="list.tint" :title="displayName(item)" :subtitle="subtitle(item)" :reason="reason(item)" :size="sizeOf(item)" :hint="item.worktree.path" @open="openWorkPage(item.worktree.path)">
+          <WorkRow v-for="item in list.items" :key="item.worktree.path" :icon="list.icon" :tint="list.tint" :title="displayName(item)" :subtitle="subtitle(item, false)" :place="item.worktree.path" :reason="reason(item)" :size="sizeOf(item)" :hint="item.worktree.path" @open="openWorkPage(item.worktree.path)">
             <template #tick><PlanTick :item="planItemOf(item)" :name="displayName(item)" :blocker="blocker(item)" /></template>
           </WorkRow>
+        </section>
+        <section v-if="filter === 'all' && projectsOnMergedBranch.length" class="mb-8">
+          <GroupHeader :title="tr('Projects on a merged branch', 'Proyek di branch yang sudah digabung')" :remark="counted(projectsOnMergedBranch.length, 'project', 'proyek')" :note="tr('The work on this branch is in the main version, but the project folder is still on it. Click one to switch branches in Git. Nothing here is deleted.', 'Pekerjaan di branch ini sudah masuk versi utama, tapi folder proyeknya masih di branch itu. Klik untuk pindah branch di Git. Tidak ada yang dihapus di sini.')" />
+          <WorkRow v-for="item in projectsOnMergedBranch" :key="item.worktree.path" :icon="Undo2" tint="text-violet bg-violet/12" :title="displayName(item)" :subtitle="subtitle(item)" :place="item.worktree.path" :reason="reason(item)" :hint="item.worktree.path" @open="showInGit(item)" />
         </section>
         <PlacesList v-if="filter === 'folders'" @add="choose" />
         <p v-if="filter === 'all' && isEmpty" class="max-w-[520px] text-dim">{{ tr('Nothing changed in Desktop, Documents or Downloads in the last 30 days, and no git project has an open worktree. Click Folders to look through them, or choose another folder above.', 'Tidak ada yang berubah di Desktop, Documents, atau Downloads dalam 30 hari terakhir, dan tidak ada proyek git yang punya worktree terbuka. Klik kartu Folder untuk melihat isinya, atau pilih folder lain di atas.') }}</p>

@@ -55,6 +55,7 @@ private func hostile(_ box: Sandbox, _ path: String) throws {
     let items = WorkScanner.inspect(repo: app, processes: [])
     for item in items { _ = WorkDetailsScanner.details(of: item) }
     #expect(!items.isEmpty)
+    #expect(WorktreeInspector.holder(of: items[0].worktree.head, repo: app, bases: []) == .branch("main"))
     _ = try Shell.git(["log", "--shortstat", "-3"], in: app)
     _ = Shell.gitSucceeds(["branch", "other"], in: app)
     #expect(!FileManager.default.fileExists(atPath: box.folder("ran").path), "ran: \((try? String(contentsOf: box.folder("ran"), encoding: .utf8)) ?? "")")

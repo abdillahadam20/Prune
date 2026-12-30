@@ -12,7 +12,7 @@ function task(repo: string, branch: string, hours: number, category: Category, s
   return {
     repo: `C:\\Users\\dina\\Code\\${repo}`,
     worktree: { path: `C:\\Users\\dina\\Code\\${repo}-${branch.split('/').pop()}`, head: 'a1b2c3d', branch, isMain: false, isLocked: false },
-    state, category, uncommittedFiles: 0, lastCommit: Date.now() / 1000 - hours * 3600, localOnlyFiles: [], runningProgram: null, createdAt: Date.now() / 1000 - hours * 3600, hasOnlyMainFiles: false, servers: [], pullRequest: null, ...more,
+    state, category, uncommittedFiles: 0, lastCommit: Date.now() / 1000 - hours * 3600, localOnlyFiles: [], runningProgram: null, createdAt: Date.now() / 1000 - hours * 3600, hasOnlyMainFiles: false, holder: null, ownBranch: null, servers: [], pullRequest: null, ...more,
   }
 }
 
@@ -42,6 +42,7 @@ const mainOf = (repo: string, hours: number, uncommittedFiles = 0): WorkItem => 
   const item = task(repo, 'main', hours, 'active', { kind: 'main' }, { uncommittedFiles })
   return { ...item, worktree: { ...item.worktree, path: item.repo, isMain: true } }
 }
+const onMerged = (item: WorkItem, branch: string): WorkItem => ({ ...item, worktree: { ...item.worktree, branch }, ownBranch: { kind: 'merged', into: 'origin/main' } })
 const serves = (kind: string | null, port: number, folder: string, hours: number, starter: RunningServer['starter'], name = 'node'): RunningServer =>
   ({ pid: port, name, folder, ports: [port], startedAt: ago(hours), memory: (180 + port % 90) * 1_048_576, kind, starter })
 /** Projects for others, in a folder of their own. */
@@ -56,9 +57,9 @@ const work: Work = {
     folder('Downloads\\old-website', 0.9, [['index.html', 24 * 19]]),
   ],
   hasGithub: true,
-  repos: ['C:\\Users\\dina\\Code\\web-shop', 'C:\\Users\\dina\\Code\\travel-blog', 'C:\\Users\\dina\\Clients\\bakery-site'],
+  repos: ['C:\\Users\\dina\\Code\\web-shop', 'C:\\Users\\dina\\Code\\gift-cards', 'C:\\Users\\dina\\Code\\travel-blog', 'C:\\Users\\dina\\Clients\\bakery-site'],
   items: [
-    mainOf('web-shop', 3, 1), { ...mainOf('travel-blog', 1500), servers: [serves('Vite', 4321, 'C:\\Users\\dina\\Code\\travel-blog', 5, 'terminal')] },
+    mainOf('web-shop', 3, 1), onMerged(mainOf('gift-cards', 80), 'feat/gift-messages'), { ...mainOf('travel-blog', 1500), servers: [serves('Vite', 4321, 'C:\\Users\\dina\\Code\\travel-blog', 5, 'terminal')] },
     task('web-shop', 'feat/one-page-checkout', 2, 'active', { kind: 'unmerged', ahead: 3 }, { uncommittedFiles: 2, runningProgram: 'node', servers: [serves('Next.js', 3000, 'C:\\Users\\dina\\Code\\web-shop-one-page-checkout', 1, 'claude')] }),
     task('travel-blog', 'feat/dark-mode', 26, 'active', { kind: 'unmerged', ahead: 1 }),
     task('web-shop', 'feat/search-filters', 74, 'done', { kind: 'merged', into: 'main' }),

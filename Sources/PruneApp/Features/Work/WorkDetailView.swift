@@ -163,7 +163,7 @@ private extension WorkItem {
             return tr("\(ProgramName.friendly(program)) is working here right now.", "\(ProgramName.friendly(program)) sedang bekerja di sini.")
         }
         if worktree.isMain {
-            return uncommittedFiles == 0 ? tr("Everything in this project is committed.", "Semua isi proyek ini sudah di-commit.") : reason + "."
+            return uncommittedFiles == 0 && branchToReturnTo == nil ? tr("Everything in this project is committed.", "Semua isi proyek ini sudah di-commit.") : reason + "."
         }
         switch category() {
         case .done:
@@ -220,6 +220,21 @@ private extension WorkItem {
         if isMerged {
             return tr("The code is merged, but the files below are not in git and differ from your main folder. Deleting the task would lose them. Copy what you need to the main folder, then scan again.",
                       "Kodenya sudah digabung, tapi file di bawah ini tidak ada di git dan berbeda dengan yang di folder utama. Kalau pekerjaan ini dihapus, file itu hilang. Salin yang kamu butuhkan ke folder utama, lalu pindai ulang.")
+        }
+        if state == .detached {
+            if isDetachedInMain {
+                return localOnlyFiles == []
+                    ? tr("It has no branch of its own, and the main version already has its commits. Prune does not tick it for you. Add it to the plan if you no longer need it.",
+                         "Tidak punya branch sendiri, dan commit-nya sudah ada di versi utama. Prune tidak mencentangnya sendiri. Masukkan ke rencana kalau sudah tidak dibutuhkan.")
+                    : tr("The main version already has its commits, but some files here may exist only in this folder. Copy what you need first.",
+                         "Commit-nya sudah ada di versi utama, tapi bisa jadi ada file yang cuma ada di folder ini. Salin dulu yang kamu butuhkan.")
+            }
+            if case .branch(let name) = holder {
+                return tr("It has no branch of its own. Its commits are also on \(name), and that branch stays if you delete this folder.",
+                          "Tidak punya branch sendiri. Commit-nya juga ada di \(name), dan branch itu tetap ada kalau folder ini kamu hapus.")
+            }
+            return tr("No branch holds its commits. If you delete it, they can be lost. Make a branch from it first if you want to keep them.",
+                      "Tidak ada branch yang menyimpan commit-nya. Kalau dihapus, commit itu bisa hilang. Buat branch dulu dari sini kalau mau disimpan.")
         }
         return tr("Its commits are not in the main version yet, so Prune does not tick it for you. If you delete it, the branch stays.", "Isinya belum masuk ke versi utama, jadi Prune tidak mencentangnya sendiri. Kalau kamu hapus, branch-nya tetap ada.")
     }
