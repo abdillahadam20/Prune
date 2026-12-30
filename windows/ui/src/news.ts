@@ -3,6 +3,11 @@ import { isLinux } from './system'
 
 /** What changed for the user in each version, newest first. The website says the same. */
 const all = () => [
+  { version: '0.10.0', lines: [
+    tr('Work shows where each task is on your disk.', 'Pekerjaan menampilkan lokasi folder tiap pekerjaan di disk.'),
+    tr('Copies without a branch of their own are recognised. Prune says which branch has the same commits, or warns that they would be lost.', 'Salinan tanpa branch sendiri sekarang dikenali. Prune menyebut branch mana yang punya commit yang sama, atau memperingatkan kalau commit-nya bisa hilang.'),
+    tr('New in Work: projects that are still on a branch that was already merged. Click one to change branch in Git.', 'Baru di Pekerjaan: proyek yang masih berada di branch yang sudah digabung. Klik satu untuk pindah branch di Git.'),
+  ] },
   { version: '0.9.0', lines: isLinux ? [
     tr('The first version for Linux. Prune shows what fills your PC, cleans caches and finished work, and lists what your apps use.', 'Versi pertama untuk Linux. Prune menunjukkan apa yang memenuhi PC kamu, membersihkan cache dan pekerjaan yang selesai, dan menampilkan app mana yang paling banyak memakai memori dan ruang.'),
   ] : [

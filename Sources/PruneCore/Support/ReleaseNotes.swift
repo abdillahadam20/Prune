@@ -7,6 +7,16 @@ public struct ReleaseNotes: Equatable, Sendable, Identifiable {
     /// The newest version first. A new version gets its lines at the top, before it is released.
     public static var all: [ReleaseNotes] {
         [
+            ReleaseNotes(version: "0.10.0", lines: [
+                tr("Uninstall also finds files that an app keeps in folders such as .config and .local. What Prune knows only by its name is not ticked, so you decide.",
+                   "Uninstall juga menemukan file yang disimpan app di folder seperti .config dan .local. Yang dikenali dari namanya saja tidak dicentang, jadi kamu yang memutuskan."),
+                tr("Work shows where each task is on your disk.",
+                   "Pekerjaan menampilkan lokasi folder tiap pekerjaan di disk."),
+                tr("Copies without a branch of their own are recognised. Prune says which branch has the same commits, or warns that they would be lost.",
+                   "Salinan tanpa branch sendiri sekarang dikenali. Prune menyebut branch mana yang punya commit yang sama, atau memperingatkan kalau commit-nya bisa hilang."),
+                tr("New in Work: projects that are still on a branch that was already merged. Click one to change branch in Git.",
+                   "Baru di Pekerjaan: proyek yang masih berada di branch yang sudah digabung. Klik satu untuk pindah branch di Git."),
+            ]),
             ReleaseNotes(version: "0.9.0", lines: [
                 tr("Safer: a project from someone else can no longer start commands or write over files when Prune reads it.",
                    "Lebih aman: proyek dari orang lain tidak bisa lagi menjalankan perintah atau menimpa file saat dibaca Prune."),

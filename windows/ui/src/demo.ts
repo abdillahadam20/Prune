@@ -541,8 +541,8 @@ export const answers: Record<string, unknown> = {
   git_push: gitDone((copy) => { copy.ahead = 0; copy.isPublished = true }), git_update: gitDone((copy) => { copy.behind = 0 }),
   git_switch: gitDone((copy, { branch }) => { copy.branch = branch }), git_create_branch: gitDone((copy, { text }) => { copy.branch = text.trim().toLowerCase().replaceAll(' ', '-').replace(/[^a-z0-9/-]/g, '') }),
   git_open_request: null,
-  // `?update=0.9.0` shows what a newer version looks like.
-  app_version: '0.9.0', check_update: new URLSearchParams(location.search).get('update'), open_release_page: null,
+  // `?update=0.11.0` shows what a newer version looks like.
+  app_version: '0.10.0', check_update: new URLSearchParams(location.search).get('update'), open_release_page: null,
   download_update: () => new Promise((_, refuse) => setTimeout(() => refuse('damaged'), 1500)), start_update: null,
   // `?icons=1` draws a disc, to see how a real icon sits.
   open_app_icon: icon, installed_icon: icon, startup_icon: icon,
