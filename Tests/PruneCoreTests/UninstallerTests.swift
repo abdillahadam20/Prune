@@ -2,8 +2,8 @@ import Foundation
 import Testing
 @testable import PruneCore
 
-private func addApp(_ box: Sandbox, _ name: String, id: String) throws {
-    let info = try PropertyListSerialization.data(fromPropertyList: ["CFBundleIdentifier": id], format: .xml, options: 0)
+private func addApp(_ box: Sandbox, _ name: String, id: String, program: String? = nil) throws {
+    let info = try PropertyListSerialization.data(fromPropertyList: ["CFBundleIdentifier": id, "CFBundleExecutable": program ?? name], format: .xml, options: 0)
     try box.write("Applications/\(name).app/Contents/Info.plist", String(decoding: info, as: UTF8.self))
     try box.write("Applications/\(name).app/Contents/MacOS/\(name)", String(repeating: "x", count: 50_000))
 }
@@ -240,4 +240,87 @@ private func uninstall(_ app: InstalledApp, _ box: Sandbox) -> ActionOutcome {
     #expect(InstalledAppOrder.size.sorted(apps).map(\.name) == ["gamma", "Alpha", "beta"])
     #expect(InstalledAppOrder.name.sorted(apps).map(\.name) == ["Alpha", "beta", "gamma"])
     #expect(InstalledAppOrder.installed.sorted(apps).map(\.name) == ["beta", "gamma", "Alpha"])
+}
+
+// MARK: Files outside Library
+
+private func addTool(_ box: Sandbox) throws {
+    try addApp(box, "Paint", id: "dev.sample.paint", program: "paint-app")
+    for file in [".config/paint-app/settings.json", ".local/share/paint-core/bin/core", ".local/state/paint-core/log", ".cache/Paint/a",
+                 "Library/Preferences/paint-app.plist", ".config/painter/keep", ".config/other/keep"] { try box.write(file) }
+    let bin = box.folder(".local/bin")
+    try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
+    for (name, target) in ["paint": "Applications/Paint.app/Contents/MacOS/Paint", "pc": ".local/share/paint-core/bin/core", "other": ".config/other/keep"] {
+        try FileManager.default.createSymbolicLink(at: bin.appendingPathComponent(name), withDestinationURL: box.folder(target))
+    }
+}
+
+private func names(_ files: [URL], in box: Sandbox) -> Set<String> {
+    Set(files.map { String($0.path.dropFirst(box.root.path.count + 1)) })
+}
+
+@Test func offersFilesOutsideLibraryWithoutTakingThem() throws {
+    let box = try Sandbox()
+    defer { box.remove() }
+    try addTool(box)
+    let app = try #require(find(box).first)
+    // A link into the app is dead without it, so that one is sure.
+    #expect(names(app.leftovers, in: box) == [".local/bin/paint"])
+    #expect(names(app.possibleLeftovers, in: box) == [".config/paint-app", ".local/share/paint-core", ".local/state/paint-core", ".cache/Paint",
+                                                      "Library/Preferences/paint-app.plist", ".local/bin/pc"])
+    guard case .done(_, nil) = uninstall(app, box) else { Issue.record("not uninstalled"); return }
+    #expect(exists(box, ".config/paint-app/settings.json") && exists(box, ".local/share/paint-core/bin/core"))
+    #expect(!InstalledAppScanner.exists(box.folder(".local/bin/paint")))
+}
+
+@Test func takesTheFilesOutsideLibraryTheUserTicked() async throws {
+    let box = try Sandbox()
+    defer { box.remove() }
+    try addTool(box)
+    try box.write(".config/paint-app/big", String(repeating: "x", count: 300_000))
+    let app = try #require(await InstalledAppScanner.scan(home: box.root, folders: [box.folder("Applications")]).first)
+    #expect(app.leftoverBytes < 300_000)
+    let chosen = app.adding(Set(app.possibleLeftovers.filter { $0.path.contains(".config") || $0.lastPathComponent == "pc" }))
+    #expect(chosen.leftoverBytes >= 300_000 && chosen.possibleLeftovers.count == app.possibleLeftovers.count - 2)
+    guard case .done(_, nil) = uninstall(chosen, box) else { Issue.record("not uninstalled"); return }
+    #expect(!exists(box, ".config/paint-app") && !InstalledAppScanner.exists(box.folder(".local/bin/pc")))
+    // Only the link went, not what it led to.
+    #expect(exists(box, ".local/share/paint-core/bin/core") && exists(box, ".config/painter/keep") && exists(box, ".config/other/keep"))
+}
+
+@Test func givesFilesOutsideLibraryToTheAppThatFitsBestAndLeavesLinks() throws {
+    let box = try Sandbox()
+    defer { box.remove() }
+    try addApp(box, "Paint", id: "dev.sample.paint")
+    try addApp(box, "Paint Pro", id: "dev.sample.pro")
+    for file in [".config/paint/a", ".config/paint-pro/a", "dotfiles/share/paint/a"] { try box.write(file) }
+    try FileManager.default.createDirectory(at: box.folder(".local"), withIntermediateDirectories: true)
+    try FileManager.default.createSymbolicLink(at: box.folder(".local/share"), withDestinationURL: box.folder("dotfiles/share"))
+    try FileManager.default.createSymbolicLink(at: box.folder(".config/paint-linked"), withDestinationURL: box.folder("dotfiles"))
+    let found = Dictionary(uniqueKeysWithValues: find(box).map { ($0.name, names($0.possibleLeftovers, in: box)) })
+    #expect(found == ["Paint": [".config/paint"], "Paint Pro": [".config/paint-pro"]])
+}
+
+@Test func leavesFilesOutsideLibraryWhileAProgramRunsFromThem() throws {
+    let box = try Sandbox()
+    defer { box.remove() }
+    try addTool(box)
+    let core = box.folder(".local/share/paint-core/bin/core")
+    try FileManager.default.removeItem(at: core)
+    try FileManager.default.copyItem(at: URL(fileURLWithPath: "/bin/sleep"), to: core)
+    // macOS kills a copy of its own programs, unless it gets a signature of its own.
+    let signing = try Process.run(URL(fileURLWithPath: "/usr/bin/codesign"), arguments: ["-f", "-s", "-", core.path])
+    signing.waitUntilExit()
+    let before = try #require(find(box).first)
+    #expect(!before.possibleLeftovers.isEmpty && before.possibleUsedBy == nil)
+    let program = Process()
+    program.executableURL = core
+    program.arguments = ["600"]
+    try program.run()
+    defer { program.terminate() }
+    #expect(find(box).first?.possibleUsedBy == "core")
+    // It started after the user ticked them.
+    guard case .done(_, .leftoversKept(let kept)) = uninstall(before.adding(Set(before.possibleLeftovers)), box) else { Issue.record("should say what stayed"); return }
+    #expect(kept == before.possibleLeftovers.count && program.isRunning)
+    #expect(exists(box, ".config/paint-app/settings.json") && !exists(box, "Applications/Paint.app"))
 }

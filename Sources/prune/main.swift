@@ -70,6 +70,7 @@ func printInstalled() async {
         print("\(app.isRare() ? "jarang " : "       ")\(ByteFormat.gigabytes(app.appBytes)) + \(ByteFormat.gigabytes(app.leftoverBytes))  \(app.name)  [\(sign)]"
             + (app.isRunning ? "  terbuka" : "") + (app.asksPassword ? "  butuh password" : "") + (app.blocker.map { "  \($0)" } ?? ""))
         for file in app.leftovers { print("         \(file.path)") }
+        for file in app.possibleLeftovers { print("       ? \(file.path)" + (app.possibleUsedBy.map { "  dipakai \($0)" } ?? "")) }
     }
 }
 

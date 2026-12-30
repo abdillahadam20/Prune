@@ -24,3 +24,5 @@ The row says when something is different:
 You can sort the list by size, name or install date.
 
 Before anything is uninstalled, Prune lists the files each app leaves behind with their sizes. Take the tick off what you want to keep, for example when you plan to install the app again.
+
+Some apps also keep files in folders such as `.config` and `.local`. Prune finds those by name only, and a tool with the same name may own them, so they are listed without a tick. While a program still runs from them, they stay. Stop that program and scan again if you want them gone too.

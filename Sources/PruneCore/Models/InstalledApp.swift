@@ -34,8 +34,13 @@ public struct InstalledApp: Equatable, Sendable {
     public var asksPassword = false
     /// When it came into its folder. An update that replaces the whole app counts as well.
     public var installedAt: Date?
-    /// What each of `leftovers` takes. Empty until measured.
+    /// What each of `leftovers` and `possibleLeftovers` takes. Empty until measured.
     public var leftoverSizes: [URL: Int64] = [:]
+    /// Files outside Library with a name like the app's. They may belong to a tool of the same name,
+    /// so they are not part of `leftovers` or the size until the user ticks them.
+    public var possibleLeftovers: [URL] = []
+    /// A program that runs from `possibleLeftovers`. They stay while it does.
+    public var possibleUsedBy: String?
 
     /// Homebrew deletes the app for good, so only its files can be put back.
     public var isDeletedByHomebrew: Bool { cask != nil && !asksPassword }
@@ -47,6 +52,16 @@ public struct InstalledApp: Equatable, Sendable {
         var app = self
         app.leftovers.removeAll(where: kept.contains)
         app.leftoverBytes = max(leftoverBytes - leftovers.filter(kept.contains).reduce(0) { $0 + (leftoverSizes[$1] ?? 0) }, 0)
+        return app
+    }
+
+    /// The same app, but uninstalling it also takes these of its `possibleLeftovers`.
+    public func adding(_ ticked: Set<URL>) -> InstalledApp {
+        var app = self
+        let added = possibleLeftovers.filter(ticked.contains)
+        app.possibleLeftovers.removeAll(where: ticked.contains)
+        app.leftovers += added
+        app.leftoverBytes += added.reduce(0) { $0 + (leftoverSizes[$1] ?? 0) }
         return app
     }
 
